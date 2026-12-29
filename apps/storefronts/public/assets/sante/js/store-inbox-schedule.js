@@ -81,7 +81,8 @@
         mine.slowed = mine.hush = false;
         /* a row known to be over does not come back to life */
         var over = mine.items.filter(ended);
-        mine.items = []; take(res.data);
+        /* the list starts again from page 1: a Load more still out is dropped, or its page would land with the ones between missing */
+        mine.items = []; mine.loadingMore = false; mine.paged++; take(res.data);
         over.forEach(function (x) { mine.items = mine.items.map(function (y) { return y.id === x.id && !ended(y) ? x : y; }); });
         if (was === "form") return; /* drawn when the owner goes back to the list */
         mine.view = "list";
@@ -110,10 +111,10 @@
     S.canPic = d.messenger_image_available === true;
   }
   function more() {
-    var mine = S, run = mine.run;
+    var mine = S, run = mine.run, paged = mine.paged;
     mine.loadingMore = true; draw();
     K.call("GET", BASE + "?cursor=" + encodeURIComponent(mine.next)).then(function (res) {
-      if (S !== mine || run !== mine.run || res.status === 401) return;
+      if (S !== mine || run !== mine.run || paged !== mine.paged || res.status === 401) return;
       mine.loadingMore = false;
       if (res.ok && res.data && Array.isArray(res.data.items)) take(res.data);
       else if (window.NOOwner.toast) window.NOOwner.toast("That did not work", K.msgOf(res, "We could not load more. Please try again."), "error");
@@ -436,7 +437,7 @@
   }
 
   function show(root) {
-    S = { root: root, view: "loading", run: 0, acted: 0, turn: 0, items: [], next: null, loadingMore: false, canPic: false, max: K.TEXT, keys: {}, note: "", why: "", confirm: null, busy: "",
+    S = { root: root, view: "loading", run: 0, acted: 0, turn: 0, items: [], next: null, loadingMore: false, paged: 0, canPic: false, max: K.TEXT, keys: {}, note: "", why: "", confirm: null, busy: "",
       hush: false, tried: Object.create(null), broken: Object.create(null), rereads: 0, rereading: false, edit: null, msg: "", pic: null, picErr: "", picBusy: false, date: "", time: "", origDate: "", origTime: "", key: null, unconfirmed: false, err: "", errLine: null, warnLine: null, saving: false, timer: null, later: null };
     load();
   }

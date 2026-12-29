@@ -25,18 +25,20 @@
   var CHIP = { waiting: ["Sending", "is-sending"], sending: ["Sending", "is-sending"], finished: ["Finished", "is-finished"], stopped: ["Stopped", "is-stopped"], ended: ["Ended", "is-ended"] };
   var S = null;
   /* What a refusal left unsent (another broadcast was running): kept for as long as the page is open, which is one store's. */
-  var UNSENT = ["msg", "pic", "off", "seen", "key", "doubt", "line"], KEPT = null, LATEST = null; /* LATEST: the screen opened last */
+  var UNSENT = ["msg", "pic", "lost", "off", "seen", "key", "doubt", "line"], KEPT = null, LATEST = null; /* LATEST: the screen opened last */
   var GONE = Object.create(null); /* request_ids certainly answered as gone: what went under one is never kept or offered again */
-  /* `doubt` says whether an earlier send may have gone out: `open` of them are still on their way, `unsure` once one got no certain answer. It travels with
-     the unsent text (and with `line`, which tells a screen holding that text from another one), until a send is certainly answered as gone or the owner starts
-     a new empty message. */
-  function newDoubt() { return { open: 0, unsure: false }; }
+  /* `doubt` says which earlier sends may have gone out, by request_id: `open` of them are still on their way, `unsure` once one got no certain answer. A
+     request_id stops counting only when its own sends are answered: known as sent (GONE), or certainly not sent. Another one being accepted changes nothing.
+     It travels with the unsent text (and with `line`, which tells a screen holding that text from another one), until the owner starts a new empty message. */
+  function newDoubt() { return Object.create(null); }
+  /* any but the request_id the form holds: pressing Send again for that one cannot go out twice */
+  function doubtful(doubt, held) { return Object.keys(doubt).some(function (k) { return k !== held && !GONE[k] && (doubt[k].open > 0 || doubt[k].unsure); }); }
   /* Anything that drops the request_id drops the promise it stood for: after no certain answer, the next send is a new one. */
   function dropKey() { S.key = null; if (S.err === UNSURE) S.err = ""; showErr(); }
   /* The form's error, and beside it the warning about the first one while it is unconfirmed and its request_id is gone. */
   function showErr() {
     if (!S.errLine) return;
-    [[S.errLine, S.err], [S.warnLine, !S.key && (S.doubt.unsure || S.doubt.open > 0) ? CHANGED : ""]].forEach(function (x) { x[0].textContent = x[1]; x[0].hidden = !x[1]; });
+    [[S.errLine, S.err], [S.warnLine, doubtful(S.doubt, S.key) ? CHANGED : ""]].forEach(function (x) { x[0].textContent = x[1]; x[0].hidden = !x[1]; });
   }
   function errLines(c) { add(c, S.errLine = h("p", "field-err", "", { role: "alert" }), S.warnLine = h("p", "field-err", "", { role: "alert" })); showErr(); }
   function keepUnsent(s) { if (!s.unsent || GONE[s.key]) return; KEPT = {}; UNSENT.forEach(function (k) { KEPT[k] = s[k]; }); }
@@ -80,7 +82,7 @@
       mine.listId = d.list_id;
       mine.max = typeof d.max_text === "number" && d.max_text > 0 ? d.max_text : K.TEXT;
       mine.canPic = d.messenger_image_available === true;
-      if (!mine.canPic) mine.pic = null;
+      if (!mine.canPic) takePic(mine);
       mine.people = d.people.filter(function (p) { return p && typeof p.ref === "string"; }).map(function (p) {
         /* only some were ticked for what was not sent: somebody new comes unticked */
         if (mine.seen && !mine.seen[p.ref]) { mine.seen[p.ref] = true; mine.off[p.ref] = true; }
@@ -138,8 +140,9 @@
   function send() {
     var mine = S, on = chosen(), off = mine.people.filter(function (p) { return !p.on; });
     var refs = function (list) { return list.map(function (p) { return p.ref; }); };
-    var text = mine.msg.trim(), pic = mine.pic, doubt = mine.doubt;
-    mine.confirm = false; mine.sending = true; mine.err = ""; var key = mine.key = mine.key || K.newKey(); doubt.open++;
+    var text = mine.msg.trim(), pic = mine.pic, doubt = mine.doubt, file = pic ? pic.file : undefined;
+    mine.confirm = false; mine.sending = true; mine.err = ""; var key = mine.key = mine.key || K.newKey();
+    var sent = doubt[key] || (doubt[key] = { open: 0, unsure: false }); sent.open++;
     draw(); focusMk("bc-wait");
     var which = off.length <= on.length ? "all_except" : "only", list = refs(which === "all_except" ? off : on), request;
     if (pic) {
@@ -155,17 +158,15 @@
       if (res.status === 401) return;
       var code = res.data && res.data.code, gone = res.ok && res.data && typeof res.data.id === "string";
       var unsure = res.status === 0 || res.ok && !gone || res.status >= 500 && code !== "pictures_unavailable"; /* a 200 that cannot be read says nothing */
-      doubt.open--;
+      sent.open--; if (unsure) sent.unsure = true;
       if (gone) { GONE[key] = true; if (KEPT && KEPT.key === key) KEPT = null; }
-      if (GONE[key]) doubt.unsure = false; else if (unsure) doubt.unsure = true;
       if (code === "broadcast_running") {
         mine.unsent = true;
         if (on.length < mine.people.length) { mine.seen = Object.create(null); mine.people.forEach(function (p) { mine.seen[p.ref] = true; }); }
       }
       if (S !== mine) { /* the screen was left while it was being sent: newer kept text is never taken out or written over */
-        var file = pic ? pic.file : undefined;
         if (gone) {
-          if (KEPT && KEPT.msg.trim() === text && (KEPT.pic ? KEPT.pic.file : undefined) === file) KEPT = null;
+          if (KEPT && holds(KEPT, text, file)) KEPT = null;
           dropSent(text, file);
         } else if (LATEST === mine || !KEPT && !(S && S.unsent)) keepUnsent(mine); /* unless newer text is kept, or the open screen will keep its own */
         if (S && S.doubt === doubt) showErr();
@@ -178,15 +179,20 @@
       mine.err = unsure ? UNSURE : K.msgOf(res, FAILED);
       if (code === "broadcast_running") { mine.note = mine.err; load(); return; } /* the running one is shown: its refusal goes with it */
       if (code === "list_expired" || code === "page_changed" || code === "empty_audience" || code === "page_not_connected") { loadPeople(); return; }
-      if (code === "pictures_off") { mine.canPic = false; mine.pic = null; dropKey(); }
+      if (code === "pictures_off") { mine.canPic = false; takePic(mine); dropKey(); }
       draw(); focusMk("bc-preview");
     });
   }
-  function fresh() { S.msg = ""; S.pic = null; S.picErr = ""; S.key = null; S.doubt = newDoubt(); S.line = {}; S.err = ""; S.note = ""; S.unsent = false; S.seen = null; KEPT = null; }
-  /* It went after all, and the screen opened since still holds it as unsent: not offered again. */
+  function fresh() { S.msg = ""; S.pic = null; S.lost = undefined; S.picErr = ""; S.key = null; S.doubt = newDoubt(); S.line = {}; S.err = ""; S.note = ""; S.unsent = false; S.seen = null; KEPT = null; }
+  /* The page took the picture away (pictures were turned off): that is not the owner changing what was written. */
+  function takePic(s) { if (s.pic) { s.lost = s.pic.file; s.pic = null; } }
+  /* `s` still holds what went: the same words and the same picture, or none because the page took it away. */
+  function holds(s, text, file) { return s.msg.trim() === text && ((s.pic ? s.pic.file : undefined) === file || !s.pic && s.lost === file); }
+  /* It went after all, and the screen opened since still holds it as unsent: not offered again. The doubt about other sends stays. */
   function dropSent(text, file) {
-    if (!S || !S.unsent || S.msg.trim() !== text || (S.pic ? S.pic.file : undefined) !== (file || undefined)) return;
-    fresh(); S.off = Object.create(null); S.confirm = false;
+    if (!S || !S.unsent || !holds(S, text, file)) return;
+    var doubt = S.doubt;
+    fresh(); S.doubt = doubt; S.off = Object.create(null); S.confirm = false;
     S.people.forEach(function (p) { p.on = true; });
     if (S.view === "compose") draw();
   }
@@ -254,9 +260,10 @@
     var mine = S;
     var pic = K.picture(c, S, S.canPic, function (what) {
       if (S !== mine) return;
+      if (what === "chosen") S.lost = undefined;
       dropKey(); S.err = ""; draw();
       if (what) focusMk(what === "chosen" ? S.keys["bc-preview"] && !S.keys["bc-preview"].disabled ? "bc-preview" : "pic-remove" : "pic-attach");
-    }, function () { dropKey(); draw(); focusMk("pic-attach"); });
+    }, function () { S.lost = undefined; dropKey(); draw(); focusMk("pic-attach"); });
     if (pic.pick) S.keys["pic-attach"] = pic.pick;
     if (pic.remove) S.keys["pic-remove"] = pic.remove;
     var on = chosen().length, all = on === S.people.length;

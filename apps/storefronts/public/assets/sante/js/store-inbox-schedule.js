@@ -14,6 +14,7 @@
   var TOO_SOON = "Choose a time at least 10 minutes from now.", TOO_FAR = "Choose a time within the next 30 days.";
   var FAILED = "We could not save it. Please try again.";
   var UNSURE = "We could not confirm that it was saved. Press the button again: it will not be saved twice.";
+  var CHANGED = "We could not confirm that the first one was saved. Check the list before you schedule this changed one.";
   var RULES = ["Text only, up to 1,999 characters.", "Choose a time at least 10 minutes from now and within 30 days.", "It can go out up to 1 hour late.",
     "You can keep up to 20 messages scheduled. Edit or cancel one until it starts. After that you can only stop it."];
   var PIC_RULE = "One picture, a text, or both. Text up to 1,999 characters.";
@@ -33,17 +34,16 @@
 
   /* ---- reads ---- */
   /* S.view: "loading" | "closed" | "down" | "list" | "form" */
-  /* quiet: asking again after the read limit, with what is shown left up */
-  function load(then, quiet) {
+  function load(then) {
     var mine = S, run = ++mine.run, had = mine.items, next = mine.next;
-    stopPoll();
-    if (!quiet) { mine.view = "loading"; mine.items = []; mine.next = null; draw(); }
+    stopPoll(); stopAgain();
+    mine.view = "loading"; mine.items = []; mine.next = null; draw();
     K.call("GET", BASE).then(function (res) {
       if (S !== mine || run !== mine.run || res.status === 401) return;
       if (res.status === 404) { mine.view = "closed"; draw(); return; }
       if (res.status === 429) {
-        mine.timer = setTimeout(function () { if (S === mine && run === mine.run) load(then, true); }, LIMITED);
-        if (had.length) { mine.view = "list"; mine.items = had; mine.next = next; busyToast(res); redraw(); return; }
+        again(then);
+        if (had.length) { mine.view = "list"; mine.items = had; mine.next = next; busyToast(res); draw(); if (then) then(); poll(LIMITED); return; }
         mine.view = "down"; mine.why = K.msgOf(res, ""); draw(); return;
       }
       if (!res.ok || !res.data || !Array.isArray(res.data.items)) { mine.view = "down"; mine.why = res.status === 403 || res.status === 409 ? K.msgOf(res, "") : ""; draw(); return; }
@@ -51,6 +51,44 @@
       if (then) then();
       poll();
     });
+  }
+  function stopAgain() { if (S && S.later) clearTimeout(S.later); if (S) S.later = null; }
+  /* After the read limit the list is asked for again. It has a wait of its own, so the form, Back, a cancel or a stop do not lose it; what is shown stays up,
+     and an open form is never closed. An answer asked before a cancel, stop or edit is older than the rows: dropped, and asked again. */
+  function again(then) {
+    var mine = S, run = mine.run;
+    stopAgain();
+    mine.later = setTimeout(function () {
+      if (S !== mine || run !== mine.run) return;
+      var acted = mine.acted;
+      K.call("GET", BASE).then(function (res) {
+        if (S !== mine || run !== mine.run || res.status === 401) return;
+        if (res.status === 404) { mine.view = "closed"; draw(); return; }
+        if (acted !== mine.acted) { again(then); return; }
+        if (!res.ok || !res.data || !Array.isArray(res.data.items)) {
+          if (mine.view !== "down") { again(then); return; } /* rows or a form are up: they stay */
+          mine.why = res.status === 403 || res.status === 409 || res.status === 429 ? K.msgOf(res, "") : ""; draw();
+          if (res.status === 429) again(then);
+          return;
+        }
+        var was = mine.view;
+        mine.slowed = false;
+        /* a row known to be over does not come back to life */
+        var over = mine.items.filter(ended);
+        mine.items = []; take(res.data);
+        over.forEach(function (x) { mine.items = mine.items.map(function (y) { return y.id === x.id && !ended(y) ? x : y; }); });
+        if (was === "form") return; /* drawn when the owner goes back to the list */
+        mine.view = "list";
+        if (redraw() && then && was === "down") then();
+        poll();
+      });
+    }, LIMITED);
+  }
+  function ended(it) { return it.state === "finished" || it.state === "stopped" || it.state === "cancelled" || it.state === "ended"; }
+  /* The row the server answered a save with goes into the list at once, so it shows even when the list cannot be read. */
+  function put(it) {
+    if (S.items.some(function (x) { return x.id === it.id; })) replace(it);
+    else S.items = S.items.concat([it]);
   }
   function busyToast(res) {
     if (!S.slowed && window.NOOwner.toast) window.NOOwner.toast("That did not work", K.msgOf(res, "Please try again."), "error");
@@ -270,9 +308,9 @@
     var mine = S;
     var pic = K.picture(wrap, S, S.canPic, function (what) {
       if (S !== mine || S.view !== "form") return;
-      S.key = null; S.err = ""; draw();
+      dropKey(); if (S.err !== CHANGED) S.err = ""; draw();
       if (what) focusMk(what === "chosen" ? S.keys["sc-go"] && !S.keys["sc-go"].disabled ? "sc-go" : "pic-remove" : "pic-attach");
-    }, function () { S.key = null; draw(); focusMk(S.keys["pic-attach"] ? "pic-attach" : "sc-text"); });
+    }, function () { dropKey(); draw(); focusMk(S.keys["pic-attach"] ? "pic-attach" : "sc-text"); });
     if (pic.pick) S.keys["pic-attach"] = pic.pick;
     if (pic.remove) S.keys["pic-remove"] = pic.remove;
     if (!S.canPic && S.pic) add(wrap, h("p", "field-err", K.WORDS.off));
@@ -293,7 +331,7 @@
     var ft = h("div", "pm-field"), st = h("select", "ib-input", null, { id: "cb-sc-time" }); add(ft, h("label", "pm-label", "Time (Manila)", { "for": "cb-sc-time" }), st); options(st, times(), S.time);
     add(row, fd, ft); add(wrap, row);
     add(wrap, h("p", "ib-bk-will ib-fn-hint", TIME_HINT));
-    var err = h("p", "field-err", S.err, { role: "alert" }); err.hidden = !S.err; add(wrap, err);
+    var err = S.errLine = h("p", "field-err", S.err, { role: "alert" }); err.hidden = !S.err; add(wrap, err);
     var go = keep("sc-go", btn(S.saving ? "Saving…" : S.edit ? "Save changes" : "Schedule", "primary", null, save));
     add(wrap, add(h("div", "ib-bk-actions"), add(h("div", "ib-bk-btns"), keep("sc-back", btn("Back to list", "ghost", null, function () { toList(""); })), go)));
     function sync() {
@@ -301,9 +339,9 @@
       count.textContent = n + " / " + S.max; count.classList.toggle("cb-over", over); tooLong.hidden = !over;
       go.disabled = S.saving || S.picBusy || over || !(S.msg.trim() || S.pic);
     }
-    ta.addEventListener("input", function () { S.msg = ta.value; S.key = null; sync(); });
-    sd.addEventListener("change", function () { S.date = sd.value; S.key = null; S.err = ""; err.hidden = true; options(st, times(), S.time); if (st.ibSync) st.ibSync(); });
-    st.addEventListener("change", function () { S.time = st.value; S.key = null; S.err = ""; err.hidden = true; });
+    ta.addEventListener("input", function () { S.msg = ta.value; dropKey(); sync(); });
+    sd.addEventListener("change", function () { S.date = sd.value; slotPicked(); options(st, times(), S.time); if (st.ibSync) st.ibSync(); });
+    st.addEventListener("change", function () { S.time = st.value; slotPicked(); });
     sync(); add(main, c);
     var rules = h("section", "dash-card ib-bk-rules"), ul = h("ul", "ib-bk-left");
     RULES.forEach(function (x, i) { add(ul, h("li", "", i === 0 && S.canPic ? PIC_RULE : x)); });
@@ -311,6 +349,11 @@
     var combo = window.NOStoreInbox && window.NOStoreInbox.combo;
     if (combo) { combo(sd, "Date", { blankEmpty: true }); combo(st, "Time", { blankEmpty: true }); }
   }
+  /* Anything that drops the request_id drops the promise it stood for: after no certain answer, the next save is a new one. */
+  function dropKey() { S.key = null; if (S.err === UNSURE) S.err = CHANGED; showErr(); }
+  function showErr() { if (S.errLine) { S.errLine.textContent = S.err; S.errLine.hidden = !S.err; } }
+  /* A new date or time: the form's error goes, unless it says the first one may have been saved. */
+  function slotPicked() { dropKey(); if (S.err !== CHANGED) S.err = ""; showErr(); }
   /* A new one, or only what changed of an edited one. A new picture goes as an upload, with the changed words and time beside it. */
   function save() {
     var mine = S, run = mine.run, it = mine.edit, text = mine.msg.trim(), moved = !it || mine.date !== mine.origDate || mine.time !== mine.origTime;
@@ -333,20 +376,22 @@
         request = function () { return K.call("PATCH", path, fields); };
       }
     }
-    mine.saving = true; mine.err = ""; draw();
+    var key = mine.key;
+    mine.saving = true; mine.err = ""; mine.acted++; draw();
     request().then(function (res) {
       if (S !== mine || run !== mine.run || res.status === 401) return;
-      mine.saving = false;
+      mine.saving = false; mine.acted++;
       var code = res.data && res.data.code;
       if (res.ok && good(res.data)) {
         var note = it ? "Your changes were saved." : "Scheduled for " + K.when(res.data.scheduled_at) + " (Manila time).";
-        mine.edit = null; mine.pic = null; mine.note = note;
+        mine.edit = null; mine.pic = null; mine.note = note; put(res.data);
         load(function () { focusMk("sc-new"); });
         return;
       }
       if (code === "already_started") { mine.note = K.msgOf(res, ""); mine.edit = null; mine.pic = null; load(function () { focusMk("sc-new"); }); return; }
-      mine.err = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable" ? it ? "We could not reach the server. Please try again." : UNSURE : K.msgOf(res, FAILED);
-      if (code === "pictures_off") { mine.canPic = false; if (mine.pic && !mine.pic.saved) mine.pic = null; mine.key = null; }
+      /* changed (or opened afresh) while it was on its way: the request_id is already gone */
+      mine.err = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable" ? it ? "We could not reach the server. Please try again." : mine.key === key ? UNSURE : CHANGED : K.msgOf(res, FAILED);
+      if (code === "pictures_off") { mine.canPic = false; if (mine.pic && !mine.pic.saved) mine.pic = null; dropKey(); }
       if (mine.view === "form") { draw(); focusMk("sc-go"); }
     });
   }
@@ -356,7 +401,7 @@
     var had = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-mk");
     var frame = K.screen(S.root, "Schedule Messenger message"), body = frame.body;
     body.classList.add("cb-sc");
-    S.keys = {};
+    S.keys = {}; S.errLine = null;
     if (S.view === "list") list(body, frame.pane);
     else if (S.view === "form") form(body);
     else {
@@ -370,10 +415,10 @@
 
   function show(root) {
     S = { root: root, view: "loading", run: 0, acted: 0, turn: 0, items: [], next: null, loadingMore: false, canPic: false, max: K.TEXT, keys: {}, note: "", why: "", confirm: null, busy: "",
-      tried: Object.create(null), broken: Object.create(null), rereads: 0, rereading: false, edit: null, msg: "", pic: null, picErr: "", picBusy: false, date: "", time: "", origDate: "", origTime: "", key: null, err: "", saving: false, timer: null };
+      tried: Object.create(null), broken: Object.create(null), rereads: 0, rereading: false, edit: null, msg: "", pic: null, picErr: "", picBusy: false, date: "", time: "", origDate: "", origTime: "", key: null, err: "", errLine: null, saving: false, timer: null, later: null };
     load();
   }
-  function hide() { stopPoll(); S = null; }
+  function hide() { stopPoll(); stopAgain(); S = null; }
 
   (window.NOInboxScreenList = window.NOInboxScreenList || {})["msg-schedule"] = { channel: "messenger", needs: "broadcast", look: "so-sms", show: show, hide: hide };
 })();

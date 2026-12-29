@@ -1,5 +1,6 @@
 /* The administrators' pages for announcements, events, heritage and SMS. */
 import { html, type Markup } from "../../lib/html.ts";
+import { svg } from "./icons.ts";
 import type { Announcement, Campaign, EventItem, HeritageItem, Page } from "../../lib/fraternity/types.ts";
 import { dropdown, empty, fieldError, hidden, input, localValue, pager, textarea, when, type Notice, LIMITS } from "./layout.ts";
 import { adminFrame, here, stateChip, type Admin } from "./admin.ts";
@@ -38,7 +39,7 @@ ${input({ id: `location-${id || "new"}`, name: "location", label: "Location", va
 ${textarea({ id: `description-${id || "new"}`, name: "description", label: "Description", value: v.description, rows: 4, max: LIMITS.description, notice })}<button class="button" type="submit">${label}</button></form>`;
   const editing = o.values?.id ?? "";
   const row = (e: EventItem) => html`<article class="panel record"><div class="record-head"><div><h2>${e.title}</h2><p class="small subtle">${when(e.starts_at)}${e.location ? ` · ${e.location}` : ""}</p><p class="small subtle">${e.counts.going} going · ${e.counts.maybe} maybe · ${e.counts.not_going} not going</p></div><div class="chips">${stateChip(e.state)}</div></div><p class="body">${e.description}</p>
-<p><a class="textlink small" href="/admin/events/rsvps?id=${encodeURIComponent(e.id)}">See attendance ›</a></p>
+<p><a class="textlink small" href="/admin/events/rsvps?id=${encodeURIComponent(e.id)}">See attendance${svg("arrow", 16)}</a></p>
 <details${editing === e.id ? html` open` : ""}><summary>Edit</summary>${form(e.id, editing === e.id ? o.values! : { title: e.title, starts_at: localValue(e.starts_at), ends_at: localValue(e.ends_at), location: e.location, description: e.description }, editing === e.id ? o.notice : undefined, "Save changes")}</details>${stateButtons(target, e.id, e.state, ["published", "cancelled", "draft", "archived"], e.title)}</article>`;
   const fresh = o.values && !editing;
   return adminFrame(a, "events", "Events", "A new event is a draft until you publish it.", html`<section class="panel"><details${fresh ? html` open` : ""}><summary>New event</summary>${form("", fresh ? o.values! : {}, fresh ? o.notice : undefined, "Save draft")}</details></section>
@@ -49,7 +50,7 @@ export type Rsvp = { member_id: string; name: string; batch: number; answer: str
 const ANSWERS = [{ value: "going", label: "Going" }, { value: "maybe", label: "Maybe" }, { value: "not_going", label: "Not going" }];
 
 export function rsvpsPage(a: Admin, id: string, answer: string, list: Page<Rsvp>, notice?: Notice): Response {
-  return adminFrame(a, "events", "Attendance", "Members' answers to this event.", html`<p><a class="textlink small" href="/admin/events">‹ Back to events</a></p>
+  return adminFrame(a, "events", "Attendance", "Members' answers to this event.", html`<p><a class="textlink small" href="/admin/events">${svg("left", 16)}Back to events</a></p>
 <section class="panel"><form method="get" action="/admin/events/rsvps" class="filters">${hidden("id", id)}<div class="field"><label for="answer">Answer</label>${dropdown({ id: "answer", name: "answer", label: "Answer", options: ANSWERS, value: answer, placeholder: "All answers", filter: false })}</div><div class="filter-actions"><button class="button" type="submit">Filter</button></div></form>
 <form method="post" action="/admin/events/export">${hidden("action", "export")}${hidden("id", id)}<button class="button secondary" type="submit" data-download>Export attendance (CSV)</button></form>
 ${list.items.length ? html`<ul class="lines">${list.items.map((r) => html`<li><span><b>${r.name}</b></span><span>Batch ${r.batch}</span><span>${ANSWERS.find((x) => x.value === r.answer)?.label ?? r.answer}</span><span class="subtle">${when(r.at)}</span></li>`)}</ul>` : empty("No answers yet", "Answers from members appear here.")}${pager(a.url, list.page, list.pages, list.total)}</section>`, notice);
@@ -95,7 +96,7 @@ export function smsPage(a: Admin, status: SmsStatus, o: { values?: SmsValues; pr
   const p = o.preview;
   const test = status.mode === "test";
   return adminFrame(a, "sms", "SMS", "Official announcements and event reminders to members who opted in.", html`${smsBanner(status)}
-<p><a class="textlink small" href="/admin/sms/history">See message history ›</a></p>
+<p><a class="textlink small" href="/admin/sms/history">See message history${svg("arrow", 16)}</a></p>
 ${p ? html`<section class="panel" aria-labelledby="preview-title"><h2 id="preview-title">Preview</h2><blockquote class="sms">${p.text}</blockquote>
 <p><b>${p.will_send}</b> ${p.will_send === 1 ? "recipient" : "recipients"} · ${audienceText(v.audience, v.batches)} · ${p.length} characters</p>
 ${left.length ? html`<p class="small subtle">Left out: ${left.map(([key, n]) => `${reason(key)} ${n}`).join(" · ")}</p>` : ""}
@@ -110,13 +111,13 @@ ${textarea({ id: "text", name: "text", label: "Message", value: v.text, rows: 3,
 const counts = (c: Campaign) => Object.entries(c.counts ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${reason(k)} ${n}`).join(" · ");
 
 export function historyPage(a: Admin, list: Page<Campaign>, notice?: Notice): Response {
-  return adminFrame(a, "sms", "Message history", "Messages composed by the fraternity's administrators.", html`<p><a class="textlink small" href="/admin/sms">‹ Compose a message</a></p><div class="stack">${list.items.length ? list.items.map((c) => html`<article class="panel record"><div class="record-head"><div><h2>${when(c.created_at)}</h2><p class="small subtle">${[c.author_name, audienceText(c.audience, c.batches)].filter(Boolean).join(" · ")}</p></div><div class="chips">${c.mode === "test" ? html`<span class="chip gold">Test</span>` : ""}${stateChip(c.state)}</div></div><blockquote class="sms">${c.text}</blockquote><p class="small subtle">${counts(c)}</p><p><a class="textlink small" href="/admin/sms/campaign?id=${encodeURIComponent(c.id)}">See recipients ›</a></p></article>`) : html`<section class="panel">${empty("No messages yet", "Composed messages appear here.")}</section>`}</div>${pager(a.url, list.page, list.pages, list.total)}`, notice);
+  return adminFrame(a, "sms", "Message history", "Messages composed by the fraternity's administrators.", html`<p><a class="textlink small" href="/admin/sms">${svg("left", 16)}Compose a message</a></p><div class="stack">${list.items.length ? list.items.map((c) => html`<article class="panel record"><div class="record-head"><div><h2>${when(c.created_at)}</h2><p class="small subtle">${[c.author_name, audienceText(c.audience, c.batches)].filter(Boolean).join(" · ")}</p></div><div class="chips">${c.mode === "test" ? html`<span class="chip gold">Test</span>` : ""}${stateChip(c.state)}</div></div><blockquote class="sms">${c.text}</blockquote><p class="small subtle">${counts(c)}</p><p><a class="textlink small" href="/admin/sms/campaign?id=${encodeURIComponent(c.id)}">See recipients${svg("arrow", 16)}</a></p></article>`) : html`<section class="panel">${empty("No messages yet", "Composed messages appear here.")}</section>`}</div>${pager(a.url, list.page, list.pages, list.total)}`, notice);
 }
 
 export type Recipient = { name: string; number?: string; masked?: string; masked_number?: string; state: string; reason: string };
 
 export function campaignPage(a: Admin, c: Campaign, list: Page<Recipient>, notice?: Notice): Response {
-  return adminFrame(a, "sms", "Recipients", "Who this message was addressed to.", html`<p><a class="textlink small" href="/admin/sms/history">‹ Back to history</a></p>
+  return adminFrame(a, "sms", "Recipients", "Who this message was addressed to.", html`<p><a class="textlink small" href="/admin/sms/history">${svg("left", 16)}Back to history</a></p>
 <section class="panel"><blockquote class="sms">${c.text}</blockquote><p class="small subtle">${[when(c.created_at), c.mode === "test" ? "Test, not sent" : "", counts(c)].filter(Boolean).join(" · ")}</p>
 ${list.items.length ? html`<ul class="lines">${list.items.map((r) => html`<li><span><b>${r.name}</b></span><span>${r.number ?? r.masked ?? r.masked_number ?? ""}</span><span>${reason(r.state)}</span><span class="subtle">${r.reason ? reason(r.reason) : ""}</span></li>`)}</ul>` : empty("No recipients", "This message had no recipients.")}${pager(a.url, list.page, list.pages, list.total)}</section>`, notice);
 }

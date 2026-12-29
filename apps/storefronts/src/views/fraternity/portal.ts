@@ -1,5 +1,6 @@
 /* The signed-in member's pages: dashboard, members, events, announcements and heritage. Only what the API returned is shown. */
 import { html, type Markup } from "../../lib/html.ts";
+import { svg } from "./icons.ts";
 import type { Announcement, Card, EventItem, HeritageItem, Me, Page } from "../../lib/fraternity/types.ts";
 import { avatar, BATCHES, crest, dropdown, empty, heading, hidden, icon, input, notices, page, pager, shell, when, type Notice } from "./layout.ts";
 
@@ -7,7 +8,7 @@ const frame = (name: string, me: Me, current: string, crumb: string, body: Marku
   page(`${crumb} · ${name}`, shell({ name, me, current, crumb, body }), status);
 
 export function announcementList(items: Announcement[]): Markup {
-  return html`${items.map((a, i) => html`<article class="announcement">${icon(["☷", "▣", "◇"][i % 3], i % 3 === 0)}<div><h3>${a.title}</h3><p class="body">${a.body}</p><small>${[a.author_name, when(a.published_at, false)].filter(Boolean).join(" · ")}</small></div></article>`)}`;
+  return html`${items.map((a, i) => html`<article class="announcement">${icon((["announcements", "events", "heritage"] as const)[i % 3], i % 3 === 0)}<div><h3>${a.title}</h3><p class="body">${a.body}</p><small>${[a.author_name, when(a.published_at, false)].filter(Boolean).join(" · ")}</small></div></article>`)}`;
 }
 
 function eventCard(e: EventItem): Markup {
@@ -19,11 +20,11 @@ export function memberRows(items: Card[]): Markup {
 }
 
 export function dashboardPage(name: string, me: Me, d: { batches: number; announcements: Announcement[]; next_event: EventItem | null; members: Card[] }): Response {
-  return frame(name, me, "dashboard", "Dashboard", html`<div class="welcome"><div><span class="chip status">● Verified member &nbsp;·&nbsp; Batch ${me.batch}</span><h1>Good to see you, ${me.first_name}.</h1><p>Here’s what’s happening in your fraternity.</p></div><a href="/account" class="button secondary">Edit my profile</a></div>
-<section class="metrics" aria-label="At a glance"><div class="metric">${icon("◎")}<div><b>${d.batches}</b><p>Fraternity batches</p></div></div><a class="metric" href="/events">${icon("▣", true)}<div><b>Events</b><p>See upcoming gatherings</p></div></a><div class="metric">${icon("✓")}<div><b>${me.completion}%</b><p>Profile completion</p></div></div></section>
+  return frame(name, me, "dashboard", "Dashboard", html`<div class="welcome"><div><span class="chip status">${svg("check", 14)}Verified member &nbsp;·&nbsp; Batch ${me.batch}</span><h1>Good to see you, ${me.first_name}.</h1><p>Here’s what’s happening in your fraternity.</p></div><a href="/account" class="button secondary">Edit my profile</a></div>
+<section class="metrics" aria-label="At a glance"><div class="metric">${icon("members")}<div><b>${d.batches}</b><p>Fraternity batches</p></div></div><a class="metric link-card" href="/events">${icon("events", true)}<div><h3>Events</h3><p>See upcoming gatherings</p></div>${svg("right")}</a><div class="metric">${icon("check")}<div><b>${me.completion}%</b><p>Profile completion</p></div></div></section>
 <div class="dashboard-grid"><section class="panel"><div class="panel-header"><h2>Official announcements</h2><a href="/announcements">View all</a></div>${d.announcements.length ? announcementList(d.announcements) : empty("No announcements yet", "Official announcements will appear here.")}</section><section class="panel"><div class="panel-header"><h2>Next event</h2><a href="/events">All events</a></div>${d.next_event ? eventCard(d.next_event) : empty("No upcoming event", "The next gathering will appear here.")}</section></div>
-${me.completion < 100 ? html`<div class="profile-quick"><div><h3>Make it easier for your batchmates to find you.</h3><p>Complete your profile and choose which details fellow members can see.</p></div><a class="textlink small" href="/account">Complete profile ›</a></div>` : ""}
-<section class="panel directory"><div class="panel-header"><h2>Connect with members</h2><a href="/members">Open directory ›</a></div>${d.members.length ? memberRows(d.members) : empty("No members to show yet", "Verified members will appear here.")}</section>`);
+${me.completion < 100 ? html`<div class="profile-quick"><div><h3>Make it easier for your batchmates to find you.</h3><p>Complete your profile and choose which details fellow members can see.</p></div><a class="textlink small" href="/account">Complete profile${svg("arrow", 16)}</a></div>` : ""}
+<section class="panel directory"><div class="panel-header"><h2>Connect with members</h2><a href="/members">Open directory${svg("arrow", 16)}</a></div>${d.members.length ? memberRows(d.members) : empty("No members to show yet", "Verified members will appear here.")}</section>`);
 }
 
 export type MemberFilters = { q: string; batch: string; city: string; profession: string };
@@ -59,7 +60,7 @@ export function announcementsPage(name: string, me: Me, url: URL, list: Page<Ann
 export function heritagePage(name: string, me: Me, items: HeritageItem[]): Response {
   const item = (h: HeritageItem) => {
     const file = `/heritage/file/${encodeURIComponent(h.id)}`;
-    return html`<article class="panel heritage"><h2>${h.title}</h2>${h.kind === "photo" && h.has_file ? html`<img src="${file}" alt="${h.title}" loading="lazy">` : ""}${h.body ? html`<p class="body">${h.body}</p>` : ""}${h.kind === "document" && h.has_file ? html`<p><a class="button secondary" href="${file}" download>Download document</a></p>` : ""}</article>`;
+    return html`<article class="panel heritage"><h2>${h.title}</h2>${h.kind === "photo" && h.has_file ? html`<img src="${file}" alt="${h.title}" loading="lazy">` : ""}${h.body ? html`<p class="body">${h.body}</p>` : ""}${h.kind === "document" && h.has_file ? html`<p><a class="button secondary" href="${file}" download>${svg("download", 18)}Download document</a></p>` : ""}</article>`;
   };
   return frame(name, me, "heritage", "Our Heritage", html`${heading("Our heritage", "Our founders, our batches, our shared journey.")}${items.length ? html`<div class="stack">${items.map(item)}</div>` : html`<section class="panel"><div class="heritage-empty">${crest()}<h2>God First</h2><p class="subtle">This section will be filled with approved historical information and archival photographs.</p></div></section>`}`);
 }

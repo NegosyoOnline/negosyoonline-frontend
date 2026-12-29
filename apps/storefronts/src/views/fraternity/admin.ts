@@ -1,5 +1,6 @@
 /* The fraternity administrators' pages: people (summary, members, roster and import, claims, batch changes, audit). */
 import { html, type Markup } from "../../lib/html.ts";
+import { svg, type IconName } from "./icons.ts";
 import type { Me, Page } from "../../lib/fraternity/types.ts";
 import { BATCHES, dropdown, empty, fieldError, heading, hidden, icon, input, notices, page, pager, shell, when, type Notice, LIMITS } from "./layout.ts";
 
@@ -23,8 +24,8 @@ export function here(url: URL): string {
 export const stateChip = (state: string) => html`<span class="chip${state === "suspended" || state === "rejected" || state === "cancelled" ? " red" : state === "draft" || state === "archived" || state === "pending" ? " gold" : ""}">${state.charAt(0).toUpperCase() + state.slice(1).replace(/_/g, " ")}</span>`;
 
 export function summaryPage(a: Admin, s: { pending_claims: number; pending_batches: number; active: number; suspended: number; roster: number }): Response {
-  const metric = (href: string, symbol: string, n: number, label: string) => html`<a class="metric" href="${href}">${icon(symbol)}<div><b>${n}</b><p>${label}</p></div></a>`;
-  return adminFrame(a, "", "Fraternity admin", "Manage members, announcements, events and messages.", html`<section class="metrics" aria-label="Summary">${metric("/admin/claims", "◎", s.pending_claims, "Claims waiting")}${metric("/admin/batches", "⇄", s.pending_batches, "Batch changes waiting")}${metric("/admin/members?status=active", "✓", s.active, "Active members")}${metric("/admin/members?status=suspended", "✕", s.suspended, "Suspended members")}${metric("/admin/roster", "☰", s.roster, "Roster entries")}</section>`);
+  const metric = (href: string, symbol: IconName, n: number, label: string) => html`<a class="metric" href="${href}">${icon(symbol)}<div><b>${n}</b><p>${label}</p></div></a>`;
+  return adminFrame(a, "", "Fraternity admin", "Manage members, announcements, events and messages.", html`<section class="metrics" aria-label="Summary">${metric("/admin/claims", "members", s.pending_claims, "Claims waiting")}${metric("/admin/batches", "swap", s.pending_batches, "Batch changes waiting")}${metric("/admin/members?status=active", "check", s.active, "Active members")}${metric("/admin/members?status=suspended", "close", s.suspended, "Suspended members")}${metric("/admin/roster", "list", s.roster, "Roster entries")}</section>`);
 }
 
 export type MemberRow = Me;
@@ -122,7 +123,7 @@ export function nameOf(member: unknown): string {
 export function batchesPage(a: Admin, list: Page<BatchChange>, notice?: Notice, status = 200): Response {
   const target = here(a.url);
   const decide = (id: string, approve: boolean, label: string, confirm: string) => html`<form method="post" action="${target}" data-confirm="${confirm}">${hidden("action", "decide")}${hidden("id", id)}${hidden("approve", approve ? "1" : "0")}<button class="button ${approve ? "green" : "secondary"}" type="submit">${label}</button></form>`;
-  const row = (b: BatchChange) => html`<article class="panel record"><div class="record-head"><div><h2>${nameOf(b.member)}</h2><p class="small subtle">Batch ${b.from} → Batch ${b.to} · asked ${when(b.created_at)}</p></div></div><div class="actions">${decide(b.id, true, "Approve", `Move ${nameOf(b.member)} to Batch ${b.to}?`)}${decide(b.id, false, "Decline", "Decline this batch change?")}</div></article>`;
+  const row = (b: BatchChange) => html`<article class="panel record"><div class="record-head"><div><h2>${nameOf(b.member)}</h2><p class="small subtle">Batch ${b.from} <span class="to" role="img" aria-label="to">${svg("arrow", 14)}</span> Batch ${b.to} · asked ${when(b.created_at)}</p></div></div><div class="actions">${decide(b.id, true, "Approve", `Move ${nameOf(b.member)} to Batch ${b.to}?`)}${decide(b.id, false, "Decline", "Decline this batch change?")}</div></article>`;
   return adminFrame(a, "batches", "Batch changes", "A verified batch changes only after review.", html`<div class="stack">${list.items.length ? list.items.map(row) : html`<section class="panel">${empty("No batch changes waiting", "Requests from members appear here.")}</section>`}</div>${pager(a.url, list.page, list.pages, list.total)}`, notice, status);
 }
 

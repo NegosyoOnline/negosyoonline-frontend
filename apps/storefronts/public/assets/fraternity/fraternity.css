@@ -97,7 +97,8 @@ h3{font-size:17px;letter-spacing:-.25px}
 .nav-item{display:flex;gap:12px;align-items:center;padding:12px 13px;border-radius:8px;color:#bcc3ba;font-weight:550;font-size:14px;margin:3px 0}
 .nav-item:hover,.nav-item.active{color:white;background:#2d302a}
 .nav-item.active{border-left:3px solid var(--gold);padding-left:10px;color:var(--gold);font-weight:730}
-.nav-icon{width:19px;text-align:center;font-size:16px}
+.nav-icon{width:20px;height:20px;display:flex;flex:none}
+.ic{display:block;flex:none}
 .sidebar-bottom{margin-top:auto;border-top:1px solid #383c35;padding-top:16px}
 .sidebar-bottom .person{display:flex;gap:9px;align-items:center;margin:9px}
 .avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#dae9df;color:#22643f;font-weight:800;flex:none}
@@ -212,12 +213,7 @@ h3{font-size:17px;letter-spacing:-.25px}
 .back{left:23px;top:22px}
 .login-box h2{font-size:32px}
 .shell{display:block}
-.sidebar{height:auto;position:static;padding:10px 14px;display:flex;flex-direction:row;gap:9px;overflow:auto;align-items:center}
-.sidebar .logo{margin:0;min-width:42px}
-.sidebar .logo img{width:42px}
-.sidebar .logo .logo-text,.nav-label,.sidebar-bottom,.nav-icon{display:none}
-.nav-item{font-size:12px;padding:9px;white-space:nowrap;min-width:auto}
-.nav-item.active{padding-left:7px}
+.sidebar{display:none}
 .topbar{height:59px;padding:0 16px}
 .search-bar{display:none}
 .topright{gap:9px}
@@ -253,7 +249,7 @@ fieldset{border:0;padding:0;margin:0 0 19px;min-width:0}legend{font-size:13px;fo
 .linkbutton{background:none;padding:6px 0;color:var(--green);font-weight:700;font-size:13px;min-height:32px}
 .progress{position:fixed;left:0;top:0;height:3px;width:40%;background:var(--gold);z-index:50;animation:load 1.2s ease-in-out infinite}@keyframes load{from{left:-40%}to{left:100%}}
 .nav-item.plain{background:none;width:100%;text-align:left;cursor:pointer}.sidebar-bottom .person div{min-width:0}.sidebar-bottom strong{overflow-wrap:anywhere}
-.bell{font-size:13px}.topright a:not(.search-bar){display:flex;align-items:center}img.avatar{object-fit:cover}.avatar.small{width:35px;height:35px;font-size:12px}.sidebar .avatar.small{width:34px;height:34px}
+.bell{width:44px;height:44px;justify-content:center;border-radius:8px;color:#4a5148}.bell:hover{background:var(--bg)}.topright a:not(.search-bar){display:flex;align-items:center}img.avatar{object-fit:cover}.avatar.small{width:35px;height:35px;font-size:12px}.sidebar .avatar.small{width:34px;height:34px}
 .status{margin-bottom:10px}a.metric:hover{border-color:var(--gold2)}
 .body{white-space:pre-line;overflow-wrap:anywhere}.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .announcement>div,.listrow .who{min-width:0}.events-card h3{font-size:25px;margin:10px 0 8px;line-height:1.25;overflow-wrap:anywhere}.events-card .place{margin-top:12px}
@@ -290,7 +286,7 @@ dialog.popup{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padd
 .message{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:30px 18px}body.dark{background:var(--black);color:white}.message h1{font-size:32px}.message p{color:#bec3b9}
 .footer a{color:inherit}
 @media(max-width:980px){.headline,.login-left .copy .headline{font-size:46px}}
-@media(max-width:700px){.sidebar .logo{flex:none}.sidebar nav{flex-direction:row;gap:4px}.sidebar nav .nav-item{flex:none}.login-left .logo{display:flex}.login-box h1{font-size:32px}.links{gap:10px}.topbar .crumb{font-size:12px}.welcome{gap:10px}.welcome .button{flex:none}.filters{grid-template-columns:1fr}.footer .wrap a{display:block;margin-top:6px}.prose h1{font-size:30px}.field input,.field textarea,.field select,.combo-box input{font-size:16px}}
+@media(max-width:700px){.login-left .logo{display:flex}.login-box h1{font-size:32px}.links{gap:10px}.welcome{gap:10px}.welcome .button{flex:none}.filters{grid-template-columns:1fr}.footer .wrap a{display:block;margin-top:6px}.prose h1{font-size:30px}.field input,.field textarea,.field select,.combo-box input{font-size:16px}}
 /* Password boxes and the account's security block. */
 .input-wrap input{padding-right:68px!important}.input-wrap .eye{right:5px;top:6px;min-height:32px;padding:0 8px;background:none;font-weight:700;border-radius:6px}
 .security{padding:12px 0;border-bottom:1px solid var(--line)}.security h3{font-size:13px}.security .subform{max-width:360px}.security .alert{margin:12px 0 0}
@@ -300,3 +296,57 @@ dialog.popup{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padd
 .record .actions+details{margin-top:24px}
 /* A phone's public header: the name and the login button keep a gap. */
 @media(max-width:700px){.public-nav .wrap{gap:16px}.public-nav .logo{gap:10px;min-width:0}.public-nav .logo img{width:54px;flex:none}.public-nav .logo small{font-size:10px;letter-spacing:.4px}.public-nav .links{flex:none}}
+
+/* The desktop side menu: black all the way down a long page, and it stays in view while the page scrolls. */
+.shell{background:linear-gradient(90deg,var(--black) 244px,var(--bg) 244px)}
+.sidebar{overflow-y:auto}
+.topbar .logo{display:none}
+.topbar{gap:12px}
+.search-bar{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.topright .me-link{min-width:35px;min-height:44px;justify-content:center}
+@media(max-width:980px){.shell{background:linear-gradient(90deg,var(--black) 190px,var(--bg) 190px)}}
+@media print{.mbn,.sidebar{display:none}}
+
+/* A phone: a clean header, and the menu at the bottom as in the TWCako dashboard. */
+.mbn{display:none}
+.more{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:transparent;color:var(--ink);overflow:hidden}
+.more:popover-open{display:flex;align-items:center;justify-content:center;padding:16px}
+.more::backdrop{background:#12141199}
+.more-backdrop{position:absolute;inset:0;width:100%;height:100%;background:transparent;cursor:default}
+.more-panel{position:relative;width:min(360px,100%);max-height:100%;overflow-y:auto;overscroll-behavior:contain;background:white;border-radius:var(--round);padding:10px 12px 12px;box-shadow:0 14px 34px #12141140}
+.more-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 10px 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.more-head .person{display:flex;align-items:center;gap:11px;min-width:0}.more-head .person div{min-width:0}.more-head strong{display:block;font-size:15px;line-height:1.3;overflow-wrap:anywhere}.more-head .person div span{font-size:13px;color:var(--muted)}
+.more-close{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;background:none;border-radius:8px;color:var(--muted)}
+.more .nav-item{color:var(--ink);min-height:48px;font-size:15px;margin:2px 0}.more .nav-item:hover{background:var(--bg)}
+.more .nav-item.active{color:var(--green);background:var(--greenwash);border-left:3px solid var(--green);padding-left:10px}
+.more form{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+@media(max-width:700px){
+html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+html:has(.more:popover-open){overflow:hidden}
+.shell{background:none;padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+.topbar{position:static;height:auto;min-height:60px;padding:env(safe-area-inset-top,0px) calc(8px + env(safe-area-inset-right,0px)) 0 calc(14px + env(safe-area-inset-left,0px))}
+.topbar .logo{display:flex;gap:10px;min-width:0;min-height:52px;color:var(--ink)}
+.topbar .logo img{width:72px;flex:none;padding:0}
+.topbar .logo strong{font-size:14px;line-height:1.2;letter-spacing:.3px}
+.topbar .logo small,.topbar .crumb{display:none}
+.topright{gap:2px;flex:none}
+.topright .me-link{min-width:44px}
+.content{padding-left:calc(14px + env(safe-area-inset-left,0px));padding-right:calc(14px + env(safe-area-inset-right,0px))}
+.mbn{display:block;position:fixed;left:0;right:0;bottom:0;z-index:35;background:var(--black);padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);transition:visibility 0s .25s}
+.mbn ul{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;list-style:none;margin:0;padding:0 4px}
+.mbn li{display:flex;justify-content:center;min-width:0}
+.mbn-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:52px;height:67px;padding:6px 1px;background:none;color:#c3c9c0;font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap}
+.mbn-pill{display:flex;align-items:center;justify-content:center;width:44px;height:30px;border-radius:15px}
+.mbn-item.is-active{color:var(--gold);font-weight:750}.mbn-item.is-active .mbn-pill{background:var(--gold);color:var(--black)}
+.mbn-item:focus-visible{outline:2px solid #7fc79f;outline-offset:-3px;border-radius:10px}
+/* While a field is being typed in, the menu steps aside so the keyboard never pushes it over the field or its button. It comes
+   back a moment after the field is left, so the tap that left it still lands on what was tapped. */
+body:has(:is(input:not([type=checkbox],[type=radio],[type=file]),textarea):focus) .mbn{visibility:hidden;transition:none}
+}
+
+/* Icons beside words, and the dashboard's Events card, which is a link and not a figure. */
+.chip .ic,.textlink .ic,.panel-header a .ic,.back .ic,.search-bar .ic{display:inline-block;vertical-align:middle}
+.textlink,.panel-header a,.back{display:inline-flex;align-items:center;gap:6px}
+.to .ic{display:inline-block;vertical-align:-2px}
+.link-card h3{font-size:17px;line-height:1.3}.link-card>.ic{margin-left:auto;color:var(--muted)}
+.statstrip .num{display:flex;align-items:center;min-height:40px}

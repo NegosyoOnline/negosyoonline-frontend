@@ -265,11 +265,20 @@
     })();
   });
 
-  /* On a phone the menu is one strip: bring the current page's item into it. */
-  all(".sidebar, .tabs").forEach(function (strip) {
-    var current = strip.querySelector('[aria-current="page"], .active');
-    if (current && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = current.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft - 60;
-  });
+  /* The bottom menu's More popup opens and closes without this file (a popover). Here: focus goes in, stays in while it is open,
+     and the browser hands it back to More when it closes. */
+  var more = doc.getElementById("more");
+  if (more) {
+    var focusable = function () { return all("a[href], button:not([tabindex='-1'])", more); };
+    more.addEventListener("toggle", function (e) { if (e.newState === "open") focusable()[0].focus(); });
+    more.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") return;
+      var list = focusable(), first = list[0], last = list[list.length - 1];
+      if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    window.addEventListener("resize", function () { if (window.innerWidth > 700 && more.matches(":popover-open")) more.hidePopover(); });
+  }
 
   all("select[data-combo]").forEach(combo);
   all("input[data-code]").forEach(codeBoxes);

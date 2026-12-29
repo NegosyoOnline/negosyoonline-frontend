@@ -1,5 +1,6 @@
 /* Account settings, after the mockup: the profile card, personal information, privacy and account security. */
 import { html, type Markup } from "../../lib/html.ts";
+import { svg } from "./icons.ts";
 import type { Me } from "../../lib/fraternity/types.ts";
 import { avatar, BATCHES, dropdown, fieldError, heading, hidden, input, notices, page, passwordInput, shell, type Notice, LIMITS, PASSWORD_HINT } from "./layout.ts";
 
@@ -29,7 +30,7 @@ export function accountPage(name: string, me: Me, o: { notice?: Notice; contact?
   const contact = (kind: "email" | "mobile", value: string, verified: boolean, label: string) => html`<div class="field"><span class="label-text">${label}</span><div class="contact-line"><span class="contact-value">${value || "Not added"}</span><button class="button secondary" type="submit" form="change-${kind}">Change</button></div><p class="hint">${value ? (verified ? "Verified." : kind === "mobile" ? "Not confirmed yet." : "Not yet verified.") : ""} ${kind === "email" ? "Any new email address is verified first." : "Used for account and opted-in announcements."}</p>${kind === "mobile" && value && !verified ? html`<button class="linkbutton" type="submit" form="confirm-mobile">Confirm this number</button>` : ""}</div>`;
   const pref = (key: "share_contact" | "sms_opt_in", title: string, text: string) => html`<div class="prefrow"><div><h3 id="${key}-title">${title}</h3><p>${text}</p></div><input type="checkbox" class="switch" name="${key}" value="1"${me[key] ? html` checked` : ""} aria-labelledby="${key}-title" data-autosubmit></div>`;
   const body = html`${heading("Account settings", "Manage your personal details, profile photo and communication preferences.")}${o.contact ? "" : notices(o.notice)}
-<div class="settings-grid"><aside class="panel settings-profile">${avatar(me, "gold big")}<h2>${me.full_name}</h2><div class="subtle small">Batch ${me.batch}</div><span class="chip">✓ Verified member</span>
+<div class="settings-grid"><aside class="panel settings-profile">${avatar(me, "gold big")}<h2>${me.full_name}</h2><div class="subtle small">Batch ${me.batch}</div><span class="chip">${svg("check", 14)}Verified member</span>
 <form method="post" action="/account" enctype="multipart/form-data" class="photo-form">${hidden("action", "photo")}<label class="button secondary file-button">Change profile photo<input class="sr-only" type="file" name="file" accept="image/jpeg,image/png,image/webp" data-photo></label><noscript><button class="button secondary" type="submit">Upload</button></noscript><p class="hint">JPG, PNG or WebP, up to 4 MB.</p>${fieldError(o.notice, "file")}</form>
 ${me.has_photo ? html`<form method="post" action="/account" data-confirm="Remove your profile photo?">${hidden("action", "photo-delete")}<button class="linkbutton" type="submit">Remove photo</button></form>` : ""}
 <hr><div class="meta"><span>Member status</span><b>${me.status === "active" ? "Active" : me.status}</b></div><div class="meta"><span>Batch</span><b>${me.batch}</b></div><div class="meta"><span>Profile visibility</span><b>Members only</b></div></aside>

@@ -3,6 +3,7 @@
 import { html, htmlResponse, type Markup } from "../../lib/html.ts";
 import { fraternityAsset } from "../../lib/fraternity/assets.ts";
 import type { Me } from "../../lib/fraternity/types.ts";
+import { svg, type IconName } from "./icons.ts";
 
 export type Notice = { error?: string; ok?: string; fields?: Record<string, string> };
 
@@ -11,7 +12,7 @@ export function page(title: string, body: Markup, status = 200, bodyClass = ""):
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#121411">
 <title>${title}</title>
@@ -40,7 +41,7 @@ export const fieldError = (notice: Notice | undefined, name: string) =>
 
 export const empty = (title: string, text: string) => html`<div class="empty"><h3>${title}</h3><p>${text}</p></div>`;
 
-export const icon = (symbol: string, gold = false) => html`<span class="icon${gold ? " gold" : ""}" aria-hidden="true">${symbol}</span>`;
+export const icon = (name: IconName, gold = false) => html`<span class="icon${gold ? " gold" : ""}" aria-hidden="true">${svg(name)}</span>`;
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -102,28 +103,45 @@ export function pager(url: URL, page: number, pages: number, total: number): Mar
 }
 
 const NAV = [
-  { path: "dashboard", symbol: "▦", name: "Dashboard" },
-  { path: "members", symbol: "◎", name: "Members" },
-  { path: "events", symbol: "▣", name: "Events" },
-  { path: "announcements", symbol: "☷", name: "Announcements" },
-  { path: "heritage", symbol: "◇", name: "Our Heritage" },
-  { path: "account", symbol: "⚙", name: "Account Settings" },
+  { path: "dashboard", name: "Dashboard" },
+  { path: "members", name: "Members" },
+  { path: "events", name: "Events" },
+  { path: "announcements", name: "Announcements" },
+  { path: "heritage", name: "Our Heritage" },
+  { path: "account", name: "Account Settings" },
 ] as const;
 
+/* A phone's bottom menu holds the first four; the rest, and Admin and Sign out, are behind More (ruling BROADSWORD-MOBILE-MENU-BOTTOM). */
+const BOTTOM = NAV.slice(0, 4);
+
 export function shell(o: { name: string; me: Me; current: string; crumb: string; body: Markup }): Markup {
-  const item = (path: string, symbol: string, label: string) =>
-    html`<a class="nav-item${o.current === path ? " active" : ""}" href="/${path}"${o.current === path ? html` aria-current="page"` : ""}><span class="nav-icon" aria-hidden="true">${symbol}</span>${label}</a>`;
+  const here = (path: string) => (o.current === path ? html` aria-current="page"` : "");
+  const item = (path: IconName, label: string) =>
+    html`<a class="nav-item${o.current === path ? " active" : ""}" href="/${path}"${here(path)}><span class="nav-icon" aria-hidden="true">${svg(path)}</span>${label}</a>`;
+  const admin = o.me.role === "admin";
+  const who = { id: o.me.id, full_name: o.me.full_name, has_photo: o.me.has_photo };
+  const person = html`<div class="person">${avatar(who, "small")}<div><strong>${o.me.full_name}</strong><span>Batch ${o.me.batch}</span></div></div>`;
+  const signOut = html`<form method="post" action="/signout"><button class="nav-item plain" type="submit"><span class="nav-icon" aria-hidden="true">${svg("signout")}</span>Sign out</button></form>`;
+  const tab = (path: IconName, label: string) =>
+    html`<li><a class="mbn-item${o.current === path ? " is-active" : ""}" href="/${path}"${here(path)}><span class="mbn-pill" aria-hidden="true">${svg(path, 22)}</span><span class="mbn-label">${label}</span></a></li>`;
+  const inMore = o.current === "heritage" || o.current === "account" || o.current === "admin";
   return html`<a class="skip" href="#main">Skip to content</a>
 <div class="shell">
 <aside class="sidebar">${brand(o.name, "/dashboard")}
-<nav aria-label="Member portal"><div class="nav-label">Member portal</div>${NAV.map((n) => item(n.path, n.symbol, n.name))}${o.me.role === "admin" ? item("admin", "★", "Admin") : ""}</nav>
-<div class="sidebar-bottom"><form method="post" action="/signout"><button class="nav-item plain" type="submit"><span class="nav-icon" aria-hidden="true">↪</span>Sign out</button></form>
-<div class="person">${avatar({ id: o.me.id, full_name: o.me.full_name, has_photo: o.me.has_photo }, "small")}<div><strong>${o.me.full_name}</strong><span>Batch ${o.me.batch}</span></div></div></div>
+<nav aria-label="Member portal"><div class="nav-label">Member portal</div>${NAV.map((n) => item(n.path, n.name))}${admin ? item("admin", "Admin") : ""}</nav>
+<div class="sidebar-bottom">${signOut}${person}</div>
 </aside>
 <div class="main-area">
-<header class="topbar"><div class="crumb">Member Portal &nbsp;/&nbsp; <b>${o.crumb}</b></div><div class="topright"><a class="search-bar" href="/members">⌕ &nbsp; Find a member</a><a class="bell" href="/announcements" aria-label="Announcements">🔔</a><a href="/account" aria-label="Account Settings">${avatar({ id: o.me.id, full_name: o.me.full_name, has_photo: o.me.has_photo }, "small")}</a></div></header>
+<header class="topbar">${brand(o.name, "/dashboard")}<div class="crumb">Member Portal &nbsp;/&nbsp; <b>${o.crumb}</b></div><div class="topright"><a class="search-bar" href="/members">${svg("search", 16)}Find a member</a><a class="bell" href="/announcements" aria-label="Announcements">${svg("bell", 22)}</a><a class="me-link" href="/account" aria-label="Account Settings">${avatar(who, "small")}</a></div></header>
 <main class="content" id="main">${o.body}</main>
 </div>
+</div>
+<nav class="mbn" aria-label="Main menu"><ul>${BOTTOM.map((n) => tab(n.path, n.name))}<li><button type="button" class="mbn-item${inMore ? " is-active" : ""}" popovertarget="more" aria-haspopup="dialog"><span class="mbn-pill" aria-hidden="true">${svg("more", 22)}</span><span class="mbn-label">More</span></button></li></ul></nav>
+<div class="more" id="more" popover role="dialog" aria-modal="true" aria-label="More">
+<button type="button" class="more-backdrop" popovertarget="more" popovertargetaction="hide" tabindex="-1" aria-hidden="true"></button>
+<div class="more-panel"><div class="more-head">${person}<button type="button" class="more-close" popovertarget="more" popovertargetaction="hide" aria-label="Close menu">${svg("close", 22)}</button></div>
+<nav aria-label="More pages">${NAV.slice(4).map((n) => item(n.path, n.name))}${admin ? item("admin", "Admin") : ""}</nav>
+${signOut}</div>
 </div>`;
 }
 

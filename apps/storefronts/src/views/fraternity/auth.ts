@@ -1,12 +1,13 @@
 /* Sign-in with email and password (the mockup's layout), a forgotten password, and creating an account. */
 import { html, type Markup } from "../../lib/html.ts";
+import { svg } from "./icons.ts";
 import { BATCHES, brand, dropdown, fieldError, hidden, icon, input, notices, page, passwordInput, textarea, type Notice, LIMITS, PASSWORD_HINT } from "./layout.ts";
 
 function frame(name: string, title: string, box: Markup, status = 200): Response {
-  return page(`${title} · ${name}`, html`<div class="login-layout"><section class="login-left">${brand(name, "/")}<div class="copy"><div class="label">Members only · Across generations</div><p class="headline">Welcome<br>back to the <span>brotherhood.</span></p><p>Reconnect with the people who shaped your journey. Stay part of our fraternity, no matter where you are.</p><div class="rule"></div></div><div class="bottom">GOD FIRST &nbsp; · &nbsp; A lifelong bond</div></section><main class="login-main"><a class="back" href="/">‹ Back to home</a><div class="login-box">${box}<div class="bottomline">Private portal for verified members only.</div></div></main></div>`, status);
+  return page(`${title} · ${name}`, html`<div class="login-layout"><section class="login-left">${brand(name, "/")}<div class="copy"><div class="label">Members only · Across generations</div><p class="headline">Welcome<br>back to the <span>brotherhood.</span></p><p>Reconnect with the people who shaped your journey. Stay part of our fraternity, no matter where you are.</p><div class="rule"></div></div><div class="bottom">GOD FIRST &nbsp; · &nbsp; A lifelong bond</div></section><main class="login-main"><a class="back" href="/">${svg("left", 16)}Back to home</a><div class="login-box">${box}<div class="bottomline">Private portal for verified members only.</div></div></main></div>`, status);
 }
 
-const help = html`<div class="helpbox">${icon("◎")}<div><b>First time here?</b><p>Already a fraternity member? Create your account and get verified by an administrator.</p><a class="textlink small" href="/claim">Create an account</a></div></div>`;
+const help = html`<div class="helpbox">${icon("members")}<div><b>First time here?</b><p>Already a fraternity member? Create your account and get verified by an administrator.</p><a class="textlink small" href="/claim">Create an account</a></div></div>`;
 
 export function signInPage(name: string, o: { email?: string; keep?: boolean; notice?: Notice } = {}, status = 200): Response {
   return frame(name, "Member login", html`<h1>Member login</h1><p class="subtle">Sign in with your email and password.</p>${notices(o.notice)}

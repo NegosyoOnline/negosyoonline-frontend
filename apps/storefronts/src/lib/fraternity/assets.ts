@@ -2,8 +2,8 @@
    tests/fraternity.test.ts fails when a file and its value here disagree. */
 export const FRATERNITY_ASSETS: Record<string, string> = {
   "emblem.webp": "13ea491d",
-  "fraternity.css": "17634ba8",
-  "fraternity.js": "3ee93d18",
+  "fraternity.css": "285af364",
+  "fraternity.js": "53951608",
 };
 
 export function fraternityAsset(file: string): string {

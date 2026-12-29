@@ -439,3 +439,5 @@ input[type=datetime-local]{-webkit-appearance:none;appearance:none}
 /* A tablet in portrait: the side menu stays, the two columns become one. */
 @media(min-width:701px) and (max-width:860px){.dashboard-grid,.settings-grid{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.metric.link-card{grid-column:1/-1;order:1}.metrics.admin{grid-template-columns:repeat(3,1fr)}}
 .welcome>a.button{flex:none;white-space:nowrap}
+@media(max-width:700px){.tabs{gap:5px;margin-bottom:14px}.tab{padding:8px 10px;font-size:12px;text-align:center;justify-content:center}}
+html{-webkit-tap-highlight-color:rgba(38,120,77,.14)}

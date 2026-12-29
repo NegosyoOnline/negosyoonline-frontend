@@ -69,6 +69,8 @@
       wrap.classList.add("open");
       input.setAttribute("aria-expanded", "true");
       if (!readOnly) input.select();
+      // On a phone, bring a list that opens past the bottom of the screen into view.
+      if (window.matchMedia("(max-width:700px)").matches) requestAnimationFrame(function () { panel.scrollIntoView({ block: "nearest" }); });
     }
     function close() {
       panel.hidden = true;

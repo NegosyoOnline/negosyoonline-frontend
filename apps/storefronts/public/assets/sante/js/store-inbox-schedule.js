@@ -18,16 +18,9 @@
   var RULES = ["Text only, up to 1,999 characters.", "Choose a time at least 10 minutes from now and within 30 days.", "It can go out up to 1 hour late.",
     "You can keep up to 20 messages scheduled. Edit or cancel one until it starts. After that you can only stop it."];
   var PIC_RULE = "One picture, a text, or both. Text up to 1,999 characters.";
-  var NOT_SENT = {
-    empty_audience: "Nobody's 24-hour window was open at that time.", page_disconnected: "Your Facebook Page was not connected.", page_invalid: "Your Facebook Page was not connected.",
-    page_changed: "Your Facebook Page was changed after you scheduled this.", missed: "The scheduled time was missed.", broadcast_running: "Another broadcast was still sending.",
-    site_held: "This store was on hold.", billing_only: "This store was on hold.", switched_off: "Messenger Broadcast was not available at that time.",
-    not_configured: "Messenger Broadcast was not available at that time.", stalled: "Nothing could be sent for 30 minutes.", meta_blocked: "Facebook paused sending from your Page.",
-    no_permission: "Facebook did not allow sending from your Page."
-  };
   var S = null;
 
-  function num(v) { return typeof v === "number" && v > 0 ? v : 0; }
+  var num = K.num;
   /* worth asking again: it is sending, or its time has come */
   function moving(it) { return it.state === "waiting" || it.state === "sending" || it.state === "scheduled" && Date.parse(it.scheduled_at) <= Date.now(); }
   function good(x) { return !!x && typeof x.id === "string" && typeof x.state === "string"; }
@@ -182,21 +175,13 @@
     if (it.state === "finished") return ["Sent", "is-finished"];
     if (it.state === "stopped") return ["Stopped", "is-stopped"];
     if (it.state === "cancelled") return ["Cancelled", "is-stopped"];
-    return neverSent(it) ? ["Not sent", "is-ended"] : ["Sent", "is-ended"];
-  }
-  function neverSent(it) { return it.state === "ended" && !!it.scheduled_at && !num(it.sent) && !num(it.failed) && !num(it.waiting); }
-  /* the numbers have their own column; one that has not started, or never will, has none to show */
-  function counts(it) {
-    var td = h("td", "ib-bk-nums");
-    if (it.state !== "scheduled" && it.state !== "cancelled") { td.textContent = num(it.sent) + " / " + num(it.skipped) + " / " + num(it.failed); return td; }
-    return add(td, h("span", "", "-", { "aria-hidden": "true" }), h("span", "bl-sr", it.state === "scheduled" ? "None yet" : "None"));
+    return K.neverSent(it) ? ["Not sent", "is-ended"] : ["Sent", "is-ended"];
   }
   function why(it) {
     if (it.waiting_for_broadcast === true) return "Waiting for another broadcast to finish";
     if (it.state === "stopped") return "You stopped it part-way.";
     if (it.state !== "ended") return "";
-    var reason = K.PIC_END[it.end_reason] || NOT_SENT[it.end_reason] || "Sending ended early.";
-    return neverSent(it) ? "Not sent. " + reason : reason;
+    return K.neverSent(it) ? K.notSent(it) : K.endWords(it);
   }
   function keep(mk, node) { node.setAttribute("data-mk", mk); S.keys[mk] = node; return node; }
   function focusMk(mk) { if (S && S.keys[mk]) K.focusOn(S.keys[mk]); }
@@ -224,7 +209,7 @@
           if (img) img.addEventListener("error", function () { if (S) picFailed(it, img); });
           add(msg, add(h("div", "cb-tn"), img, h("span", "", it.text || "Picture")));
         }
-        add(tr, h("td", "ib-bk-when", K.when(it.scheduled_at) + " (Manila)"), h("td", "ib-bk-aud", "Everyone with an open 24-hour window"), counts(it), msg);
+        add(tr, h("td", "ib-bk-when", K.when(it.scheduled_at) + " (Manila)"), h("td", "ib-bk-aud", "Everyone with an open 24-hour window"), K.numsCell(it, it.state === "scheduled" ? "None yet" : it.state === "cancelled" ? "None" : ""), msg);
         var state = chip(it), cell = h("td", "cb-st"); add(cell, h("span", "ib-bk-chip " + state[1], state[0]));
         var words = why(it); if (words) add(cell, h("span", "ib-sc-why", words));
         if (num(it.partly)) add(cell, h("span", "ib-sc-why", K.partlyLine(it.partly)));
@@ -306,12 +291,13 @@
       if (it.image_id) S.pic = { url: K.imageUrl(it.image_id), name: "Picture", saved: true };
     }
     S.origDate = S.date; S.origTime = S.time;
-    stopPoll(); draw(); focusMk("sc-back");
+    stopPoll(); draw(); K.showTitle(S.keys["sc-title"]);
   }
   function toList(note) { S.view = "list"; S.edit = null; S.note = note || ""; S.pic = null; draw(); focusMk("sc-new"); poll(); }
   function form(body) {
     var cols = h("div", "ib-bk-cols"), main = h("div", "ib-bk-colmain"), aside = h("div", "ib-bk-aside");
     var c = K.card(S.edit ? "Edit scheduled message" : "Schedule a message: write it and choose when"); c.classList.add("ib-bk-formcard");
+    keep("sc-title", K.title(c));
     var wrap = h("div", "ib-bk-form ib-sc-form"); add(c, wrap);
     add(wrap, K.iconNote(RULE));
     var count = h("span", "ib-count", "", { id: "cb-sc-c" });

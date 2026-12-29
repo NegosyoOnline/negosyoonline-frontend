@@ -107,7 +107,7 @@ test("L2 the columns, a row, and the empty list", async () => {
   assert.match(cells(b)[0], /Jan 1, 2026.*10:00/, "else created_at");
   assert.deepEqual(cells(b).slice(1), ["1 person", "0 / 0 / 0", "Stopped", "Picture", "View"]);
   assert.ok(b.all((n: any) => n.classList.contains("ib-bk-chip"))[0].classList.contains("is-stopped"));
-  assert.deepEqual(cells(c).slice(1, 4), ["0 people", "0 / 0 / 0", "Ended"]);
+  assert.deepEqual(cells(c).slice(1, 4), ["0 people", "-None", "Not sentNot sent. The scheduled time was missed."]);
   assert.deepEqual(a.all((n: any) => n.tagName === "IMG").map((n: any) => n.getAttribute("src")), ["/dashboard/store/api/inquiries/messenger/images/img_1"]);
 });
 
@@ -314,7 +314,7 @@ test("S1/S2 the Schedule list has the numbers in their own column and the status
   const t = await open({ [`GET ${S}/`]: [{ body: { items, next_cursor: null, max_text: 1999, messenger_image_available: true } }] }, "msg-schedule");
   assert.deepEqual(t.all((n) => n.tagName === "TH").map((n) => n.textContent), ["Date and time", "Audience", "Sent / Skipped / Failed", "Message", "Status", "Actions"]);
   const of = (id: string) => cells(t.all((n) => n.getAttribute("data-sc") === id)[0]);
-  assert.deepEqual(["s", "c", "g", "f", "p", "n", "x"].map((id) => of(id)[2]), ["-None yet", "-None", "2 / 1 / 0", "3 / 0 / 1", "2 / 0 / 0", "0 / 0 / 0", "2 / 0 / 0"]);
+  assert.deepEqual(["s", "c", "g", "f", "p", "n", "x"].map((id) => of(id)[2]), ["-None yet", "-None", "2 / 1 / 0", "3 / 0 / 1", "2 / 0 / 0", "-None", "2 / 0 / 0"]);
   const dash = t.all((n) => n.getAttribute("data-sc") === "s")[0].all((n: any) => n.tagName === "TD")[2];
   assert.equal(dash.all((n: any) => n.getAttribute("aria-hidden") === "true")[0].textContent, "-");
   assert.equal(dash.all((n: any) => n.classList.contains("bl-sr"))[0].textContent, "None yet");
@@ -326,4 +326,102 @@ test("a message stopped part-way says Stopped in the Broadcast list and its deta
   assert.equal(cells(t.rows()[0])[3], "Stopped");
   await t.click("View");
   assert.match(t.cls("ib-bk-dr")[0].textContent, /You stopped this broadcast\./);
+});
+
+/* ---- round 12c, C1: opening a form puts the focus on its title, so the message box is not scrolled past ---- */
+const focused = (t: any) => t.p.document.activeElement;
+function isTitle(t: any, words: string) {
+  const h = focused(t);
+  assert.equal(h.tagName, "H2");
+  assert.equal(h.textContent, words);
+  assert.equal(h.getAttribute("tabindex"), "-1");
+  assert.ok(t.all((n: any) => n === h).length, "it is the title on the screen now");
+}
+
+test("C1 New broadcast puts the focus on the form's title and brings it into view, also after the people are read", async () => {
+  const t = await open({ [LIST]: [list()] });
+  const h = t.hold(/GET .*audience/);
+  await t.click("New broadcast");
+  isTitle(t, "Broadcast on Messenger");
+  assert.equal(JSON.stringify((t.p.document as any).scrolled.map((x: any) => x.o)), '[{"block":"nearest"}]');
+  await h.release();
+  assert.ok(t.all((n: any) => n.tagName === "TEXTAREA").length);
+  isTitle(t, "Broadcast on Messenger");
+  assert.equal((t.p.document as any).scrolled.length, 1, "a redraw does not move the page again");
+});
+
+test("C1 Schedule message and Edit put the focus on the form's title", async () => {
+  const items = [row({ id: "s", state: "scheduled", sent: 0, waiting: 0, scheduled_at: "2027-03-05T01:00:00+00:00" })];
+  const t = await open({ [`GET ${S}/`]: [{ body: { items, next_cursor: null, max_text: 1999, messenger_image_available: true } }] }, "msg-schedule");
+  await t.click("Schedule message");
+  isTitle(t, "Schedule a message: write it and choose when");
+  await t.click("Back to list");
+  await t.click("Edit");
+  isTitle(t, "Edit scheduled message");
+  assert.equal((t.p.document as any).scrolled.length, 2);
+});
+
+/* ---- round 12c, C2: a scheduled message that never started reads the same on both screens ---- */
+const REASONS: Record<string, string> = {
+  empty_audience: "Nobody's 24-hour window was open at that time.", page_disconnected: "Your Facebook Page was not connected.", page_invalid: "Your Facebook Page was not connected.",
+  page_changed: "Your Facebook Page was changed after you scheduled this.", missed: "The scheduled time was missed.", broadcast_running: "Another broadcast was still sending.",
+  site_held: "This store was on hold.", billing_only: "This store was on hold.", switched_off: "Messenger Broadcast was not available at that time.",
+  not_configured: "Messenger Broadcast was not available at that time.", stalled: "Nothing could be sent for 30 minutes.", meta_blocked: "Facebook paused sending from your Page.",
+  no_permission: "Facebook did not allow sending from your Page.", picture_switched_off: "Sending pictures is turned off.", picture_refused: "Facebook did not accept the picture.",
+  picture_missing: "We could not open the picture.", something_new: "Sending ended early."
+};
+const AT = "2026-01-02T02:00:00+00:00";
+const over = (id: string, o: Record<string, unknown> = {}) => row({ id, state: "ended", sent: 0, waiting: 0, size: 0, end_reason: "missed", scheduled_at: AT, text: id, ...o });
+const sched = (items: unknown[]) => open({ [`GET ${S}/`]: [{ body: { items, next_cursor: null, max_text: 1999, messenger_image_available: true } }] }, "msg-schedule");
+const whys = (n: any) => n.all((x: any) => x.classList.contains("ib-sc-why")).map((x: any) => x.textContent).filter((w: string) => w !== "Open Messenger settings");
+
+test("C2 every end reason: Not sent with the same line on the Broadcast list and the Schedule list", async () => {
+  const items = Object.keys(REASONS).map((r) => over(r, { end_reason: r }));
+  const b = await open({ [LIST]: [list(items)] }), s = await sched(items);
+  Object.keys(REASONS).forEach((r, i) => {
+    const words = `Not sent. ${REASONS[r]}`, br = b.rows()[i], sr = s.all((n: any) => n.getAttribute("data-sc") === r)[0];
+    const chip = br.all((n: any) => n.classList.contains("ib-bk-chip"))[0];
+    assert.equal(chip.textContent, "Not sent", r);
+    assert.ok(br.classList.contains("cb-why"), "on a phone its chip gets a line of its own");
+    assert.ok(chip.classList.contains("is-ended"));
+    assert.deepEqual(whys(br), [words], r);
+    assert.deepEqual(whys(sr), [words], r);
+    assert.equal(cells(br)[2], "-None", r);
+    assert.equal(cells(sr)[2], "-None", r);
+  });
+});
+
+test("C2 never started with nobody: the details say the line, with no boxes of zeros and no count", async () => {
+  const t = await open({ [LIST]: [list([over("a")])], [ONE("a")]: [{ body: { ...over("a"), problems: [] } }] });
+  await t.click("View");
+  const d = t.cls("ib-bk-dr")[0];
+  assert.equal(t.cls("ib-bk-prog")[0].textContent, "Not sent. The scheduled time was missed.");
+  assert.equal(t.cls("cb-nums").length, 0);
+  assert.doesNotMatch(d.textContent, /did not get it/);
+  assert.match(d.textContent, /Message/);
+});
+
+test("C2 never started with people: the count and the boxes stay; all skipped shows its numbers on both screens", async () => {
+  const items = [over("k", { size: 3, skipped: 3, end_reason: "empty_audience" }), over("n", { size: 2, not_sent: 2, end_reason: "page_invalid" })];
+  const t = await open({ [LIST]: [list(items)], [ONE("k")]: [{ body: { ...items[0], problems: [] } }], [ONE("n")]: [{ body: { ...items[1], problems: [] } }] });
+  assert.deepEqual(t.rows().map((r) => cells(r)[2]), ["0 / 3 / 0", "-None"]);
+  const s = await sched(items);
+  assert.deepEqual(["k", "n"].map((id) => cells(s.all((n: any) => n.getAttribute("data-sc") === id)[0])[2]), ["0 / 3 / 0", "-None"]);
+  await t.click("View");
+  assert.equal(t.cls("ib-bk-prog")[0].textContent, "Not sent. Nobody's 24-hour window was open at that time. 3 people did not get it.");
+  assert.equal(t.cls("cb-nums")[0].textContent, "Sent0Skipped3Failed0Not sent0");
+  await t.click("Hide");
+  await t.nav("msg-bulk");
+  t.rows()[1].all((n: any) => n.tagName === "BUTTON")[0].fire("click"); await tick();
+  assert.equal(t.cls("ib-bk-prog")[0].textContent, "Not sent. Your Facebook Page was not connected. 2 people did not get it.");
+  assert.equal(t.cls("cb-nums")[0].textContent, "Sent0Skipped0Failed0Not sent2");
+  assert.ok(t.find("Reconnect Page"));
+});
+
+test("C2 one that ended early after sending, and one that was not scheduled, stay Ended with their numbers and words", async () => {
+  const items = [over("e", { size: 3, sent: 2, not_sent: 1, end_reason: "page_disconnected" }), over("p", { size: 3, not_sent: 3, end_reason: "stalled", scheduled_at: null })];
+  const t = await open({ [LIST]: [list(items)], [ONE("e")]: [{ body: { ...items[0], problems: [] } }] });
+  assert.deepEqual(t.rows().map((r) => cells(r).slice(2, 4)), [["2 / 0 / 0", "Ended"], ["0 / 0 / 0", "Ended"]]);
+  await t.click("View");
+  assert.equal(t.cls("ib-bk-prog")[0].textContent, "Your Facebook Page was disconnected. 1 person did not get it.");
 });

@@ -206,3 +206,12 @@ html[data-theme="dark"] .sms-app .ss-dialog .no-btn.pm-danger { color: #ffb4ab; 
 #view-inbox :is(.cb-bc,.cb-sc) .ib-bk-table tr.ib-bk-tr td.ib-bk-rtext{width:22%;max-width:0}
 #view-inbox .cb-sc .ib-sc-acts{flex-wrap:wrap}
 }
+/* A Messenger form's title takes the focus when the form opens: it stops below the site header; no ring after a mouse click, the light blue one for the keyboard. */
+#view-inbox .cb-title{scroll-margin-top:96px}
+#view-inbox .cb-title:focus:not(:focus-visible){outline:none}
+.phq .sms-app #view-inbox .cb-title:focus-visible{outline:2px solid var(--link);outline-offset:2px;box-shadow:none}
+/* phone: a Broadcast row with a reason under its chip gives the chip a line of its own, so it does not squeeze the date and the message */
+@media (width < 700px){
+  #view-inbox .cb-bc .ib-bk-table tr.ib-bk-tr.cb-why{grid-template-areas:"when when" "chip chip" "aud aud" "nums nums" "msg act"}
+  #view-inbox .cb-bc .ib-bk-table tr.ib-bk-tr.cb-why td.cb-st{justify-self:start}
+}

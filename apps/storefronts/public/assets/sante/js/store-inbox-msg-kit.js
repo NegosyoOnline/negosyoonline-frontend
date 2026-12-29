@@ -25,7 +25,8 @@
   }
   function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
-  function focusOn(node) { if (node && node.focus) node.focus(); }
+  /* a form's title is put back without moving the page: the reader may have scrolled on */
+  function focusOn(node) { if (node && node.focus) node.focus(node.classList && node.classList.contains("cb-title") ? { preventScroll: true } : undefined); }
   function say(text) { var l = document.getElementById("ib-live"); if (l) l.textContent = text; }
   function msgOf(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
   /* `mk` names a button so the focus can be put back on it after a redraw. */
@@ -34,6 +35,25 @@
     if (mk) b.setAttribute("data-mk", mk);
     b.addEventListener("click", function () { if (!b.disabled) fn(b); });
     return b;
+  }
+  function num(v) { return typeof v === "number" && v > 0 ? v : 0; }
+  /* One rule and one set of words for a scheduled message that never started, so the Broadcast and Schedule screens read the same. */
+  var NOT_SENT = {
+    empty_audience: "Nobody's 24-hour window was open at that time.", page_disconnected: "Your Facebook Page was not connected.", page_invalid: "Your Facebook Page was not connected.",
+    page_changed: "Your Facebook Page was changed after you scheduled this.", missed: "The scheduled time was missed.", broadcast_running: "Another broadcast was still sending.",
+    site_held: "This store was on hold.", billing_only: "This store was on hold.", switched_off: "Messenger Broadcast was not available at that time.",
+    not_configured: "Messenger Broadcast was not available at that time.", stalled: "Nothing could be sent for 30 minutes.", meta_blocked: "Facebook paused sending from your Page.",
+    no_permission: "Facebook did not allow sending from your Page."
+  };
+  function endWords(it) { return PIC_END[it.end_reason] || NOT_SENT[it.end_reason] || "Sending ended early."; }
+  function neverSent(it) { return it.state === "ended" && !!it.scheduled_at && !num(it.sent) && !num(it.failed) && !num(it.waiting); }
+  function notSent(it) { return "Not sent. " + endWords(it); }
+  /* The Sent / Skipped / Failed cell. `none` are the hidden words of a row with no numbers to show; one that never started and skipped nobody has none either. */
+  function numsCell(it, none) {
+    var td = h("td", "ib-bk-nums");
+    if (!none && neverSent(it) && !num(it.skipped)) none = "None";
+    if (!none) { td.textContent = num(it.sent) + " / " + num(it.skipped) + " / " + num(it.failed); return td; }
+    return add(td, h("span", "", "-", { "aria-hidden": "true" }), h("span", "bl-sr", none));
   }
   function ppl(n) { return n === 1 ? "1 person" : n + " people"; }
   function partlyLine(n) { return n === 1 ? WORDS.partlyOne : n + WORDS.partlyMany; }
@@ -80,6 +100,17 @@
     var c = h("section", "dash-card ib-bk-dc");
     add(c, add(h("div", "ib-bk-dh"), h("h2", "", title), chip ? h("span", "ib-bk-chip " + chip[1], chip[0]) : null));
     return c;
+  }
+  /* A form's own title takes the focus when the form opens: a button at its foot would scroll past the message box, and the box opens a phone's keyboard. */
+  function title(c) {
+    var t = c.firstChild.firstChild;
+    t.classList.add("cb-title"); t.setAttribute("tabindex", "-1");
+    return t;
+  }
+  function showTitle(t) {
+    if (!t) return;
+    focusOn(t);
+    if (t.scrollIntoView) t.scrollIntoView({ block: "nearest" });
   }
   function note(text) { return h("p", "ib-note ib-note-info", text, { role: "status" }); }
   /* The same note with the message icon, built as the reply box's notes are. */
@@ -195,6 +226,6 @@
 
   window.NOInboxMsgKit = {
     TEXT: TEXT, WORDS: WORDS, PIC_END: PIC_END, h: h, add: add, clear: clear, focusOn: focusOn, say: say, msgOf: msgOf, btn: btn, ppl: ppl, partlyLine: partlyLine,
-    length: length, newKey: newKey, when: when, imageUrl: imageUrl, call: call, upload: upload, screen: screen, card: card, note: note, iconNote: iconNote, popup: popup, asSent: asSent, picture: picture
+    num: num, endWords: endWords, neverSent: neverSent, notSent: notSent, numsCell: numsCell, title: title, showTitle: showTitle, length: length, newKey: newKey, when: when, imageUrl: imageUrl, call: call, upload: upload, screen: screen, card: card, note: note, iconNote: iconNote, popup: popup, asSent: asSent, picture: picture
   };
 })();

@@ -46,7 +46,7 @@
   function keepUnsent(s) { if (!s.unsent || GONE[s.key]) return; KEPT = {}; UNSENT.forEach(function (k) { KEPT[k] = s[k]; }); }
 
   function active(b) { return !!b && (b.state === "waiting" || b.state === "sending"); }
-  function num(v) { return typeof v === "number" && v > 0 ? v : 0; }
+  var num = K.num;
 
   /* Who the owner unticked is kept by ref for as long as this screen is open, so reading the list again never ticks them back. A new person comes ticked. */
   function tick(p, on) { p.on = on; if (on) delete S.off[p.ref]; else S.off[p.ref] = true; if (S.seen) S.seen[p.ref] = true; }
@@ -163,7 +163,7 @@
   /* What was typed, the ticks, the request_id and the doubt stay with the screen, so the form shows them again. */
   function openForm() {
     S.note = ""; S.open = null; S.confirm = false;
-    loadPeople(); focusMk("bc-back");
+    loadPeople(); K.showTitle(S.keys["bc-title"]);
   }
   function toList() {
     S.formRun++; clearRetry(); S.confirm = false; S.view = "list"; draw(); focusMk(active(S.b) ? "bc-stop" : "bc-new");
@@ -315,6 +315,7 @@
       var form = S.view !== "loading" && S.view !== "down" && !(S.view === "closed" && !S.loaded);
       var c = K.card(form ? "Broadcast on Messenger" : "Broadcasts on Messenger");
       add(body, c);
+      if (form) keep("bc-title", K.title(c));
       if (S.view === "loading" || S.view === "asking") { c.setAttribute("aria-busy", "true"); add(c, h("p", "", "Loading…")); }
       else if (S.view === "closed") add(c, h("p", "", K.WORDS.closed));
       else if (S.view === "down" || S.view === "nope") add(c, h("p", "", S.why || "We could not load Messenger Broadcast. Nothing was sent."),
@@ -394,9 +395,9 @@
       return !at ? "Finished" : day(at) === day(today) ? "Finished today, " + at.slice(at.lastIndexOf(",") + 2) : "Finished " + at;
     }
     if (b.state === "stopped") return "You stopped this broadcast. " + K.ppl(waiting) + " did not get it.";
-    var why = K.PIC_END[b.end_reason] || ENDS[b.end_reason] || "Sending ended early.";
-    var never = b.scheduled_at && !num(b.sent) && !num(b.failed) && !num(b.waiting);
-    return (never ? "Not sent. " : "") + why + " " + K.ppl(waiting) + " did not get it.";
+    /* one that never started was for nobody in particular: everybody it counted, skipped or not, did not get it */
+    if (K.neverSent(b)) return K.notSent(b) + (total ? " " + K.ppl(total) + " did not get it." : "");
+    return (K.PIC_END[b.end_reason] || ENDS[b.end_reason] || "Sending ended early.") + " " + K.ppl(waiting) + " did not get it.";
   }
   /* The line, the bar while it sends, and the numbers. */
   function numbers(c, b, bar) {
@@ -408,7 +409,7 @@
     }
     var dl = h("dl", "cb-nums");
     [["Sent", num(b.sent)], ["Skipped", num(b.skipped)], ["Failed", num(b.failed)], [on ? "Waiting" : "Not sent", waiting]].forEach(function (r) { add(dl, add(h("div"), h("dt", "", r[0]), h("dd", "", String(r[1])))); });
-    add(c, dl);
+    if (total || !K.neverSent(b)) add(c, dl); /* one that never started, for nobody, has no boxes of zeros */
     if (num(b.partly)) add(c, h("p", "cb-partly", K.partlyLine(b.partly)));
   }
   function progress(b) {
@@ -456,11 +457,11 @@
       });
       add(tbl, add(h("thead"), head));
       items.forEach(function (b) {
-        var o = S.open && S.open.id === b.id ? S.open : null, tr = h("tr", "ib-bk-tr" + (o ? " is-open" : "")), state = CHIP[b.state] || CHIP.ended;
+        var o = S.open && S.open.id === b.id ? S.open : null, never = K.neverSent(b), tr = h("tr", "ib-bk-tr" + (o ? " is-open" : "") + (never ? " cb-why" : "")), state = never ? ["Not sent", "is-ended"] : CHIP[b.state] || CHIP.ended;
         var view = keep("bc-view-" + b.id, btn(o ? "Hide" : "View", "ghost", null, function () { toggle(b); }));
         view.classList.add("ib-bk-view"); view.setAttribute("aria-expanded", o ? "true" : "false");
         add(tr, h("td", "ib-bk-when", K.when(b.scheduled_at || b.created_at)), h("td", "ib-bk-aud", K.ppl(num(b.size))),
-          h("td", "ib-bk-nums", num(b.sent) + " / " + num(b.skipped) + " / " + num(b.failed)), add(h("td"), h("span", "ib-bk-chip " + state[1], state[0])), messageCell(b), add(h("td", "ib-bk-act"), view));
+          K.numsCell(b, ""), add(h("td", "cb-st"), h("span", "ib-bk-chip " + state[1], state[0]), never ? h("span", "ib-sc-why", K.notSent(b)) : null), messageCell(b), add(h("td", "ib-bk-act"), view));
         add(tb, tr);
         if (!o) return;
         var td = h("td", "", null, { colspan: "6" }), dw = h("div", "ib-bk-dwrap"), det = h("div", "cb-det");

@@ -7,14 +7,14 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
-  "js/store-inbox-msg-kit.js": "426caad0", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-msg-kit.js": "2bff9cca", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-reply.js": "4f173a26", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "js/store-inbox-broadcast.js": "70895d57", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "js/store-inbox-schedule.js": "6c38a318", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-broadcast.js": "420b1690", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-schedule.js": "9b1b3772", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-marketing.js": "bdc05a81", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-messenger.js": "0bc4a07d", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-screens.js": "afca5edb", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "css/pack-store-inbox-all.css": "43b6348d", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "css/pack-store-inbox-all.css": "861c6abd", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-ticket.js": "7f72dbfc", // the combined Inbox (ClickUp z8uq9n1kk7)
   "img/twc-share-1200x630.jpg": "a7230a87", // TWC share image (ClickUp z8uq9mte7t)
   "img/twc-touch-180.png": "e039027f", // TWC touch icon (ClickUp z8uq9mte7t)

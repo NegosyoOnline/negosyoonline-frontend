@@ -191,7 +191,7 @@ test("Broadcast end reasons: the picture ones, a disconnected Page with Reconnec
   await lost.click("Reconnect Page");
   assert.equal(lost.p.window.NOInboxScreens.current(), "messenger-settings");
   const scheduled = await ended({ end_reason: "picture_missing", scheduled_at: "2026-01-01T02:00:00+00:00" });
-  assert.equal(scheduled.shown().split("Not sent. ").length, 2);
+  assert.equal(scheduled.shown().split("Not sent. ").length, 3, "once under the row's chip, once in its details");
   assert.match(scheduled.shown(), /Not sent\. We could not open the picture\./);
 });
 

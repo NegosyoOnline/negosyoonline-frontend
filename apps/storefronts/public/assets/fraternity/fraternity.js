@@ -1,5 +1,5 @@
 /* Broadsword Clan member portal (ClickUp z8uq9n1f7z). Every page works as plain HTML forms; this adds the busy state, the house
-   dropdown, the six-box code, the confirm popup, auto-saving switches, the resend countdown and file size checks. */
+   dropdown, the six-box code, the Show button on a password, the confirm popup, auto-saving switches, the resend countdown and file size checks. */
 (function () {
   "use strict";
   var doc = document;
@@ -141,6 +141,24 @@
     if (label) label.htmlFor = boxes[0].id;
   }
 
+  /* Show or hide what is typed in a password box. */
+  function reveal(input) {
+    var wrap = el("div", { class: "input-wrap" });
+    var button = el("button", { type: "button", class: "eye", "aria-controls": input.id, "aria-label": "Show password" });
+    button.textContent = "Show";
+    function set(show) {
+      input.type = show ? "text" : "password";
+      button.textContent = show ? "Hide" : "Show";
+      button.setAttribute("aria-label", (show ? "Hide" : "Show") + " password");
+    }
+    button.addEventListener("click", function () { set(input.type === "password"); });
+    /* Sent as a password box again, so the browser treats it as one. */
+    if (input.form) input.form.addEventListener("submit", function () { set(false); });
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    wrap.appendChild(button);
+  }
+
   /* A centred popup that asks before an action that changes someone's record. */
   function confirmThen(message, run) {
     var dialog = el("dialog", { class: "popup", "aria-label": "Please confirm" });
@@ -255,4 +273,5 @@
 
   all("select[data-combo]").forEach(combo);
   all("input[data-code]").forEach(codeBoxes);
+  all("input[data-password]").forEach(reveal);
 })();

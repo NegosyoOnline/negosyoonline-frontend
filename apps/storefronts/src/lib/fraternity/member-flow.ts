@@ -5,7 +5,7 @@ import { announcementsPage, dashboardPage, eventsPage, heritagePage, membersPage
 import { contactOf } from "../member.ts";
 import { call, download, upload } from "./api.ts";
 import { acted, done, doneNotice, read, Stop } from "./flow.ts";
-import { auth, field, fileOf, MAX_FILE, pageNumber, query, redirect, toLogin, whole, type Ctx } from "./http.ts";
+import { auth, field, fileOf, LONG_PASSWORD, MAX_FILE, newPasswordFaults, pageNumber, query, redirect, secretField, toLogin, tooLongPassword, whole, type Ctx } from "./http.ts";
 import type { Announcement, Card, EventItem, HeritageItem, Me, Page } from "./types.ts";
 
 export async function meOf(ctx: Ctx): Promise<Me> {
@@ -107,6 +107,15 @@ export async function accountPost(ctx: Ctx, form: FormData): Promise<Response> {
   if (action === "batch-cancel") return simple("me/batch/cancel/", {}, "batch-cancelled");
   if (action === "photo-delete") return simple("me/photo/delete/", {}, "photo-removed");
   if (action === "signout-others") return simple("signout-others/", {}, "devices", ["ended"]);
+
+  if (action === "password") {
+    const current = secretField(form, "current_password");
+    const bad = !current ? "Enter your current password." : tooLongPassword(current) ? LONG_PASSWORD : "";
+    const faults = { ...(bad ? { current_password: bad } : {}), ...newPasswordFaults(form, "new_password") };
+    if (Object.keys(faults).length) return show({ password: { error: "Please check the password.", fields: faults } }, 400);
+    const result = acted(ctx, await call("me/password/", { ...auth(ctx), current_password: current, new_password: secretField(form, "new_password") }, ["ended"]));
+    return result.ok ? done(ctx, "password") : show({ password: result.notice }, result.status);
+  }
 
   if (action === "photo") {
     const file = fileOf(form, "file");

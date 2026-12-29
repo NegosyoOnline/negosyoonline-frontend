@@ -7,7 +7,7 @@ import { neutralNotFound } from "../../views/neutral.ts";
 import { fraternityAsset } from "./assets.ts";
 import * as adminFlow from "./admin-flow.ts";
 import { call } from "./api.ts";
-import { claimGet, claimPost, signInGet, signInPost, signOutPost } from "./auth-flow.ts";
+import { claimGet, claimPost, forgotGet, forgotPost, signInGet, signInPost, signOutPost } from "./auth-flow.ts";
 import { Stop } from "./flow.ts";
 import { baseCall, isFraternityHost, postedForm, readBinding, readToken, redirect, toLogin, type Ctx } from "./http.ts";
 import * as member from "./member-flow.ts";
@@ -23,6 +23,7 @@ const PAGES: Record<string, Page> = {
   "favicon.ico": { get: async () => redirect(fraternityAsset("emblem.webp")) },
   "robots.txt": { get: async () => new Response(ROBOTS, { headers: { "Content-Type": "text/plain; charset=utf-8" } }) },
   login: { get: signInGet, post: signInPost },
+  "forgot-password": { get: forgotGet, post: forgotPost },
   signout: { post: signOutPost },
   claim: { get: claimGet, post: claimPost },
   dashboard: { get: member.dashboard },

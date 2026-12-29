@@ -4,11 +4,13 @@
    Usage:  MOCK_SECRET=<32+ characters> [PORT=3752] [EMPTY=1] node dev/mock-fraternity-api.mjs
    Then run the storefronts with STOREFRONT_API_BASE=http://127.0.0.1:3752, the same value as STOREFRONT_SERVER_SECRET,
    STOREFRONT_FRATERNITY_HOSTS=<the preview host> (set it for the build too) and STOREFRONT_HOST_ALIASES if the host is an alias.
-   Sign in with any contact and the code 123456; a contact holding "admin" is the fraternity admin. */
+   Sign in with any email and the made-up MOCK_PASSWORD below (or the one set since the start); an email holding "admin" is the
+   fraternity admin, "suspended" is refused and "limited" has tried too often. Every emailed code is 123456. */
 import http from "node:http";
 import { pathToFileURL } from "node:url";
 
 const TOKENS = { member: "mock-member-token-0000000000", admin: "mock-admin-token-00000000000" };
+export const MOCK_PASSWORD = "made-up-preview-pass";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 export function createStub({ empty = false } = {}) {
@@ -36,21 +38,46 @@ export function createStub({ empty = false } = {}) {
   const fail = (status, code, message, fields) => ({ status, body: { error: { code, message, ...(fields ? { fields } : {}) } } });
   const ok = (body) => ({ status: 200, body });
 
+  let password = MOCK_PASSWORD;
+  /* The platform's validators, in small: enough to draw each refusal. */
+  const weak = (value) => (String(value).length < 8 ? "This password is too short. It must contain at least 8 characters." : String(value).length > 128 ? "This password is too long." : /^\d+$/.test(value) ? "This password is entirely numeric." : value === "password" || value === "password123" ? "This password is too common." : "");
+  const refused = (field, reason) => fail(400, "invalid_request", "Check the form.", { [field]: [reason] });
+  /* Unknown body fields are refused, as the platform refuses them. */
+  const extra = (body, allowed) => Object.keys(body).find((key) => !["host", "visitor_ip", ...allowed].includes(key));
+  const sentCode = () => ok({ step: "code", message: "If that email is registered, we sent it a code.", resend_after_seconds: 30 });
+
   /** One call: the route after /storefront/v1/fraternity/ without the last slash, and the fields sent. */
   return function handle(route, body) {
     if (route === "site") return ok({ display_name: "Broadsword Clan", privacy_contact: "" });
-    if (route === "signin/request" || route === "signin/resend") {
-      if (route === "signin/request") me.pending = String(body.contact).includes("admin") ? "admin" : "member";
-      return ok({ step: "code", message: "If that contact is registered, we sent it a code.", resend_after_seconds: 30 });
-    }
-    if (route === "signin/verify") {
-      if (body.code !== "123456") return fail(400, "wrong_code", "That code is not right.", { code: ["That code is not right."] });
-      const who = me.pending ?? "member";
+    const shape = {
+      signin: ["email", "password"], "password/forgot": ["binding", "email"], "password/resend": ["binding"], "password/reset": ["binding", "code", "password"],
+      "claim/start": ["binding", "first_name", "last_name", "batch", "email", "mobile", "note", "password"], "me/password": ["token", "current_password", "new_password"],
+    }[route];
+    if (shape && extra(body, shape)) return refused(extra(body, shape), "Unknown field.");
+    if (route === "signin") {
+      const email = String(body.email).toLowerCase();
+      if (email.includes("limited")) return fail(429, "rate_limited", "Too many tries. Please wait a few minutes and try again.");
+      if (body.password !== password) return fail(400, "wrong_credentials", "That email and password do not match.");
+      if (email.includes("suspended")) return fail(403, "account_suspended", "This membership is suspended.");
+      const who = email.includes("admin") ? "admin" : "member";
       return ok({ token: TOKENS[who], me: me[who] });
     }
+    if (route === "password/forgot") {
+      return sentCode();
+    }
+    if (route === "password/resend") return sentCode();
+    if (route === "password/reset") {
+      if (weak(body.password)) return refused("password", weak(body.password));
+      if (body.code !== "123456") return fail(400, "wrong_code", "That code is not right.", { code: ["That code is not right."] });
+      password = body.password;
+      return ok({ reset: true });
+    }
     if (route === "claim/start" || route === "claim/resend") {
-      if (route === "claim/start" && !(body.batch >= 1 && body.batch <= 35)) return fail(400, "invalid_request", "Check the form.", { batch: ["Choose a batch from 1 to 35."] });
-      return ok({ step: "code", channel: body.prove === "mobile" ? "sms" : "email", masked: "s***@example.test", resend_after_seconds: 30 });
+      if (route === "claim/start") {
+        if (!(body.batch >= 1 && body.batch <= 35)) return refused("batch", "Choose a batch from 1 to 35.");
+        if (weak(body.password)) return refused("password", weak(body.password));
+      }
+      return ok({ step: "code", channel: "email", masked: "s***@example.test", resend_after_seconds: 30 });
     }
     if (route === "claim/finish") return body.code === "123456" ? ok({ received: true }) : fail(400, "wrong_code", "That code is not right.");
 
@@ -60,6 +87,12 @@ export function createStub({ empty = false } = {}) {
     if (route.startsWith("admin/") && who !== "admin") return fail(404, "not_found", "Not found.");
 
     if (route === "me") return ok({ me: mine });
+    if (route === "me/password") {
+      if (body.current_password !== password) return fail(400, "wrong_password", "That is not your current password.", { current_password: ["That is not your current password."] });
+      if (weak(body.new_password)) return refused("new_password", weak(body.new_password));
+      password = body.new_password;
+      return ok({ ended: 1 });
+    }
     if (route === "me/update" || route === "me/preferences") {
       for (const [key, value] of Object.entries(body)) if (key in mine && key !== "token") mine[key] = value;
       mine.full_name = `${mine.first_name} ${mine.last_name}`;

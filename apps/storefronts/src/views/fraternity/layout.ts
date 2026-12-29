@@ -73,6 +73,16 @@ export function input(o: { id: string; name: string; label: string; value?: stri
   return html`<div class="field"><label for="${o.id}">${o.label}</label><input id="${o.id}" name="${o.name}" type="${o.type ?? "text"}" value="${o.value ?? ""}"${o.required ? html` required` : ""}${o.readonly ? html` readonly` : ""}${o.max ? html` maxlength="${o.max}"` : ""}${o.autocomplete ? html` autocomplete="${o.autocomplete}"` : ""}${o.placeholder ? html` placeholder="${o.placeholder}"` : ""}${o.inputmode ? html` inputmode="${o.inputmode}"` : ""}${o.accept ? html` accept="${o.accept}"` : ""}${error ? html` aria-invalid="true" aria-describedby="${o.name}-error"` : ""}>${o.hint ? html`<p class="hint">${o.hint}</p>` : ""}${fieldError(o.notice, o.name)}</div>`;
 }
 
+export const PASSWORD_HINT = "At least 8 characters. Not a common word, not only numbers, not close to your name or email.";
+
+/** A password box. It takes no value, so a password can never be written back into a page. No maxlength either: the browser
+    would cut a longer one without saying so (the server refuses it instead). The page's script adds the Show button. */
+export function passwordInput(o: { id: string; name: string; label: string; autocomplete: "current-password" | "new-password"; hint?: string; placeholder?: string; notice?: Notice }): Markup {
+  const error = o.notice?.fields?.[o.name];
+  const described = [o.hint ? `${o.id}-hint` : "", error ? `${o.name}-error` : ""].filter(Boolean).join(" ");
+  return html`<div class="field"><label for="${o.id}">${o.label}</label><input id="${o.id}" name="${o.name}" type="password" required autocomplete="${o.autocomplete}" autocapitalize="off" spellcheck="false" data-password${o.autocomplete === "new-password" ? html` minlength="8"` : ""}${o.placeholder ? html` placeholder="${o.placeholder}"` : ""}${error ? html` aria-invalid="true"` : ""}${described ? html` aria-describedby="${described}"` : ""}>${o.hint ? html`<p class="hint" id="${o.id}-hint">${o.hint}</p>` : ""}${fieldError(o.notice, o.name)}</div>`;
+}
+
 export function textarea(o: { id: string; name: string; label: string; value?: string; rows?: number; max?: number; required?: boolean; hint?: string; notice?: Notice }): Markup {
   return html`<div class="field"><label for="${o.id}">${o.label}</label><textarea id="${o.id}" name="${o.name}" rows="${o.rows ?? 4}"${o.max ? html` maxlength="${o.max}"` : ""}${o.required ? html` required` : ""}>${o.value ?? ""}</textarea>${o.hint ? html`<p class="hint">${o.hint}</p>` : ""}${fieldError(o.notice, o.name)}</div>`;
 }

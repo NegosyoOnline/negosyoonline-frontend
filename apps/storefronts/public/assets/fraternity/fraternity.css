@@ -291,3 +291,6 @@ dialog.popup{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padd
 .footer a{color:inherit}
 @media(max-width:980px){.headline,.login-left .copy .headline{font-size:46px}}
 @media(max-width:700px){.sidebar .logo{flex:none}.sidebar nav{flex-direction:row;gap:4px}.sidebar nav .nav-item{flex:none}.login-left .logo{display:flex}.login-box h1{font-size:32px}.links{gap:10px}.topbar .crumb{font-size:12px}.welcome{gap:10px}.welcome .button{flex:none}.filters{grid-template-columns:1fr}.footer .wrap a{display:block;margin-top:6px}.prose h1{font-size:30px}.field input,.field textarea,.field select,.combo-box input{font-size:16px}}
+/* Password boxes and the account's security block. */
+.input-wrap input{padding-right:68px!important}.input-wrap .eye{right:5px;top:6px;min-height:32px;padding:0 8px;background:none;font-weight:700;border-radius:6px}
+.security{padding:12px 0;border-bottom:1px solid var(--line)}.security h3{font-size:13px}.security .subform{max-width:360px}.security .alert{margin:12px 0 0}

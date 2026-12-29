@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match.js";
 import { matchHas } from "next/dist/shared/lib/router/utils/prepare-destination.js";
-import { createStub } from "../dev/mock-fraternity-api.mjs";
+import { createStub, MOCK_PASSWORD } from "../dev/mock-fraternity-api.mjs";
 import nextConfig from "../next.config.ts";
 import * as route from "../src/app/fraternity-site/[[...path]]/route.ts";
 import { FRATERNITY_ASSETS } from "../src/lib/fraternity/assets.ts";
@@ -22,7 +22,7 @@ const PREFIX = "/storefront/v1/fraternity/";
 
 const MEMBER_PAGES = ["dashboard", "members", "events", "announcements", "heritage", "account"];
 const ADMIN_PAGES = ["admin", "admin/members", "admin/roster", "admin/claims", "admin/batches", "admin/announcements", "admin/events", "admin/events/rsvps?id=e_one", "admin/heritage", "admin/sms", "admin/sms/history", "admin/sms/campaign?id=s_one", "admin/audit"];
-const PUBLIC_PAGES = ["", "login", "claim", "privacy-policy"];
+const PUBLIC_PAGES = ["", "login", "claim", "forgot-password", "privacy-policy"];
 
 type Sent = { route: string; body: Record<string, unknown> };
 type Answer = { status: number; body?: unknown; bytes?: Uint8Array; type?: string };
@@ -211,7 +211,7 @@ test("a member who is not an admin gets the 404 on every admin page and action",
 });
 
 test("every POST from another origin, or from nowhere, is refused before anything is read or sent", async () => {
-  const posting = ["login", "claim", "signout", "events", "account", "admin/members", "admin/members/export", "admin/roster", "admin/claims", "admin/batches", "admin/announcements", "admin/events", "admin/events/export", "admin/heritage", "admin/sms"];
+  const posting = ["login", "claim", "forgot-password", "signout", "events", "account", "admin/members", "admin/members/export", "admin/roster", "admin/claims", "admin/batches", "admin/announcements", "admin/events", "admin/events/export", "admin/heritage", "admin/sms"];
   await withApi(async (sent) => {
     for (const page of posting) {
       for (const o of [{ origin: "https://evil.example.test" }, { fetchSite: "cross-site" }, { origin: null, fetchSite: null }, { origin: `https://${OTHER}`, fetchSite: null }]) {
@@ -300,55 +300,235 @@ test("a list the API cannot answer shows a retry page, not an empty list", async
 
 /* --- sign-in, claim and account ------------------------------------------------------------------------ */
 
-test("sign-in by code: a binding cookie, then the session; unticked, the cookie ends with the browser", async () => {
+/** Every answer body and console line of a run, so that a password can be looked for in all of them. */
+const noPassword = (seen: string[], ...passwords: string[]) => { for (const p of passwords) assert.ok(!seen.some((text) => text.includes(p)), "a password came back"); };
+const all = (res: Awaited<ReturnType<typeof ask>>) => [res.text, res.cookies.join("\n"), res.headers.get("location") ?? ""].join("\n");
+const OLD_SIGNIN = /^signin\/(request|resend|verify)$/;
+
+test("/login asks for email and password, offers the two other ways in, and mentions no code or mobile number", async () => {
+  await withApi(async () => {
+    const { text } = await ask("login");
+    assert.match(text, /<input[^>]*name="email" type="email"[^>]*autocomplete="username"/);
+    assert.match(text, /<input[^>]*name="password" type="password"[^>]*autocomplete="current-password"/);
+    assert.match(text, /name="keep"/);
+    assert.match(text, /href="\/forgot-password">Forgot password\?</);
+    assert.match(text, /href="\/claim">Create an account</);
+    assert.doesNotMatch(text, /mobile|code/i);
+    assert.doesNotMatch(/<input[^>]*type="password"[^>]*>/.exec(text)![0], /value=|maxlength/);
+  });
+});
+
+test("sign-in: one call with the password as typed; unticked, the cookie ends with the browser", async () => {
+  const seen: string[] = [];
   await withApi(async (sent) => {
-    const first = await ask("login", { form: { action: "request", contact: "0917 000 0001" } });
-    assert.match(first.text, /name="code"/);
-    assert.doesNotMatch(first.text, /password|Forgot/i);
-    const binding = /__Host-no_member_pre=([^;]+)/.exec(first.cookies.join())![1];
-    assert.deepEqual(sent.at(-1), { route: "signin/request", body: { host: HOST, visitor_ip: "", binding, contact: "+639170000001" } });
-
-    const wrong = await ask("login", { binding, form: { action: "verify", code: "000000", keep: "" } });
-    assert.equal(wrong.status, 400);
-    assert.match(wrong.text, /That code is not right/);
-
-    const forgot = await ask("login", { binding, form: { action: "verify", code: "123456", keep: "" } });
-    assert.equal(forgot.headers.get("location"), "/dashboard");
-    const session = forgot.cookies.find((c) => c.startsWith("__Host-no_member="))!;
+    const kept = await ask("login", { form: { email: " alex@example.test ", password: MOCK_PASSWORD, keep: "1" } });
+    assert.equal(kept.headers.get("location"), "/dashboard");
+    assert.match(kept.cookies.find((c) => c.startsWith("__Host-no_member="))!, /Max-Age=2592000/);
+    assert.deepEqual(sent.at(-1), { route: "signin", body: { host: HOST, visitor_ip: "", email: "alex@example.test", password: MOCK_PASSWORD } });
+    const brief = await ask("login", { form: { email: "alex@example.test", password: MOCK_PASSWORD } });
+    const session = brief.cookies.find((c) => c.startsWith("__Host-no_member="))!;
     assert.doesNotMatch(session, /Max-Age|Expires/);
     assert.match(session, /HttpOnly; SameSite=Lax; Secure/);
-
-    const kept = await ask("login", { binding, form: { action: "verify", code: "123456", keep: "1" } });
-    assert.match(kept.cookies.find((c) => c.startsWith("__Host-no_member="))!, /Max-Age=2592000/);
-  });
+    const spaced = `  ${MOCK_PASSWORD}  `;
+    seen.push(all(kept), all(brief), all(await ask("login", { form: { email: "alex@example.test", password: spaced } })));
+    assert.equal(sent.at(-1)!.body.password, spaced, "not trimmed");
+  }, { logs: seen });
+  noPassword(seen, MOCK_PASSWORD);
 });
 
-test("a suspended member is refused with the API's words and no session", async () => {
-  await withApi(async () => {
-    const res = await ask("login", { binding: "b".repeat(20), form: { action: "verify", code: "123456" } });
-    assert.equal(res.status, 403);
-    assert.match(res.text, /This membership is suspended/);
-    assert.ok(!res.cookies.some((c) => c.startsWith("__Host-no_member=m")));
-  }, { override: (name) => (name === "signin/verify" ? { status: 403, body: { error: { code: "account_suspended", message: "This membership is suspended." } } } : undefined) });
-});
-
-test("claim: details, then a code, then one answer; a refusal keeps what was typed", async () => {
+test("sign-in refusals: the API's words, the email kept, no session and no password anywhere", async () => {
+  const seen: string[] = [];
+  const typed = "typed-secret-value-1";
   await withApi(async (sent) => {
-    const fields = { action: "start", first_name: "Casey", last_name: "Sample", batch: "7", email: "casey@example.test", mobile: "09170000003", note: "", prove: "email" };
-    const bad = await ask("claim", { form: { ...fields, batch: "36" } });
-    assert.equal(bad.status, 400);
-    assert.match(bad.text, /Choose a batch from 1 to 35/);
-    assert.match(bad.text, /value="Casey"/);
+    for (const [email, password, status, words] of [
+      ["alex@example.test", typed, 400, "That email and password do not match."],
+      ["suspended@example.test", MOCK_PASSWORD, 403, "This membership is suspended."],
+      ["limited@example.test", typed, 429, "Too many tries."],
+    ] as const) {
+      const res = await ask("login", { form: { email, password, keep: "1" } });
+      assert.equal(res.status, status, email);
+      assert.ok(res.text.includes(words), words);
+      assert.ok(res.text.includes(`value="${email}"`), "email kept");
+      assert.match(res.text, /name="keep" value="1" checked/);
+      assert.ok(!res.cookies.some((c) => c.startsWith("__Host-no_member=")));
+      seen.push(all(res));
+    }
+    sent.length = 0;
+    for (const [form, words] of [[{ email: "", password: typed }, "Enter your email."], [{ email: "a@example.test", password: "" }, "Enter your password."], [{ email: "a@example.test", password: typed.repeat(7) }, "Use at most 128 characters."]] as const) {
+      const res = await ask("login", { form });
+      assert.equal(res.status, 400, words);
+      assert.ok(res.text.includes(words), words);
+      seen.push(all(res));
+    }
+    assert.ok(sent.every((s) => s.route === "site"), "refused before the API");
+    assert.ok(!sent.some((s) => OLD_SIGNIN.test(s.route)));
+  }, { logs: seen });
+  for (const status of [500, 502]) await withApi(async () => {
+    const res = await ask("login", { form: { email: "a@example.test", password: typed } });
+    assert.equal(res.status, 503);
+    assert.match(res.text, /We could not reach the server/);
+    seen.push(all(res));
+  }, { logs: seen, override: (name) => (name === "signin" ? { status, body: {} } : undefined) });
+  noPassword(seen, typed, MOCK_PASSWORD);
+});
+
+test("create an account: a password typed twice, the code by email, then the received page", async () => {
+  const seen: string[] = [];
+  const password = "brand-new-secret-77";
+  const fields = { action: "start", first_name: "Casey", last_name: "Sample", batch: "7", email: "casey@example.test", mobile: "09170000003", note: "Hello", password, password_again: password };
+  await withApi(async (sent) => {
+    const page = (await ask("claim")).text;
+    assert.match(page, /<h1>Create your account<\/h1>/);
+    assert.match(page, /Your email must be confirmed so a forgotten password can be recovered\./);
+    assert.ok(page.includes("At least 8 characters. Not a common word, not only numbers, not close to your name or email."));
+    assert.doesNotMatch(page, /type="radio"|name="prove"/);
+    assert.equal((page.match(/autocomplete="new-password"/g) ?? []).length, 2);
+
+    const before = sent.length;
+    for (const [patch, field, words] of [
+      [{ password_again: `${password}x` }, "password_again", "The two passwords do not match."],
+      [{ password: password.repeat(7), password_again: password.repeat(7) }, "password", "Use at most 128 characters."],
+      [{ password: "", password_again: "" }, "password", "Enter a password."],
+    ] as const) {
+      const res = await ask("claim", { form: { ...fields, ...patch } });
+      assert.equal(res.status, 400);
+      assert.ok(res.text.includes(`id="${field}-error">${words}`), words);
+      seen.push(all(res));
+    }
+    assert.ok(sent.slice(before).every((s) => s.route === "site"), "refused before the API");
+
+    for (const [patch, field, words] of [
+      [{ batch: "36" }, "batch", "Choose a batch from 1 to 35."],
+      [{ password: "password123", password_again: "password123" }, "password", "This password is too common."],
+      [{ password: "12345678901", password_again: "12345678901" }, "password", "This password is entirely numeric."],
+      [{ password: "short1", password_again: "short1" }, "password", "This password is too short."],
+    ] as const) {
+      const res = await ask("claim", { form: { ...fields, ...patch } });
+      assert.equal(res.status, 400);
+      assert.match(res.text, new RegExp(`id="${field}-error">${words.replace(".", "\\.")}`));
+      for (const kept of ['value="Casey"', 'value="Sample"', 'value="casey@example.test"', 'value="09170000003"', ">Hello</textarea>"]) assert.ok(res.text.includes(kept), kept);
+      seen.push(all(res));
+    }
 
     const started = await ask("claim", { form: fields });
-    assert.match(started.text, /s\*\*\*@example\.test/);
-    assert.equal(sent.at(-1)!.body.batch, 7);
+    assert.match(started.text, /We sent a 6-digit code to your email s\*\*\*@example\.test/);
+    assert.match(started.text, /forgotten password can be recovered/);
+    const { body } = sent.at(-1)!;
+    assert.deepEqual(Object.keys(body).sort(), ["batch", "binding", "email", "first_name", "host", "last_name", "mobile", "note", "password", "visitor_ip"]);
+    assert.deepEqual([body.batch, body.password, body.mobile], [7, password, "+639170000003"]);
     const binding = /__Host-no_member_pre=([^;]+)/.exec(started.cookies.join())![1];
+
+    const again = await ask("claim", { binding, form: { action: "resend", masked: "s***@example.test", wait: "0" } });
+    assert.match(again.text, /We asked for a new code/);
+    const wrong = await ask("claim", { binding, form: { action: "verify", code: "000000", masked: "s***@example.test" } });
+    assert.equal(wrong.status, 400);
+    assert.match(wrong.text, /That code is not right/);
     const done = await ask("claim", { binding, form: { action: "verify", code: "123456" } });
-    assert.match(done.text, /Claim received/);
+    assert.match(done.text, /An administrator will check it\. Once your membership is verified, sign in with your email and password\./);
     assert.equal(sent.at(-1)!.route, "claim/finish");
     assert.ok(!done.cookies.some((c) => c.startsWith("__Host-no_member=")));
-  });
+    seen.push(all(started), all(again), all(wrong), all(done));
+  }, { logs: seen });
+  noPassword(seen, password, "password123", "12345678901", "short1");
+});
+
+test("forgot password: email, then code and new password on one page, then back to sign-in", async () => {
+  const seen: string[] = [];
+  const password = "another-new-secret-5";
+  await withApi(async (sent) => {
+    assert.match((await ask("forgot-password")).text, /name="email" type="email"[^>]*autocomplete="username"/);
+    assert.equal((await ask("forgot-password", { form: { action: "start", email: " " } })).status, 400);
+
+    const known = await ask("forgot-password", { form: { action: "start", email: "alex@example.test" } });
+    const binding = /__Host-no_member_pre=([^;]+)/.exec(known.cookies.join())![1];
+    assert.deepEqual(sent.at(-1), { route: "password/forgot", body: { host: HOST, visitor_ip: "", binding, email: "alex@example.test" } });
+    const unknown = await ask("forgot-password", { binding, form: { action: "start", email: "nobody@example.test" } });
+    assert.equal(unknown.text, known.text, "the same words for a known and an unknown email");
+    for (const want of [/name="code"[^>]*autocomplete="one-time-code"/, /name="password" type="password"[^>]*autocomplete="new-password"/, /name="password_again" type="password"/, /data-countdown="30"/]) assert.match(known.text, want);
+    const message = "If that email is registered, we sent it a code.";
+
+    const resent = await ask("forgot-password", { binding, form: { action: "resend", message, wait: "0" } });
+    assert.match(resent.text, /We asked for a new code/);
+    assert.equal(sent.at(-1)!.route, "password/resend");
+
+    const before = sent.length;
+    const differs = await ask("forgot-password", { binding, form: { action: "verify", message, code: "123456", password, password_again: `${password}x` } });
+    assert.equal(differs.status, 400);
+    assert.match(differs.text, /id="password_again-error">The two passwords do not match\./);
+    const long = await ask("forgot-password", { binding, form: { action: "verify", message, code: "123456", password: password.repeat(7), password_again: password.repeat(7) } });
+    assert.match(long.text, /id="password-error">Use at most 128 characters\./);
+    assert.ok(sent.slice(before).every((s) => s.route === "site"), "refused before the API");
+
+    const common = await ask("forgot-password", { binding, form: { action: "verify", message, code: "123456", password: "password123", password_again: "password123" } });
+    assert.equal(common.status, 400);
+    assert.match(common.text, /id="password-error">This password is too common\./);
+    const wrong = await ask("forgot-password", { binding, form: { action: "verify", message, code: "000000", password, password_again: password } });
+    assert.match(wrong.text, /id="code-error">That code is not right\./);
+    assert.ok(wrong.text.includes(message));
+
+    const done = await ask("forgot-password", { binding, token: MEMBER, form: { action: "verify", message, code: "123456", password, password_again: password } });
+    assert.equal(done.headers.get("location"), "/login?done=password-reset");
+    assert.deepEqual(sent.at(-1), { route: "password/reset", body: { host: HOST, visitor_ip: "", binding, code: "123456", password } });
+    for (const name of ["__Host-no_member=;", "__Host-no_member_pre=;"]) assert.ok(done.cookies.some((c) => c.startsWith(name)), name);
+    assert.ok((await ask("login?done=password-reset")).text.includes("Your password was changed. Sign in with the new one."));
+    assert.equal((await ask("forgot-password", { form: { action: "verify", code: "123456", password, password_again: password } })).headers.get("location"), "/forgot-password");
+    seen.push(...[known, unknown, resent, differs, long, common, wrong, done].map(all));
+  }, { logs: seen });
+  noPassword(seen, password, "password123");
+});
+
+test("a reset whose code is used up or expired says so in the API's words", async () => {
+  for (const [code, message] of [["code_expired", "That code has expired."], ["code_burned", "Too many wrong codes."]]) {
+    await withApi(async () => {
+      const res = await ask("forgot-password", { binding: "b".repeat(20), form: { action: "verify", message: "m", code: "123456", password: "long-enough-secret", password_again: "long-enough-secret" } });
+      assert.equal(res.status, 400);
+      assert.ok(res.text.includes(message));
+    }, { override: (name) => (name === "password/reset" ? { status: 400, body: { error: { code, message } } } : undefined) });
+  }
+});
+
+test("account: change password, with each refusal under its own box", async () => {
+  const seen: string[] = [];
+  const next = "my-next-secret-phrase";
+  const form = { action: "password", current_password: MOCK_PASSWORD, new_password: next, new_password_again: next };
+  await withApi(async (sent) => {
+    const page = (await ask("account", { token: MEMBER })).text;
+    assert.match(page, /<summary>Change password<\/summary>/);
+    assert.match(page, /name="current_password" type="password"[^>]*autocomplete="current-password"/);
+
+    const before = sent.length;
+    for (const [patch, field, words] of [
+      [{ current_password: "" }, "current_password", "Enter your current password."],
+      [{ new_password_again: `${next}x` }, "new_password_again", "The two passwords do not match."],
+      [{ new_password: next.repeat(7), new_password_again: next.repeat(7) }, "new_password", "Use at most 128 characters."],
+    ] as const) {
+      const res = await ask("account", { token: MEMBER, form: { ...form, ...patch } });
+      assert.equal(res.status, 400);
+      assert.ok(res.text.includes(`id="${field}-error">${words}`), words);
+      assert.match(res.text, /<details open>/);
+      seen.push(all(res));
+    }
+    assert.ok(!sent.slice(before).some((s) => s.route === "me/password"), "refused before the API");
+
+    const wrong = await ask("account", { token: MEMBER, form: { ...form, current_password: "not-the-password" } });
+    assert.equal(wrong.status, 400);
+    assert.match(wrong.text, /id="current_password-error">That is not your current password\./);
+    const weak = await ask("account", { token: MEMBER, form: { ...form, new_password: "password123", new_password_again: "password123" } });
+    assert.match(weak.text, /id="new_password-error">This password is too common\./);
+
+    const changed = await ask("account", { token: MEMBER, form });
+    assert.equal(changed.headers.get("location"), "/account?done=password");
+    assert.deepEqual(sent.at(-1), { route: "me/password", body: { host: HOST, visitor_ip: "", token: MEMBER, current_password: MOCK_PASSWORD, new_password: next } });
+    assert.ok((await ask("account?done=password", { token: MEMBER })).text.includes("Your password was changed. Your other devices were signed out."));
+    seen.push(all(wrong), all(weak), all(changed));
+  }, { logs: seen });
+  await withApi(async () => {
+    const res = await ask("account", { token: MEMBER, form });
+    assert.equal(res.status, 429);
+    assert.match(res.text, /Too many tries/);
+    seen.push(all(res));
+  }, { logs: seen, override: (name) => (name === "me/password" ? { status: 429, body: { error: { code: "rate_limited", message: "Too many tries." } } } : undefined) });
+  noPassword(seen, next, MOCK_PASSWORD, "not-the-password", "password123");
 });
 
 test("batch options are 1 to 35 only", async () => {
@@ -513,7 +693,8 @@ test("every form field's maxlength is the limit the API accepts", async () => {
   const names = { first_name: "60", last_name: "59" };
   const title = "140";
   const expected: [string, Record<string, string>, Ask?][] = [
-    ["login", { contact: "254" }],
+    ["login", { email: "254" }],
+    ["forgot-password", { email: "254" }],
     ["claim", { ...names, email: "254", note: "500" }],
     ["account", { ...names, city: "80", profession: "80", business: "120", link: "200" }, { token: MEMBER }],
     ["account", { value: "254" }, { token: MEMBER, form: { action: "gate-verify", kind: "email", code: "123456" } }],
@@ -606,7 +787,7 @@ test("a member's link is a link only when it is http(s)", async () => {
 
 test("posted values come back escaped", async () => {
   await withApi(async () => {
-    for (const [page, form] of [["login", { action: "request", contact: HOSTILE }], ["claim", { action: "start", first_name: HOSTILE, last_name: HOSTILE, email: HOSTILE, mobile: HOSTILE, note: HOSTILE, batch: "99" }], ["account", { action: "gate-verify", kind: HOSTILE, masked: HOSTILE, value: HOSTILE, code: "1" }], ["admin/sms", { action: "preview", text: HOSTILE }]] as [string, Record<string, string>][]) {
+    for (const [page, form] of [["login", { email: HOSTILE, password: "p" }], ["forgot-password", { action: "start", email: HOSTILE }], ["claim", { action: "start", first_name: HOSTILE, last_name: HOSTILE, email: HOSTILE, mobile: HOSTILE, note: HOSTILE, batch: "99" }], ["account", { action: "gate-verify", kind: HOSTILE, masked: HOSTILE, value: HOSTILE, code: "1" }], ["admin/sms", { action: "preview", text: HOSTILE }]] as [string, Record<string, string>][]) {
       noInjection((await ask(page, { token: ADMIN, form })).text, page);
     }
   });
@@ -661,7 +842,7 @@ test("an answer without a usable role never opens an admin page", async () => {
 
 test("a body over the limit is 413 with a page that names the limit, never Page not found", async () => {
   await withApi(async (sent) => {
-    for (const [page, token] of [["account", MEMBER], ["admin/roster", ADMIN], ["admin/heritage", ADMIN], ["login", ""], ["claim", ""]] as const) {
+    for (const [page, token] of [["account", MEMBER], ["admin/roster", ADMIN], ["admin/heritage", ADMIN], ["login", ""], ["claim", ""], ["forgot-password", ""]] as const) {
       const res = await postHuge(page, token);
       assert.equal(res.status, 413, page);
       assert.match(res.text, /too large/i, page);
@@ -737,16 +918,6 @@ test("a claim that changed or is gone: the admin stays on the claims list with a
   }
 });
 
-test("the login page says, before and after a code is asked, that email works when a mobile is not confirmed", async () => {
-  const NOTE = "No text message? A mobile number that is not confirmed yet gets no code. You can use your email address instead.";
-  await withApi(async () => {
-    assert.ok((await ask("login")).text.includes(NOTE));
-    for (const contact of ["0917 000 0001", "someone@example.test"]) assert.ok((await ask("login", { form: { action: "request", contact } })).text.includes(NOTE), contact);
-    assert.ok((await ask("login", { binding: "b".repeat(20), form: { action: "verify", code: "000000" } })).text.includes(NOTE));
-    assert.ok((await ask("login", { binding: "b".repeat(20), form: { action: "resend" } })).text.includes(NOTE));
-  });
-});
-
 test("account: an unconfirmed mobile shows as not confirmed, and that same number can be confirmed", async () => {
   const stub = createStub() as Stub;
   const unconfirmed: Override = (name, body) => {
@@ -790,13 +961,15 @@ test("visitor_ip: every signed-out call sends Vercel's own header on Vercel, and
         const headers: Record<string, string> = { host: HOST, origin: `https://${HOST}`, cookie: `__Host-no_member_pre=${"b".repeat(20)}`, ...forged, ...(header ? { "x-vercel-forwarded-for": header } : {}) };
         await route.GET(new Request(`https://${HOST}/${page}`, { method: "POST", headers, body: new URLSearchParams(form) }), { params: Promise.resolve({ path: [page] }) });
       };
-      await post("login", { action: "request", contact: "a@example.test" });
-      await post("login", { action: "resend" });
-      await post("login", { action: "verify", code: "123456" });
-      await post("claim", { action: "start", batch: "7" });
+      const password = "long-enough-secret";
+      await post("login", { email: "a@example.test", password });
+      await post("forgot-password", { action: "start", email: "a@example.test" });
+      await post("forgot-password", { action: "resend" });
+      await post("forgot-password", { action: "verify", code: "123456", password, password_again: password });
+      await post("claim", { action: "start", batch: "7", password, password_again: password });
       await post("claim", { action: "resend" });
       await post("claim", { action: "verify", code: "123456" });
-      assert.deepEqual([...new Set(sent.map((s) => s.route))].sort(), ["claim/finish", "claim/resend", "claim/start", "signin/request", "signin/resend", "signin/verify", "site"]);
+      assert.deepEqual([...new Set(sent.map((s) => s.route))].sort(), ["claim/finish", "claim/resend", "claim/start", "password/forgot", "password/resend", "password/reset", "signin", "site"]);
       for (const s of sent) assert.equal(s.body.visitor_ip, want, `${s.route} VERCEL=${vercel}`);
     });
   }

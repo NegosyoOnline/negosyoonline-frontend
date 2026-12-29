@@ -1,7 +1,7 @@
 /* Account settings, after the mockup: the profile card, personal information, privacy and account security. */
 import { html, type Markup } from "../../lib/html.ts";
 import type { Me } from "../../lib/fraternity/types.ts";
-import { avatar, BATCHES, dropdown, fieldError, heading, hidden, input, notices, page, shell, type Notice, LIMITS } from "./layout.ts";
+import { avatar, BATCHES, dropdown, fieldError, heading, hidden, input, notices, page, passwordInput, shell, type Notice, LIMITS, PASSWORD_HINT } from "./layout.ts";
 
 /** Where a contact change stands: asking the current contact's code, typing the new value, or the new value's code.
     `confirm`: the same, unconfirmed mobile number is being confirmed. */
@@ -24,7 +24,7 @@ ${c.step === "new_code" ? html`<p class="small subtle">Enter the code we sent to
 
 export type ProfileValues = Partial<Record<"first_name" | "last_name" | "batch" | "city" | "profession" | "business" | "link", string>>;
 
-export function accountPage(name: string, me: Me, o: { notice?: Notice; contact?: ContactStep; values?: ProfileValues } = {}, status = 200): Response {
+export function accountPage(name: string, me: Me, o: { notice?: Notice; contact?: ContactStep; values?: ProfileValues; password?: Notice } = {}, status = 200): Response {
   const v = o.values ?? {};
   const contact = (kind: "email" | "mobile", value: string, verified: boolean, label: string) => html`<div class="field"><span class="label-text">${label}</span><div class="contact-line"><span class="contact-value">${value || "Not added"}</span><button class="button secondary" type="submit" form="change-${kind}">Change</button></div><p class="hint">${value ? (verified ? "Verified." : kind === "mobile" ? "Not confirmed yet." : "Not yet verified.") : ""} ${kind === "email" ? "Any new email address is verified first." : "Used for account and opted-in announcements."}</p>${kind === "mobile" && value && !verified ? html`<button class="linkbutton" type="submit" form="confirm-mobile">Confirm this number</button>` : ""}</div>`;
   const pref = (key: "share_contact" | "sms_opt_in", title: string, text: string) => html`<div class="prefrow"><div><h3 id="${key}-title">${title}</h3><p>${text}</p></div><input type="checkbox" class="switch" name="${key}" value="1"${me[key] ? html` checked` : ""} aria-labelledby="${key}-title" data-autosubmit></div>`;
@@ -55,7 +55,14 @@ ${me.pending_batch ? html`<form method="post" action="/account" class="notice">$
 ${pref("share_contact", "Share my contact details with verified members", "Off by default. Your email and mobile stay private.")}
 ${pref("sms_opt_in", "SMS announcements and event reminders", "Opt in to fraternity updates; change anytime.")}
 <noscript><button class="button secondary" type="submit">Save preferences</button></noscript></form>
-<div class="prefrow"><div><h3>Account security</h3><p>End your sign-ins on every other device.</p></div><form method="post" action="/account" data-confirm="Sign out your other devices?">${hidden("action", "signout-others")}<button class="linkbutton" type="submit">Sign out other devices</button></form></div>
+<div class="security" id="security"><h3>Account security</h3>
+<details${o.password ? html` open` : ""}><summary>Change password</summary>${notices(o.password)}
+<form method="post" action="/account#security" class="subform">${hidden("action", "password")}
+${passwordInput({ id: "current_password", name: "current_password", label: "Current password", autocomplete: "current-password", notice: o.password })}
+${passwordInput({ id: "new_password", name: "new_password", label: "New password", autocomplete: "new-password", hint: PASSWORD_HINT, notice: o.password })}
+${passwordInput({ id: "new_password_again", name: "new_password_again", label: "Type it again", autocomplete: "new-password", notice: o.password })}
+<button class="button" type="submit">Change password</button></form></details></div>
+<div class="prefrow"><div><h3>Other devices</h3><p>End your sign-ins on every other device.</p></div><form method="post" action="/account" data-confirm="Sign out your other devices?">${hidden("action", "signout-others")}<button class="linkbutton" type="submit">Sign out other devices</button></form></div>
 <div class="prefrow"><div><h3>Sign out</h3><p>Leave the member portal on this device.</p></div><form method="post" action="/signout"><button class="linkbutton" type="submit">Sign out</button></form></div>
 </section></div></div>`;
   return page(`Account Settings · ${name}`, shell({ name, me, current: "account", crumb: "Account Settings", body }), status);

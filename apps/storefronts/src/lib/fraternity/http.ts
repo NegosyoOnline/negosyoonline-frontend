@@ -103,6 +103,25 @@ export function field(form: FormData, name: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+/** A password as typed: never trimmed, never cut. */
+export function secretField(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+/** The longest password the API takes, counted in characters as the API counts them. */
+export const tooLongPassword = (value: string) => [...value].length > 128;
+export const LONG_PASSWORD = "Use at most 128 characters.";
+
+/** A new password typed twice: the field errors to show before the API is asked, or null. The rules themselves are the API's. */
+export function newPasswordFaults(form: FormData, name: string): Record<string, string> | null {
+  const password = secretField(form, name);
+  if (!password) return { [name]: "Enter a password." };
+  if (tooLongPassword(password)) return { [name]: LONG_PASSWORD };
+  if (password !== secretField(form, `${name}_again`)) return { [`${name}_again`]: "The two passwords do not match." };
+  return null;
+}
+
 export function fileOf(form: FormData, name: string): File | null {
   const value = form.get(name);
   return value && typeof value !== "string" && value.size > 0 ? value : null;

@@ -51,6 +51,8 @@ const DONE: Record<string, string> = {
   rejected: "The claim was rejected.",
   decided: "The batch change was decided.",
   sms: "The message was recorded.",
+  password: "Your password was changed. Your other devices were signed out.",
+  "password-reset": "Your password was changed. Sign in with the new one.",
 };
 
 /** After a saved action the browser is sent back with ?done=, which names one of the fixed messages above. */

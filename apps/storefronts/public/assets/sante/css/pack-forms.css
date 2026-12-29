@@ -363,7 +363,9 @@ body:has(.pp-policy-dlg[open]) { overflow: hidden; }
 .pp-next li.now .n { background: var(--color-accent-500, #f4ac1c); color: var(--color-primary-950, #0f2000); box-shadow: none; }
 .pp-paid-help { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--color-paper-300, #dee2e6); text-align: center; }
 .pp-co:not(#pp-checkout) .pp-paid-help p { margin: 0 0 10px; font-size: 14px; }
-.pp-paid-help .btn { gap: 8px; }
-.pp-paid-help .btn svg { flex: none; width: 22px; height: 22px; }
+/* The same contact button on the failed, expired and checking panes (z8uq9n1hun), below their main button. */
+.pp-pay-help { margin-top: 12px; }
+.pp-paid-help .btn, .pp-pay-help .btn { gap: 8px; }
+.pp-paid-help .btn svg, .pp-pay-help .btn svg { flex: none; width: 22px; height: 22px; }
 .pp-paid a:focus-visible { outline: 2px solid var(--pk-focus, #03572d); outline-offset: 2px; }
 .pp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -7,8 +7,9 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
+  "js/store-inbox-marketing.js": "bdc05a81", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-messenger.js": "16ae497f", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "js/store-inbox-screens.js": "5330d62c", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-screens.js": "1f3e2f1e", // the combined Inbox (ClickUp z8uq9n1kk7)
   "css/pack-store-inbox-all.css": "e0a1e47f", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-ticket.js": "574c56c6", // the combined Inbox (ClickUp z8uq9n1kk7)
   "img/twc-share-1200x630.jpg": "a7230a87", // TWC share image (ClickUp z8uq9mte7t)
@@ -156,10 +157,10 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-training.css": "671b5068", // ported from apps/dash training.css (tr-* renamed te-*): the Training editor look (ClickUp z8uq9m92fv, 2b)
   "js/tus.js": "9d785e0c", // the same file as apps/dash tus.js: the TUS upload client for a lesson video (ClickUp z8uq9m92fv, 2b)
   "css/pack-store-inbox.css": "d1c9ee6b", // this storefront's own file: the room for the Partnership tab strip above the Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)
-  "js/store-inbox.js": "4174dbe7", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen) and the "messenger" mode (ClickUp z8uq9myugw)
+  "js/store-inbox.js": "6e1ded62", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen) and the "messenger" mode (ClickUp z8uq9myugw)
   "js/store-inbox-comments.js": "7d801c1f", // ported from apps/dash inbox-comments.js: the Facebook comment detail of the Store Inbox (ClickUp z8uq9mpu7f)
   "js/store-inbox-boot.js": "b18ac509", // this storefront's own file: starts the Inbox, through the platform tabs of store-inbox-hub.js (ClickUp z8uq9mpu7f, z8uq9mrxen)
-  "js/store-inbox-hub.js": "599b4a75", // this storefront's own file: the owner's Inbox, the platform tabs SMS | Email | Messenger over store-inbox.js (ClickUp z8uq9mrxen, EMAIL-MARKETING-DECISIONS, z8uq9myugw)
+  "js/store-inbox-hub.js": "dc1d27c5", // this storefront's own file: the owner's Inbox, the platform tabs SMS | Email | Messenger over store-inbox.js (ClickUp z8uq9mrxen, EMAIL-MARKETING-DECISIONS, z8uq9myugw)
   "js/store-email-compose.js": "d42607a6", // this storefront's own file: the New email screen of the email Inbox (ClickUp z8uq9mrxen)
   "js/store-email-bulk.js": "0ae4bf47", // this storefront's own file: the Bulk tab of Email Marketing and the compose form it shares with Schedule (ClickUp z8uq9mrxen)
   "js/store-email-schedule.js": "c3c8e614", // this storefront's own file: the Schedule tab of Email Marketing (ClickUp z8uq9mrxen)
@@ -169,7 +170,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-sms-boot.js": "fd4d458f", // this storefront's own file: starts Store SMS; an old Inbox address goes to the Inbox page (ClickUp z8uq9mpued, z8uq9mrxen)
   "js/store-sms.js": "78314100", // this storefront's own file: the Store SMS page shell (tabs Bulk, Schedule, Setting, probe, helpers) around the two ported screens (ClickUp z8uq9mpued, z8uq9mrxen)
   "js/store-sms-schedule.js": "316bb282", // ported from apps/dash inbox-schedule.js: the Schedule SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
-  "js/store-sms-bulk.js": "0b2d9455", // ported from apps/dash inbox-bulk.js: the Bulk SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
+  "js/store-sms-bulk.js": "38358aa0", // ported from apps/dash inbox-bulk.js: the Bulk SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
   "js/store-sms-text.js": "7256e3fe", // ported from apps/dash inbox-sms.js: the Text (SMS) pieces and the New SMS screen of the store owner's SMS Marketing (ClickUp z8uq9mpxgr, FIX-2 G4)
   "js/sms-settings.js": "8d1a6ef7", // this storefront's own file: the distributor's SMS Marketing Settings tab, their own phone card (ClickUp z8uq9mqqqe, DIST-OWN-PHONE)
   "css/pack-store-sms.css": "773ac9fa", // this storefront's own file: the room for the Partnership tab strip above Store SMS and its SMS Settings line (ClickUp z8uq9mpued, S4 of the sales menus)

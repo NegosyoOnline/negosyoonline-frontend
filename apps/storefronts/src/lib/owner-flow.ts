@@ -80,12 +80,20 @@ export async function storeInboxPage(d: Dash): Promise<Response> {
   }));
 }
 
+/** For the combined Inbox the two marketing pages are screens of the Inbox page (ClickUp z8uq9n1kk7): the old address goes to the matching one. Temporary, since the switch can be turned back.
+    A fragment (the old #inbox) is kept by the browser; js/store-inbox-hub.js reads it. */
+function toInboxScreen(d: Dash, channel: "sms" | "email"): Response {
+  const tab = new URL(d.call.request.url).searchParams.get("tab");
+  return redirect(`${STORE_INBOX_PATH}?screen=${channel}-${tab === "schedule" || tab === "settings" ? tab : "bulk"}`, 307);
+}
+
 /** GET /dashboard/partnership/store-sms/: the owner's Store SMS (Bulk SMS, Schedule SMS), a tab of the Partnership page; the screens are drawn by the ported scripts. */
 export async function storeSmsPage(d: Dash): Promise<Response> {
   /* the texts' Inbox moved to Partnership > Inbox (EMAIL-MARKETING-DECISIONS): an old Inbox address (?tab=inbox) goes there, on its SMS tab (the old #inbox hash is sent on by store-sms-boot.js) */
   if (new URL(d.call.request.url).searchParams.get("tab") === "inbox") return redirect(`${STORE_INBOX_PATH}?tab=sms`, 308);
   const g = await gate(d);
   if ("response" in g) return g.response;
+  if (combinedInbox(d)) return toInboxScreen(d, "sms");
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "SMS Marketing", member: g.name, current: "partnership", content: storeSmsContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...SMS_SCRIPTS], styles: SMS_STYLES,
   }));
@@ -96,6 +104,7 @@ export async function storeSmsPage(d: Dash): Promise<Response> {
 export async function storeEmailPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
+  if (combinedInbox(d)) return toInboxScreen(d, "email");
   const frame = await partnershipFrameData(d, g.member);
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "Email Marketing", member: g.name, current: "partnership", content: storeEmailContent(frame), scripts: [PARTNERSHIP_SCRIPT, ...EMAIL_SCRIPTS], styles: EMAIL_STYLES,

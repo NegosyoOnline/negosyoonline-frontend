@@ -20,7 +20,7 @@ import { PROMO_HREF, PROMO_SALE_HREF } from "../views/sante/affiliate-home.ts";
 import { memberOwner } from "./member-owner.ts";
 import { CONTACTS_SCRIPTS, CONTACTS_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, storeContactsScreen, storeProspectsScreen } from "../views/sante/owner.ts";
 import { cleanHost } from "./host.ts";
-import { memberHost, memberSiteHost } from "./env.ts";
+import { memberHost, memberSiteHost, combinedInboxSwitch } from "./env.ts";
 import { memberPartnership } from "./partnership-api.ts";
 import { academyCount, partnershipContent, EMPTY_FRAME, PARTNERSHIP_PATH, type AcademyCourse, type AcademyData, type Frame, type MediaData } from "../views/sante/partnership.ts";
 import { resumeLesson } from "../views/sante/training.ts";
@@ -126,11 +126,14 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   const storeList = ping !== null && ping.state === "ok";
   /* a distributor (not the owner): their own contacts, groups and CSV upload are the top of My Team, the referral sign-ups stay under them (DIST-CONTACTS-IN-MY-TEAM, ClickUp z8uq9mqqqe) */
   const ownContacts = !storeList && canSmsMarketing(s.member);
-  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, email: email && ping !== null && ping.state === "ok", ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : ownContacts ? { ownTeam: storeContactsScreen(true) } : {}) });
+  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, email: email && ping !== null && ping.state === "ok", combined: combinedMenu(d), ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : ownContacts ? { ownTeam: storeContactsScreen(true) } : {}) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...SCRIPTS] : ownContacts ? [...CONTACTS_SCRIPTS, ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES] : ownContacts ? [...STYLES, ...OWNER_STYLES] : STYLES,
   }));
 }
+
+/** The combined Inbox's menu (ClickUp z8uq9n1kk7): the member site with the switch on; only the owner's items differ (views/sante/partnership.ts). */
+const combinedMenu = (d: Dash): boolean => combinedInboxSwitch() && d.site.member_site === true;
 
 /** The Partnership hero and menu for a store page (the same frame as the Partnership page): the referral link, the Prospects and My Team counts, the rank and the Academy and
     Media Library counts. Three plain reads with the member's token; a read that fails only leaves its count at 0 (EMPTY_HUB for the hub), never an error page. */
@@ -146,5 +149,5 @@ export async function partnershipFrameData(d: Dash, member: Parameters<typeof is
   const hub: Hub = hubRead.state === "ok"
     ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }
     : EMPTY_HUB;
-  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), email, storeList: isStoreOwner(member), storeTeam: isStoreOwner(member) || canSmsMarketing(member) };
+  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), email, ...(combinedMenu(d) ? { combined: true } : {}), storeList: isStoreOwner(member), storeTeam: isStoreOwner(member) || canSmsMarketing(member) };
 }

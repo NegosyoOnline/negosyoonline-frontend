@@ -73,7 +73,8 @@ export const INBOX_SCRIPTS = ["js/owner-dash.js", "js/quick-reply.js", "js/store
    Inbox page with no tab row: one channel button, three header icons (drawn into #cb-tools by js/store-inbox-screens.js) and the SMS, Email Marketing and Messenger
    screens inside the card. The order matters as above: the screens' pieces before the screens, the list of screens before the hub, the boot script last. */
 export const COMBINED_INBOX_STYLES = [...INBOX_STYLES, "css/pack-store-inbox-all.css"];
-export const COMBINED_INBOX_SCRIPTS = [...INBOX_SCRIPTS.slice(0, INBOX_SCRIPTS.indexOf("js/store-inbox-hub.js")), "js/store-inbox-screens.js", "js/store-inbox-messenger.js",
+export const COMBINED_INBOX_SCRIPTS = [...INBOX_SCRIPTS.slice(0, INBOX_SCRIPTS.indexOf("js/store-inbox-hub.js")), "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-email-bulk.js",
+  "js/store-email-schedule.js", "js/store-email.js", "js/store-inbox-screens.js", "js/store-inbox-marketing.js", "js/store-inbox-messenger.js",
   ...INBOX_SCRIPTS.slice(INBOX_SCRIPTS.indexOf("js/store-inbox-hub.js"))];
 
 export function storeInboxContent(frame: Frame = EMPTY_FRAME, combined = false): Markup {

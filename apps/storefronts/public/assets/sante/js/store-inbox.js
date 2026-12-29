@@ -1564,9 +1564,10 @@
   /* Removes the tips of buttons that were replaced (the toolbar is rebuilt), so none leak onto the body. */
   function purgeTips(id) {
     var b = APP(); if (!b || !b.children) return;
-    Array.prototype.slice.call(b.children).forEach(function (n) { if (n.classList && n.classList.contains("ib-ftip") && (!id || n.id === id)) { if (TIP.close) { var c = TIP.close; TIP.close = null; c(); } b.removeChild(n); } });
+    Array.prototype.slice.call(b.children).forEach(function (n) { if (n.classList && n.classList.contains("ib-ftip") && (id ? n.id === id : String(n.id).indexOf("cb-h-") !== 0)) { if (TIP.close) { var c = TIP.close; TIP.close = null; c(); } b.removeChild(n); } });
   }
-  function attachTip(btnEl, host) {
+  /* opts (the combined Inbox's header icons, ClickUp z8uq9n1kk7): quiet() keeps the tip shut while their menu or a popup is open, and the clamp leaves out a classic scrollbar. */
+  function attachTip(btnEl, host, opts) {
     var tip = h("span", "cm-tip cm-tip-b ib-ftip"), id = (btnEl.getAttribute("id") || "ib-t") + "-tip", timer = null, touchTap = false, wasOpen = false, held = false, heldT = null;
     tip.setAttribute("id", id); tip.setAttribute("role", "tooltip"); btnEl.setAttribute("aria-describedby", id);
     /* The tip lives on the body, never inside the filter row: that row has a transform (so position: fixed would resolve against it) and clips its overflow. */
@@ -1576,7 +1577,7 @@
       if (!btnEl.getBoundingClientRect) return;
       /* Centred on the button, above it with the arrow pointing down; below it with the arrow pointing up when there is no room above. A clamp to
          the viewport moves the bubble, never the arrow: the arrow (--ax) stays over the button's centre. */
-      var r = btnEl.getBoundingClientRect(), w = tip.offsetWidth || 160, hg = tip.offsetHeight || 34, vw = window.innerWidth || 375;
+      var r = btnEl.getBoundingClientRect(), w = tip.offsetWidth || 160, hg = tip.offsetHeight || 34, vw = (opts && document.documentElement && document.documentElement.clientWidth) || window.innerWidth || 375;
       var cx = r.left + (r.width || 0) / 2, left = Math.round(Math.max(8, Math.min(cx - w / 2, vw - w - 8))), above = r.top - hg - 10 >= 8;
       tip.style.top = Math.round(above ? r.top - hg - 10 : r.bottom + 10) + "px"; tip.style.left = left + "px";
       tip.classList.toggle("is-above", above); tip.classList.toggle("is-below", !above);
@@ -1594,6 +1595,7 @@
     function onScroll(e) { var t = e && e.target; if (held || (t && t.id === "ib-listbody")) return; shut(); } /* the list reload resets the list scroll: not a user scroll, the tip stays */
     function open() {
       if (timer) { clearTimeout(timer); timer = null; }
+      if (opts && opts.quiet && opts.quiet()) return;
       if (TIP.close && TIP.close !== shut) TIP.close();
       refresh(); tip.classList.add("is-open"); TIP.close = shut; place();
       if (document.addEventListener) { document.addEventListener("click", outside); document.addEventListener("scroll", onScroll, true); }
@@ -2215,6 +2217,9 @@
     var run = function () {
       var root = byId("ib-root"); if (!root || !root.getBoundingClientRect || typeof window.scrollBy !== "function") return;
       var r = root.getBoundingClientRect();
+      /* combined Inbox: on a phone the card's top, header icons included, goes under the page header */
+      var card = isPhone() && COMB && document.querySelector ? document.querySelector(".phq-store") : null;
+      if (card) { var cy = card.getBoundingClientRect().top - headBottom() - 4; if (Math.abs(cy) > 1) window.scrollBy(0, cy); return; }
       if (isPhone()) { var dy = r.top - headBottom() - 4; if (Math.abs(dy) > 1) window.scrollBy(0, dy); return; }
       var bar = document.querySelector ? document.querySelector(".mbn") : null, vv = window.visualViewport;
       var viewH = (vv && vv.height) || window.innerHeight || 0, barH = bar && bar.getBoundingClientRect ? bar.getBoundingClientRect().height : 0;
@@ -2393,7 +2398,7 @@
     if (window.addEventListener) window.addEventListener("focus", function () { pollKick(); if (S) streamOpen(); });
   })();
 
-  window.NOStoreInbox = { show: show, hide: hide, probe: probe, setTab: setTab, setMode: setMode,
+  window.NOStoreInbox = { show: show, hide: hide, probe: probe, setTab: setTab, setMode: setMode, tip: attachTip,
     util: { dayKey: dayKey, listTime: listTime, dayLabel: dayLabel, whenText: whenText, initialsOf: initialsOf, ordered: ordered, bubbleText: bubbleText,
       newKey: newKey, failure: failure, channelOf: channelOf, filterItems: filterItems, withoutHeld: withoutHeld, leavesList: leavesList, chipFor: chipFor,
       failCodes: failCodes, failTextOf: failTextOf, chatBanner: chatBanner, windowClosed: windowClosed,

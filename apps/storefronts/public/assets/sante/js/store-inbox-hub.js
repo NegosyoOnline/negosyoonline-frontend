@@ -92,6 +92,11 @@
   }
   function startCombined(st, channels) {
     var open = CYCLE.filter(function (k) { return st.open.indexOf(k) >= 0; });
+    /* an old SMS Marketing address ending in #inbox is redirected to a screen and keeps the fragment: it means the SMS list */
+    if (window.location.hash === "#inbox" && open.indexOf("sms") >= 0) {
+      st.wanted = "sms";
+      try { history.replaceState(null, "", PATH + "?tab=sms"); } catch (e) { /* the address stays */ }
+    }
     var wanted = st.wanted, list = { channels: open, onChannel: function (next) { if (S !== st) return; st.tab = next; address(next); window.NOStoreInbox.setMode(next); } };
     st.tab = listTab(wanted, open);
     if (open.length > 1 && wanted && st.tab !== wanted) address(st.tab);

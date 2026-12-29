@@ -42,6 +42,11 @@
     phone_offline: "Paused: your phone is offline. It goes on when your phone is back online."
   };
   var NO_LINE = "Pair your phone in Settings → SMS Gateway to text many members.";
+  /* In the combined Inbox (ClickUp z8uq9n1kk7) the phone is paired under this page's own Settings icon > SMS. */
+  function noLine() {
+    var a = document.getElementById("pp-dash-store-inbox");
+    return a && a.getAttribute("data-combined") === "1" ? NO_LINE.replace(" → SMS Gateway", " → SMS") : NO_LINE;
+  }
   var PAGE = 5; /* recipients per View step: the first 5, then 5 more at a time (the server pages with ?limit= and next) */
 
   function available(st) { return !!st && typeof st === "object" && st.available === true; }
@@ -167,7 +172,7 @@
   function blockedText(st) {
     if (!st || !st.blocked) return "";
     if (typeof st.blocked_message === "string" && st.blocked_message) return st.blocked_message;
-    return st.blocked === "no_line" ? NO_LINE : "Texting many members is not available right now.";
+    return st.blocked === "no_line" ? noLine() : "Texting many members is not available right now.";
   }
   /* The words for a call that did not go: the server's message, a field message, or a plain fallback; never an error code. */
   function refusal(res, fallback) {
@@ -842,5 +847,5 @@
     util: { available: available, audienceName: audienceName, audienceText: audienceText, audienceCell: audienceCell, leftOut: leftOut, maxOf: maxOf, roomLeft: roomLeft, problem: problem, strayBrace: strayBrace,
       FIRST: FIRST, hasFirstName: hasFirstName, insertAt: insertAt, tidy: tidy, fillExample: fillExample, onlyFirst: onlyFirst, firstNameKit: firstNameKit,
       estimate: estimate, headline: headline, active: active, pauseText: pauseText, stateText: stateText, recipientState: recipientState, maskMobile: maskMobile, blockedText: blockedText,
-      contactItems: contactItems, groupItems: groupItems, refusal: refusal, AUDIENCES: AUDIENCES, LEFT_OUT: LEFT_OUT, NO_LINE: NO_LINE, PAGE: PAGE } };
+      contactItems: contactItems, groupItems: groupItems, refusal: refusal, AUDIENCES: AUDIENCES, LEFT_OUT: LEFT_OUT, NO_LINE: NO_LINE, noLine: noLine, PAGE: PAGE } };
 })(typeof window !== "undefined" ? window : globalThis);

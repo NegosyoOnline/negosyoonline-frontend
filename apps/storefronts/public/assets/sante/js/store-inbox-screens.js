@@ -18,7 +18,7 @@
     String(paths).split("|").forEach(function (d) { var p = document.createElementNS(NS, "path"); p.setAttribute("d", d); s.appendChild(p); });
     return s;
   }
-  var BACK_ICON = "M19 12H5|M12 19l-7-7 7-7";
+  var BACK_ICON = "M15 6l-6 6 6 6";
 
   /* ---- the three header buttons (#cb-tools, in the card head). Each menu lists its open channels in the order SMS, Messenger, Email; with one, the button opens it. ---- */
   var HEAD = [

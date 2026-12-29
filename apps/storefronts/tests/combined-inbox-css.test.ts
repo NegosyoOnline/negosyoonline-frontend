@@ -19,3 +19,19 @@ test("the header menus keep the place their script gives them; the New message m
   assert.match(moved[0], /position:\s*absolute/);
   assert.match(moved[0], /top:\s*calc\(100% \+ 6px\)/);
 });
+
+/* The page's `.phq .sms-app :focus-visible:not(…)` rule (green) weighs four classes and one element: the header menus' own rule must weigh more. */
+test("the header menu options show the light blue (--link) keyboard ring, strong enough to beat the page's green one", () => {
+  assert.match(CSS, /\.phq \.cb-head \.cb-tools\.sms-app button\.ib-combo-opt:focus-visible\{outline:2px solid var\(--link\);outline-offset:-2px\}/);
+});
+
+test("with the Contact panel open on a narrow desktop, the conversation head's chips wrap under each other instead of running under the buttons", () => {
+  const block = CSS.match(/@media \(min-width:1260px\) and \(max-width:1399px\)\{([\s\S]*?)\n\}/)?.[1] ?? "";
+  const head = String.raw`\.sms-app #view-inbox \.ib-split:not\(\.ib-cp-off\) \.ib-thead:not\(\.ib-thead-new\)`;
+  assert.match(block, new RegExp(head + String.raw` \.ib-chrow:not\(\.ib-chrow-em\)\{flex-wrap:wrap;row-gap:1px\}`));
+  assert.match(block, new RegExp(head + String.raw` \.ib-tname h2\{[^}]*text-overflow:ellipsis`));
+});
+
+test("the cancel popup's buttons never wrap on a phone", () => {
+  assert.match(CSS, /@media \(width < 480px\)\{#view-inbox \.ib-bk-dlg\.cb-cancel \.ib-bk-dlg-btns \.no-btn\{padding-left:8px;padding-right:8px;white-space:nowrap\}/);
+});

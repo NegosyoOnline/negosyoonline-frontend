@@ -485,3 +485,117 @@ test("Broadcast: stopped with one message still on its way, the screen keeps ask
   await t.wait();
   assert.equal(t.gets(`${B}/ibc_1/`).length, 1, "nothing left to count, so no more asking");
 });
+
+/* ---- fix round 5 ---- */
+const done = (over: Record<string, unknown> = {}) => broadcast({ state: "finished", sent: 3, waiting: 0, finished_at: "2026-01-01T02:32:00+00:00", ...over });
+const text = (t: Awaited<ReturnType<typeof open>>) => t.all((n) => n.tagName === "TEXTAREA")[0].value as string;
+
+test("F11: after a broadcast_running refusal, New broadcast keeps the unsent text, picture and chosen people", async () => {
+  /* the running one: started elsewhere or by a schedule; it ends on its own, or the owner stops it */
+  for (const [how, running] of [["ends", {}], ["is stopped", {}], ["ends", { scheduled_at: "2026-01-01T02:00:00+00:00" }], ["is stopped", { scheduled_at: "2026-01-01T02:00:00+00:00" }]] as const) {
+    const label = `${how} ${JSON.stringify(running)}`;
+    const t = await bulk({
+      [`GET ${B}/latest/`]: [latest(), latest(broadcast(running))], [`POST ${B}/picture/`]: [refused(409, "broadcast_running", "A broadcast is still sending."), { status: 201, body: broadcast({ id: "ibc_2", state: "waiting" }) }],
+      [`GET ${B}/ibc_1/`]: [{ body: done(running) }], [`POST ${B}/ibc_1/stop/`]: [{ body: broadcast({ ...running, state: "stopped", waiting: 0, not_sent: 2 }) }], [`GET ${B}/audience/`]: [audience()],
+    });
+    await tick1(t, 1, false);
+    await t.type("Sample offer");
+    await t.attach(picture());
+    await send(t);
+    assert.equal(t.all((n) => n.tagName === "TEXTAREA").length, 0, `${label}: the running one is shown`);
+    if (how === "ends") await t.wait(); else await t.click("Stop sending");
+    await t.click("New broadcast");
+    assert.equal(text(t), "Sample offer", label);
+    assert.ok(t.find("Remove"), `${label}: the picture is still chosen`);
+    assert.match(t.shown(), /2 of 3 people selected/, label);
+    assert.ok(!t.shown().includes("A broadcast is still sending."), `${label}: the old refusal is gone`);
+    await send(t);
+    assert.equal(t.posts(`${B}/picture/`).length, 2, label);
+    assert.equal((t.posts(`${B}/picture/`)[1].body as unknown as FormData).get("all_except"), JSON.stringify(["fm_2"]), label);
+  }
+});
+
+test("F15: New broadcast after one that was really sent (finished, stopped or ended) starts empty with everybody ticked", async () => {
+  for (const over of [{}, { state: "stopped", sent: 1, not_sent: 2 }, { state: "ended", end_reason: "stalled", sent: 1, not_sent: 2 }]) {
+    const t = await bulk({ [`POST ${B}/`]: [{ status: 201, body: broadcast({ state: "waiting" }) }], [`GET ${B}/ibc_1/`]: [{ body: done(over) }], [`GET ${B}/audience/`]: [audience()] });
+    await tick1(t, 1, false);
+    await t.type("Sample offer");
+    await send(t);
+    await t.wait();
+    await t.click("New broadcast");
+    assert.match(t.shown(), /3 of 3 people selected/, JSON.stringify(over));
+    assert.equal(text(t), "");
+  }
+});
+
+test("F15: by the last broadcast's View too, everybody is ticked again; a kept refusal ends with the next real send", async () => {
+  const t = await bulk({ [`GET ${B}/latest/`]: [latest(done())], [`GET ${B}/audience/`]: [audience()] });
+  await tick1(t, 1, false);
+  await t.click("View");
+  await t.click("New broadcast");
+  assert.match(t.shown(), /3 of 3 people selected/);
+  const u = await bulk({
+    [`GET ${B}/latest/`]: [latest(), latest(broadcast())], [`POST ${B}/`]: [refused(409, "broadcast_running", "Still sending."), { status: 201, body: broadcast({ id: "ibc_2", state: "waiting" }) }],
+    [`GET ${B}/ibc_1/`]: [{ body: done() }], [`GET ${B}/ibc_2/`]: [{ body: done({ id: "ibc_2" }) }], [`GET ${B}/audience/`]: [audience()],
+  });
+  await tick1(u, 1, false);
+  await u.type("Sample offer");
+  await send(u);
+  await u.wait();
+  await u.click("New broadcast");
+  await send(u);
+  await u.wait();
+  await u.click("New broadcast");
+  assert.match(u.shown(), /3 of 3 people selected/);
+  assert.equal(text(u), "");
+});
+
+test("F13: the Schedule form's note has the message icon, and Back to Inbox has a chevron", async () => {
+  const t = await sched();
+  await t.click("Schedule message");
+  const note = t.byClass("ib-note")[0];
+  assert.deepEqual(note.all((n: any) => n.tagName === "PATH").map((n: any) => n.getAttribute("d")), ["M4 5h16v11H9l-5 4z"]);
+  assert.match(note.textContent, /24-hour|window/i);
+  const back = t.p.byId("view-inbox").all((n: any) => n.classList.contains("cb-back"))[0] as any;
+  assert.deepEqual(back.all((n: any) => n.tagName === "PATH").map((n: any) => n.getAttribute("d")), ["M15 6l-6 6 6 6"]);
+});
+
+const pics = (t: Awaited<ReturnType<typeof open>>) => t.all((n) => n.tagName === "IMG") as any[];
+const fail = async (img: any) => { img.fire("error"); await tick(); };
+
+test("F16: a row's picture that will not load reads the list again once, and the row shows its current text and picture", async () => {
+  const t = await sched({ [`GET ${S}/`]: [listOf([row("a", { image_id: "img_old" }), row("b")]), listOf([row("a", { image_id: "img_new", text: "Sample replaced" }), row("b")])] });
+  await fail(pics(t)[0]);
+  assert.equal(t.gets(`${S}/`).length, 2);
+  assert.match(String(pics(t)[0].getAttribute("src")), /img_new$/);
+  assert.match(rows(t)[0].textContent, /Sample replaced/);
+  assert.deepEqual(rows(t).map((r) => r.getAttribute("data-sc")), ["a", "b"]);
+});
+
+test("F16: a picture that still will not load is hidden, with no loop and no new words", async () => {
+  const same = () => listOf([row("a", { image_id: "img_gone" }), row("b", { image_id: "img_gone_too" })]);
+  for (const second of [same(), { status: 500, body: {} }]) {
+    const t = await sched({ [`GET ${S}/`]: [same(), second] });
+    for (let i = 0; i < 4; i++) { for (const img of pics(t)) img.fire("error"); await tick(); } /* a browser's errors come in together */
+    assert.equal(t.gets(`${S}/`).length, 2, "one read for both");
+    assert.equal(pics(t).length, 0);
+    assert.match(rows(t)[0].textContent, /Sample a/);
+    assert.equal(rows(t).length, 2);
+  }
+});
+
+test("F16: however often the server names another missing picture, the reading stops", async () => {
+  const t = await sched({ [`GET ${S}/`]: Array.from({ length: 30 }, (_, i) => listOf([row("a", { image_id: `img_${i}` })])) });
+  for (let i = 0; i < 20; i++) for (const img of pics(t)) await fail(img);
+  assert.ok(t.gets(`${S}/`).length <= 6, String(t.gets(`${S}/`).length));
+  assert.equal(pics(t).length, 0);
+});
+
+test("F17: only the cancel popup is marked, and its buttons stay on one line", async () => {
+  const t = await sched({ [`GET ${S}/`]: [listOf([row("a"), row("b", { state: "sending", size: 3, sent: 1, waiting: 2 })])], [`GET ${B}/b/`]: [{ body: row("b", { state: "sending", size: 3, sent: 1, waiting: 2 }) }] });
+  await t.click("Cancel");
+  assert.ok(t.byClass("ib-bk-dlg")[0].classList.contains("cb-cancel"));
+  await t.click("Keep it");
+  await t.click("Stop");
+  assert.ok(!t.byClass("ib-bk-dlg")[0].classList.contains("cb-cancel"));
+});

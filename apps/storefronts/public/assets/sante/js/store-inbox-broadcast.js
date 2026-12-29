@@ -125,13 +125,19 @@
       }
       var code = res.data && res.data.code;
       mine.err = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable" ? UNSURE : K.msgOf(res, FAILED);
-      if (code === "broadcast_running") { mine.note = mine.err; load(); return; } /* the running one is shown: its refusal goes with it */
+      if (code === "broadcast_running") { mine.note = mine.err; mine.unsent = true; load(); return; } /* the running one is shown: its refusal goes with it */
       if (code === "list_expired" || code === "page_changed" || code === "empty_audience" || code === "page_not_connected") { loadPeople(); return; }
       if (code === "pictures_off") { mine.canPic = false; mine.pic = null; mine.key = null; }
       draw(); focusMk("bc-preview");
     });
   }
-  function fresh() { S.msg = ""; S.pic = null; S.picErr = ""; S.key = null; S.err = ""; S.note = ""; }
+  function fresh() { S.msg = ""; S.pic = null; S.picErr = ""; S.key = null; S.err = ""; S.note = ""; S.unsent = false; }
+  /* After one that was really sent: an empty message and everybody ticked. After a refusal because another was running: what was not sent is still there. */
+  function another() {
+    if (S.unsent) S.err = "";
+    else { fresh(); S.off = Object.create(null); }
+    S.last = S.b; loadPeople();
+  }
   function stopSending() {
     var mine = S, id = mine.b.id;
     mine.stopping = true; stopPoll(); draw();
@@ -266,13 +272,13 @@
       var stop = keep("bc-stop", btn("Stop sending", "ghost", null, stopSending)); stop.disabled = !!S.stopping;
       add(ft, h("p", "", "You can leave this page. Sending continues."), stop);
     } else if (b.state === "ended" && RECONNECT.indexOf(b.end_reason) >= 0) add(ft, keep("bc-reconnect", btn("Reconnect Page", "primary", null, function () { open("messenger-settings"); })));
-    else add(ft, keep("bc-new", btn("New broadcast", "primary", null, function () { fresh(); S.last = S.b; loadPeople(); })));
+    else add(ft, keep("bc-new", btn("New broadcast", "primary", null, another)));
     add(c, ft);
   }
 
   function show(root) {
     S = { root: root, view: "loading", keys: {}, list: null, b: null, last: null, people: [], off: Object.create(null), listId: "", max: K.TEXT, canPic: false, msg: "", pic: null, picErr: "", picBusy: false,
-      key: null, err: "", note: "", why: "", reconnect: false, confirm: false, sending: false, stopping: false, timer: null };
+      key: null, err: "", note: "", unsent: false, why: "", reconnect: false, confirm: false, sending: false, stopping: false, timer: null };
     load();
   }
   function hide() { stopPoll(); S = null; }

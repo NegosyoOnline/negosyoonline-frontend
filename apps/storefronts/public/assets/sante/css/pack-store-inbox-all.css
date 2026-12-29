@@ -167,3 +167,15 @@ html[data-theme="dark"] .sms-app .ss-dialog .no-btn.pm-danger { color: #ffb4ab; 
 .sms-app .cb-menu svg { width: 18px; height: 18px; flex: none; }
 /* the Messenger popups: a light blue focus ring, not the sheet's green */
 #view-inbox .ib-bk-dlg .no-btn:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+/* the header menus (Broadcast, Schedule, Settings): the light blue ring of the other menus; the page's `.phq .sms-app :focus-visible` green outweighs the rule above */
+.phq .cb-head .cb-tools.sms-app button.ib-combo-opt:focus-visible{outline:2px solid var(--link);outline-offset:-2px}
+/* desktop with the Contact panel open, where the conversation column is narrow: the name keeps one line (the panel shows it whole) and the chips wrap under
+   each other, so none runs under the head's buttons; the head stays 69px */
+@media (min-width:1260px) and (max-width:1399px){
+  .sms-app #view-inbox .ib-split:not(.ib-cp-off) .ib-thead:not(.ib-thead-new){padding-top:0;padding-bottom:0}
+  .sms-app #view-inbox .ib-split:not(.ib-cp-off) .ib-thead:not(.ib-thead-new) .ib-tname h2{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sms-app #view-inbox .ib-split:not(.ib-cp-off) .ib-thead:not(.ib-thead-new) .ib-chrow:not(.ib-chrow-em){flex-wrap:wrap;row-gap:1px}
+  .sms-app #view-inbox .ib-split:not(.ib-cp-off) .ib-thead:not(.ib-thead-new) .ib-chrow:not(.ib-chrow-em)>*{max-width:100%;overflow:hidden;white-space:nowrap}
+}
+/* the cancel popup: "Yes, cancel it" stays on one line on the narrowest phones */
+@media (width < 480px){#view-inbox .ib-bk-dlg.cb-cancel .ib-bk-dlg-btns .no-btn{padding-left:8px;padding-right:8px;white-space:nowrap}}

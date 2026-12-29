@@ -7,7 +7,7 @@
   var U = window.NOStoreSmsSchedule.util;
   var BASE = "broadcasts/scheduled/";
   var POLL = 5000, SLOW = 15000;
-  var MIN_AHEAD = 10 * 60000, DAYS = 30, STEP = 15, MAX = 20;
+  var MIN_AHEAD = 10 * 60000, DAYS = 30, STEP = 15, MAX = 20, REREADS = 5;
   var RULE = "Goes to everyone whose 24-hour window is open at that time. That means people who messaged your Page in the 24 hours before it.";
   var TIME_HINT = "Manila time. At least 10 minutes from now and up to 30 days ahead.";
   var FULL = "You can have at most 20 scheduled messages. Cancel one first.";
@@ -67,6 +67,22 @@
     });
   }
   function replace(it) { S.items = S.items.map(function (x) { return x.id === it.id ? it : x; }); }
+  /* A row's picture would not load: another window may have replaced it. The list is read once more, so the row shows what it holds now; a picture that still
+     fails is left out. Each picture asks once, and a screen asks at most REREADS times, so it cannot loop. */
+  function picFailed(it, img) {
+    var mine = S, run = mine.run;
+    if (mine.tried[it.image_id] || mine.rereads >= REREADS) { mine.broken[it.image_id] = true; if (img.parentNode) img.parentNode.removeChild(img); return; }
+    mine.tried[it.image_id] = true;
+    if (mine.rereading) return; /* the read on its way answers for this one too */
+    mine.rereading = true; mine.rereads++;
+    K.call("GET", BASE).then(function (res) {
+      if (S !== mine) return;
+      mine.rereading = false;
+      if (run !== mine.run || res.status === 401) return;
+      if (res.ok && res.data && Array.isArray(res.data.items)) res.data.items.filter(good).forEach(replace); /* in place: the pages already loaded stay */
+      redraw();
+    });
+  }
   /* One broadcast read again (its own route, not the list, so the pages already loaded stay). */
   function refresh(id) {
     var mine = S, run = mine.run;
@@ -138,7 +154,11 @@
       S.items.forEach(function (it) {
         var tr = h("tr", "ib-bk-tr ib-sc-tr", null, { "data-sc": it.id });
         var msg = h("td", "ib-bk-rtext", it.image_id ? null : it.text || "");
-        if (it.image_id) add(msg, add(h("div", "cb-tn"), h("img", "", null, { src: K.imageUrl(it.image_id), alt: "" }), h("span", "", it.text || "Picture")));
+        if (it.image_id) {
+          var img = S.broken[it.image_id] ? null : h("img", "", null, { src: K.imageUrl(it.image_id), alt: "" });
+          if (img) img.addEventListener("error", function () { if (S) picFailed(it, img); });
+          add(msg, add(h("div", "cb-tn"), img, h("span", "", it.text || "Picture")));
+        }
         add(tr, h("td", "ib-bk-when", K.when(it.scheduled_at) + " (Manila)"), h("td", "ib-bk-aud", "Everyone with an open 24-hour window"), msg);
         var state = chip(it), cell = h("td"); add(cell, h("span", "ib-bk-chip " + state[1], state[0]));
         var words = why(it); if (words) add(cell, h("span", "ib-sc-why", words));
@@ -165,9 +185,10 @@
     }
     if (!S.confirm) return;
     var q = S.confirm, cancel = q.type === "cancel", opener = "sc-" + q.type + "-" + q.item.id;
-    K.popup(pane, cancel ? "Cancel the message scheduled for " + K.when(q.item.scheduled_at) + "?" : "Stop sending this message?",
+    var asked = K.popup(pane, cancel ? "Cancel the message scheduled for " + K.when(q.item.scheduled_at) + "?" : "Stop sending this message?",
       cancel ? [] : [h("p", "ib-bk-dlg-t", "People it has not reached yet will not get it.")], cancel ? "Keep it" : "Keep sending", cancel ? "Yes, cancel it" : "Stop sending",
       function () { S.confirm = null; draw(); focusMk(opener); }, function () { end(q); });
+    if (cancel) asked.yes.parentNode.parentNode.parentNode.classList.add("cb-cancel");
   }
   /* Cancel (before it starts) or Stop (after). The one that lost the race says so, and the row is read again. */
   function end(q) {
@@ -227,7 +248,7 @@
     var cols = h("div", "ib-bk-cols"), main = h("div", "ib-bk-colmain"), aside = h("div", "ib-bk-aside");
     var c = K.card(S.edit ? "Edit scheduled message" : "Schedule a message: write it and choose when"); c.classList.add("ib-bk-formcard");
     var wrap = h("div", "ib-bk-form ib-sc-form"); add(c, wrap);
-    add(wrap, K.note(RULE));
+    add(wrap, K.iconNote(RULE));
     var count = h("span", "ib-count", "", { id: "cb-sc-c" });
     var f = h("div", "pm-field"); add(f, add(h("div", "cb-lab"), h("label", "pm-label", "Message", { "for": "cb-sc-t" }), count));
     var ta = keep("sc-text", h("textarea", "pm-input ib-ta", null, { id: "cb-sc-t", rows: "4", "aria-describedby": "cb-sc-c" })); ta.value = S.msg; add(f, ta); add(wrap, f);
@@ -335,7 +356,7 @@
 
   function show(root) {
     S = { root: root, view: "loading", run: 0, turn: 0, items: [], next: null, loadingMore: false, canPic: false, max: K.TEXT, keys: {}, note: "", why: "", confirm: null, busy: "",
-      edit: null, msg: "", pic: null, picErr: "", picBusy: false, date: "", time: "", origDate: "", origTime: "", key: null, err: "", saving: false, timer: null };
+      tried: Object.create(null), broken: Object.create(null), rereads: 0, rereading: false, edit: null, msg: "", pic: null, picErr: "", picBusy: false, date: "", time: "", origDate: "", origTime: "", key: null, err: "", saving: false, timer: null };
     load();
   }
   function hide() { stopPoll(); S = null; }

@@ -82,6 +82,14 @@
     return c;
   }
   function note(text) { return h("p", "ib-note ib-note-info", text, { role: "status" }); }
+  /* The same note with the message icon, built as the reply box's notes are. */
+  function iconNote(text) {
+    var p = note(""), NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), d = document.createElementNS(NS, "path");
+    [["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", "2"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["aria-hidden", "true"], ["focusable", "false"]]
+      .forEach(function (a) { s.setAttribute(a[0], a[1]); });
+    d.setAttribute("d", "M4 5h16v11H9l-5 4z"); s.appendChild(d);
+    return add(p, s, h("span", "", text));
+  }
   /* A centred popup; Escape, a click outside and the first button answer "no". Focus starts on that button and Tab stays inside. */
   function popup(host, title, extra, noLabel, yesLabel, no, yes) {
     var back = btn(noLabel, "ghost", "dlg-no", no), go = btn(yesLabel, "primary", "dlg-yes", yes);
@@ -187,6 +195,6 @@
 
   window.NOInboxMsgKit = {
     TEXT: TEXT, WORDS: WORDS, PIC_END: PIC_END, h: h, add: add, clear: clear, focusOn: focusOn, say: say, msgOf: msgOf, btn: btn, ppl: ppl, partlyLine: partlyLine,
-    length: length, newKey: newKey, when: when, imageUrl: imageUrl, call: call, upload: upload, screen: screen, card: card, note: note, popup: popup, asSent: asSent, picture: picture
+    length: length, newKey: newKey, when: when, imageUrl: imageUrl, call: call, upload: upload, screen: screen, card: card, note: note, iconNote: iconNote, popup: popup, asSent: asSent, picture: picture
   };
 })();

@@ -508,6 +508,38 @@ test("hosts are read as plain lowercase names", () => {
   assert.deepEqual(fraternityHosts({}), []);
 });
 
+test("every form field's maxlength is the limit the API accepts", async () => {
+  const names = { first_name: "60", last_name: "59" };
+  const title = "140";
+  const expected: [string, Record<string, string>, Ask?][] = [
+    ["login", { contact: "254" }],
+    ["claim", { ...names, email: "254", note: "500" }],
+    ["account", { ...names, city: "80", profession: "80", business: "120", link: "200" }, { token: MEMBER }],
+    ["account", { value: "254" }, { token: MEMBER, form: { action: "gate-verify", kind: "email", code: "123456" } }],
+    ["admin/members", { ...names, city: "80", profession: "80", business: "120", reason: "200" }, { token: ADMIN }],
+    ["admin/roster", { ...names, email: "254" }, { token: ADMIN }],
+    ["admin/claims", { reason: "200" }, { token: ADMIN }],
+    ["admin/announcements", { title, body: "5000" }, { token: ADMIN }],
+    ["admin/events", { title, location: "200", description: "5000" }, { token: ADMIN }],
+    ["admin/heritage", { title, body: "10000" }, { token: ADMIN }],
+    ["admin/sms", { text: "160" }, { token: ADMIN }],
+  ];
+  await withApi(async () => {
+    for (const [page, limits, o] of expected) {
+      const { text } = await ask(page, o);
+      const seen = new Set<string>();
+      for (const [tag] of text.matchAll(/<(?:input|textarea)\b[^>]*>/g)) {
+        const name = / name="([^"]*)"/.exec(tag)?.[1] ?? "";
+        /* Search and filter boxes are not stored text. */
+        if (!Object.hasOwn(limits, name) || tag.includes(' type="search"')) continue;
+        assert.equal(/ maxlength="(\d+)"/.exec(tag)?.[1], limits[name], `${page} ${name}`);
+        seen.add(name);
+      }
+      assert.deepEqual([...seen].sort(), Object.keys(limits).sort(), `${page}: every field drawn`);
+    }
+  });
+});
+
 test("the fraternity's asset versions match the files, and the emblem is the supplied one", () => {
   for (const [file, version] of Object.entries(FRATERNITY_ASSETS)) {
     const bytes = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "fraternity", file));

@@ -1,6 +1,6 @@
 /* Sign-in (the mockup's layout, with a one-time code in place of the password) and the account claim. */
 import { html, type Markup } from "../../lib/html.ts";
-import { BATCHES, brand, dropdown, fieldError, hidden, icon, input, notices, page, textarea, type Notice } from "./layout.ts";
+import { BATCHES, brand, dropdown, fieldError, hidden, icon, input, notices, page, textarea, type Notice, LIMITS } from "./layout.ts";
 
 function frame(name: string, title: string, box: Markup, status = 200): Response {
   return page(`${title} · ${name}`, html`<div class="login-layout"><section class="login-left">${brand(name, "/")}<div class="copy"><div class="label">Members only · Across generations</div><p class="headline">Welcome<br>back to the <span>brotherhood.</span></p><p>Reconnect with the people who shaped your journey. Stay part of our fraternity, no matter where you are.</p><div class="rule"></div></div><div class="bottom">GOD FIRST &nbsp; · &nbsp; A lifelong bond</div></section><main class="login-main"><a class="back" href="/">‹ Back to home</a><div class="login-box">${box}<div class="bottomline">Private portal for verified members only.</div></div></main></div>`, status);
@@ -11,7 +11,7 @@ const help = html`<div class="helpbox">${icon("◎")}<div><b>First time here?</b
 export function signInPage(name: string, o: { contact?: string; keep?: boolean; notice?: Notice } = {}, status = 200): Response {
   return frame(name, "Member login", html`<h1>Member login</h1><p class="subtle">Sign in with your registered email or mobile number.</p>${notices(o.notice)}
 <form method="post" action="/login">${hidden("action", "request")}
-${input({ id: "contact", name: "contact", label: "Email or mobile number", value: o.contact, required: true, max: 254, autocomplete: "username", placeholder: "Enter your email or mobile", notice: o.notice })}
+${input({ id: "contact", name: "contact", label: "Email or mobile number", value: o.contact, required: true, max: LIMITS.email, autocomplete: "username", placeholder: "Enter your email or mobile", notice: o.notice })}
 <div class="row remember"><label class="check"><input type="checkbox" name="keep" value="1"${o.keep ? html` checked` : ""}> Keep me signed in</label></div>
 <button class="button full" type="submit">Sign in</button></form>${help}`, status);
 }
@@ -38,11 +38,11 @@ export function claimPage(name: string, o: { values?: ClaimValues; notice?: Noti
   const prove = v.prove === "mobile" ? "mobile" : "email";
   return frame(name, "Claim your account", html`<h1>Claim your account</h1><p class="subtle">For existing fraternity members. An administrator checks every claim before you can sign in.</p>${notices(o.notice)}
 <form method="post" action="/claim">${hidden("action", "start")}
-<div class="grid2">${input({ id: "first_name", name: "first_name", label: "First name", value: v.first_name, required: true, max: 80, autocomplete: "given-name", notice: o.notice })}${input({ id: "last_name", name: "last_name", label: "Last name", value: v.last_name, required: true, max: 80, autocomplete: "family-name", notice: o.notice })}</div>
+<div class="grid2">${input({ id: "first_name", name: "first_name", label: "First name", value: v.first_name, required: true, max: LIMITS.firstName, autocomplete: "given-name", notice: o.notice })}${input({ id: "last_name", name: "last_name", label: "Last name", value: v.last_name, required: true, max: LIMITS.lastName, autocomplete: "family-name", notice: o.notice })}</div>
 <div class="field"><label for="batch">Batch number</label>${dropdown({ id: "batch", name: "batch", label: "Batch number", options: BATCHES, value: v.batch, placeholder: "Select your batch", required: true })}${fieldError(o.notice, "batch")}</div>
-${input({ id: "email", name: "email", label: "Email address", type: "email", value: v.email, required: true, max: 254, autocomplete: "email", notice: o.notice })}
+${input({ id: "email", name: "email", label: "Email address", type: "email", value: v.email, required: true, max: LIMITS.email, autocomplete: "email", notice: o.notice })}
 ${input({ id: "mobile", name: "mobile", label: "Mobile number", type: "tel", value: v.mobile, required: true, max: 30, autocomplete: "tel", placeholder: "09XX XXX XXXX", notice: o.notice })}
-${textarea({ id: "note", name: "note", label: "Note for the administrator (optional)", value: v.note, rows: 3, max: 500, notice: o.notice })}
+${textarea({ id: "note", name: "note", label: "Note for the administrator (optional)", value: v.note, rows: 3, max: LIMITS.note, notice: o.notice })}
 <fieldset class="field radios"><legend>Send my confirmation code to my</legend><label class="check"><input type="radio" name="prove" value="email"${prove === "email" ? html` checked` : ""}> Email</label><label class="check"><input type="radio" name="prove" value="mobile"${prove === "mobile" ? html` checked` : ""}> Mobile number</label>${fieldError(o.notice, "prove")}</fieldset>
 <button class="button full" type="submit">Send my code</button></form>
 <p class="after">Already verified? <a class="textlink" href="/login">Member login</a></p>

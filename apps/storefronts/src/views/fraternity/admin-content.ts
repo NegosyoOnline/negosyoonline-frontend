@@ -1,7 +1,7 @@
 /* The administrators' pages for announcements, events, heritage and SMS. */
 import { html, type Markup } from "../../lib/html.ts";
 import type { Announcement, Campaign, EventItem, HeritageItem, Page } from "../../lib/fraternity/types.ts";
-import { dropdown, empty, fieldError, hidden, input, localValue, pager, textarea, when, type Notice } from "./layout.ts";
+import { dropdown, empty, fieldError, hidden, input, localValue, pager, textarea, when, type Notice, LIMITS } from "./layout.ts";
 import { adminFrame, here, stateChip, type Admin } from "./admin.ts";
 
 export type Values = Record<string, string>;
@@ -19,8 +19,8 @@ function stateFilter(path: string, current: string, states: string[]): Markup {
 export function announcementsPage(a: Admin, state: string, list: Page<Announcement>, o: { notice?: Notice; values?: Values } = {}, status = 200): Response {
   const target = here(a.url);
   const form = (id: string, v: { title?: string; body?: string }, notice: Notice | undefined, label: string) => html`<form method="post" action="${target}" class="subform">${hidden("action", "save")}${id ? hidden("id", id) : ""}
-${input({ id: `title-${id || "new"}`, name: "title", label: "Title", value: v.title, required: true, max: 160, notice })}
-${textarea({ id: `body-${id || "new"}`, name: "body", label: "Announcement", value: v.body, rows: 5, max: 5000, required: true, notice })}<button class="button" type="submit">${label}</button></form>`;
+${input({ id: `title-${id || "new"}`, name: "title", label: "Title", value: v.title, required: true, max: LIMITS.title, notice })}
+${textarea({ id: `body-${id || "new"}`, name: "body", label: "Announcement", value: v.body, rows: 5, max: LIMITS.announcement, required: true, notice })}<button class="button" type="submit">${label}</button></form>`;
   const editing = o.values?.id ?? "";
   const row = (x: Announcement) => html`<article class="panel record"><div class="record-head"><div><h2>${x.title}</h2><p class="small subtle">${[x.author_name, when(x.published_at)].filter(Boolean).join(" · ")}</p></div><div class="chips">${stateChip(x.state)}</div></div><p class="body">${x.body}</p>
 <details${editing === x.id ? html` open` : ""}><summary>Edit</summary>${form(x.id, editing === x.id ? o.values! : x, editing === x.id ? o.notice : undefined, "Save changes")}</details>${stateButtons(target, x.id, x.state, ["published", "draft", "archived"], x.title)}</article>`;
@@ -32,10 +32,10 @@ ${stateFilter("/admin/announcements", state, ["draft", "published", "archived"])
 export function eventsPage(a: Admin, state: string, list: Page<EventItem>, o: { notice?: Notice; values?: Values } = {}, status = 200): Response {
   const target = here(a.url);
   const form = (id: string, v: Values, notice: Notice | undefined, label: string) => html`<form method="post" action="${target}" class="subform">${hidden("action", "save")}${id ? hidden("id", id) : ""}
-${input({ id: `title-${id || "new"}`, name: "title", label: "Title", value: v.title, required: true, max: 160, notice })}
+${input({ id: `title-${id || "new"}`, name: "title", label: "Title", value: v.title, required: true, max: LIMITS.title, notice })}
 <div class="grid2">${input({ id: `starts-${id || "new"}`, name: "starts_at", label: "Starts (Manila time)", type: "datetime-local", value: v.starts_at, required: true, notice })}${input({ id: `ends-${id || "new"}`, name: "ends_at", label: "Ends (optional)", type: "datetime-local", value: v.ends_at, notice })}</div>
-${input({ id: `location-${id || "new"}`, name: "location", label: "Location", value: v.location, required: true, max: 200, notice })}
-${textarea({ id: `description-${id || "new"}`, name: "description", label: "Description", value: v.description, rows: 4, max: 5000, notice })}<button class="button" type="submit">${label}</button></form>`;
+${input({ id: `location-${id || "new"}`, name: "location", label: "Location", value: v.location, required: true, max: LIMITS.location, notice })}
+${textarea({ id: `description-${id || "new"}`, name: "description", label: "Description", value: v.description, rows: 4, max: LIMITS.description, notice })}<button class="button" type="submit">${label}</button></form>`;
   const editing = o.values?.id ?? "";
   const row = (e: EventItem) => html`<article class="panel record"><div class="record-head"><div><h2>${e.title}</h2><p class="small subtle">${when(e.starts_at)}${e.location ? ` · ${e.location}` : ""}</p><p class="small subtle">${e.counts.going} going · ${e.counts.maybe} maybe · ${e.counts.not_going} not going</p></div><div class="chips">${stateChip(e.state)}</div></div><p class="body">${e.description}</p>
 <p><a class="textlink small" href="/admin/events/rsvps?id=${encodeURIComponent(e.id)}">See attendance ›</a></p>
@@ -60,8 +60,8 @@ const KINDS = [{ value: "text", label: "Text" }, { value: "photo", label: "Photo
 export function heritagePage(a: Admin, items: HeritageItem[], o: { notice?: Notice; values?: Values } = {}, status = 200): Response {
   const target = here(a.url);
   const form = (id: string, v: Values, notice: Notice | undefined, label: string) => html`<form method="post" action="${target}" enctype="multipart/form-data" class="subform">${hidden("action", "save")}${id ? html`${hidden("id", id)}${hidden("kind", v.kind ?? "text")}` : html`<div class="field"><label for="kind">Kind</label>${dropdown({ id: "kind", name: "kind", label: "Kind", options: KINDS, value: v.kind ?? "text", filter: false })}</div>`}
-${input({ id: `title-${id || "new"}`, name: "title", label: "Title", value: v.title, required: true, max: 160, notice })}
-${textarea({ id: `body-${id || "new"}`, name: "body", label: "Text", value: v.body, rows: 5, max: 10000, notice })}
+${input({ id: `title-${id || "new"}`, name: "title", label: "Title", value: v.title, required: true, max: LIMITS.title, notice })}
+${textarea({ id: `body-${id || "new"}`, name: "body", label: "Text", value: v.body, rows: 5, max: LIMITS.heritage, notice })}
 ${id && v.kind === "text" ? "" : html`<div class="field"><label for="file-${id || "new"}">File: JPEG, PNG, WebP or PDF, up to 4 MB${id ? " (leave empty to keep the current one)" : ""}</label><input id="file-${id || "new"}" name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" data-max="4194304">${fieldError(notice, "file")}</div>`}<button class="button" type="submit">${label}</button></form>`;
   const editing = o.values?.id ?? "";
   const move = (id: string, direction: "up" | "down", label: string) => html`<form method="post" action="${target}">${hidden("action", "move")}${hidden("id", id)}${hidden("direction", direction)}<button class="button secondary" type="submit">${label}</button></form>`;
@@ -101,7 +101,7 @@ ${p ? html`<section class="panel" aria-labelledby="preview-title"><h2 id="previe
 ${left.length ? html`<p class="small subtle">Left out: ${left.map(([key, n]) => `${reason(key)} ${n}`).join(" · ")}</p>` : ""}
 ${p.will_send > 0 ? html`<form method="post" action="/admin/sms" data-confirm="${test ? `Record a test message for ${p.will_send} recipients? Nothing is sent.` : `Send this message to ${p.will_send} recipients?`}">${hidden("action", "send")}${hidden("request_id", p.request_id)}${hidden("expected_count", p.will_send)}${hidden("text", v.text)}${hidden("audience", v.audience)}${v.batches.map((b) => hidden("batches", b))}<button class="button green" type="submit">${test ? "Confirm test message" : "Confirm and send"}</button></form>` : html`<p class="small">There is nobody to send this to.</p>`}</section>` : ""}
 <section class="panel"><h2>Compose</h2><form method="post" action="/admin/sms">${hidden("action", "preview")}
-${textarea({ id: "text", name: "text", label: "Message", value: v.text, rows: 3, max: 160, required: true, hint: "Up to 160 characters, no links.", notice: o.notice })}
+${textarea({ id: "text", name: "text", label: "Message", value: v.text, rows: 3, max: LIMITS.sms, required: true, hint: "Up to 160 characters, no links.", notice: o.notice })}
 <fieldset class="field radios"><legend>Send to</legend><label class="check"><input type="radio" name="audience" value="all"${v.audience !== "batches" ? html` checked` : ""}> All opted-in active members</label><label class="check"><input type="radio" name="audience" value="batches"${v.audience === "batches" ? html` checked` : ""}> Selected batches</label></fieldset>
 <fieldset class="field"><legend>Batches (used with “Selected batches”)</legend><div class="batchgrid">${Array.from({ length: 35 }, (_, i) => i + 1).map((n) => html`<label class="check"><input type="checkbox" name="batches" value="${n}"${v.batches.includes(n) ? html` checked` : ""}> ${n}</label>`)}</div>${fieldError(o.notice, "batches")}</fieldset>
 <button class="button" type="submit">Preview recipients</button></form></section>`, o.notice, code);

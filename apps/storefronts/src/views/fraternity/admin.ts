@@ -1,7 +1,7 @@
 /* The fraternity administrators' pages: people (summary, members, roster and import, claims, batch changes, audit). */
 import { html, type Markup } from "../../lib/html.ts";
 import type { Me, Page } from "../../lib/fraternity/types.ts";
-import { BATCHES, dropdown, empty, fieldError, heading, hidden, icon, input, notices, page, pager, shell, when, type Notice } from "./layout.ts";
+import { BATCHES, dropdown, empty, fieldError, heading, hidden, icon, input, notices, page, pager, shell, when, type Notice, LIMITS } from "./layout.ts";
 
 export type Admin = { name: string; me: Me; url: URL };
 
@@ -35,15 +35,15 @@ export function membersPage(a: Admin, f: { q: string; batch: string; status: str
   const row = (m: MemberRow) => html`<article class="panel record"><div class="record-head"><div><h2>${m.full_name}</h2><p class="small subtle">Batch ${m.batch}${m.email ? ` · ${m.email}` : ""}${m.mobile ? ` · ${m.mobile}` : ""}</p></div><div class="chips">${m.role === "admin" ? html`<span class="chip gold">Admin</span>` : ""}${stateChip(m.status)}</div></div>
 <details><summary>Manage</summary>
 <form method="post" action="${target}" class="subform">${act("update", m.id)}<div class="grid2">
-${input({ id: `first-${m.id}`, name: "first_name", label: "First name", value: m.first_name, required: true, max: 80 })}
-${input({ id: `last-${m.id}`, name: "last_name", label: "Last name", value: m.last_name, required: true, max: 80 })}
+${input({ id: `first-${m.id}`, name: "first_name", label: "First name", value: m.first_name, required: true, max: LIMITS.firstName })}
+${input({ id: `last-${m.id}`, name: "last_name", label: "Last name", value: m.last_name, required: true, max: LIMITS.lastName })}
 <div class="field"><label for="batch-${m.id}">Batch</label>${dropdown({ id: `batch-${m.id}`, name: "batch", label: "Batch", options: BATCHES, value: String(m.batch) })}</div>
-${input({ id: `city-${m.id}`, name: "city", label: "City", value: m.city, max: 80 })}
-${input({ id: `profession-${m.id}`, name: "profession", label: "Profession", value: m.profession, max: 100 })}
-${input({ id: `business-${m.id}`, name: "business", label: "Business", value: m.business, max: 100 })}
+${input({ id: `city-${m.id}`, name: "city", label: "City", value: m.city, max: LIMITS.city })}
+${input({ id: `profession-${m.id}`, name: "profession", label: "Profession", value: m.profession, max: LIMITS.profession })}
+${input({ id: `business-${m.id}`, name: "business", label: "Business", value: m.business, max: LIMITS.business })}
 </div><button class="button" type="submit">Save details</button></form>
 <form method="post" action="${target}" class="subform inline" data-confirm="${m.role === "admin" ? `Remove the admin role from ${m.full_name}?` : `Make ${m.full_name} a fraternity admin?`}">${act("role", m.id)}${hidden("role", m.role === "admin" ? "member" : "admin")}<button class="button secondary" type="submit">${m.role === "admin" ? "Remove admin role" : "Make admin"}</button></form>
-<form method="post" action="${target}" class="subform" data-confirm="${m.status === "suspended" ? `Restore ${m.full_name}?` : `Suspend ${m.full_name}? They are signed out at once.`}">${act(m.status === "suspended" ? "restore" : "suspend", m.id)}${input({ id: `reason-${m.id}`, name: "reason", label: "Reason", required: true, max: 200 })}<button class="button ${m.status === "suspended" ? "green" : "danger"}" type="submit">${m.status === "suspended" ? "Restore member" : "Suspend member"}</button></form>
+<form method="post" action="${target}" class="subform" data-confirm="${m.status === "suspended" ? `Restore ${m.full_name}?` : `Suspend ${m.full_name}? They are signed out at once.`}">${act(m.status === "suspended" ? "restore" : "suspend", m.id)}${input({ id: `reason-${m.id}`, name: "reason", label: "Reason", required: true, max: LIMITS.reason })}<button class="button ${m.status === "suspended" ? "green" : "danger"}" type="submit">${m.status === "suspended" ? "Restore member" : "Suspend member"}</button></form>
 </details></article>`;
   return adminFrame(a, "members", "Members", "Verified and suspended members.", html`<section class="panel"><form method="get" action="/admin/members" class="filters" role="search">
 ${input({ id: "q", name: "q", label: "Search by name", type: "search", value: f.q, max: 100 })}
@@ -60,10 +60,10 @@ export type ImportPreview = { digest: string; new: number; duplicate: number; re
 
 function rosterFields(id: string, r: Partial<RosterRow>, notice?: Notice): Markup {
   return html`<div class="grid2">
-${input({ id: `first-${id}`, name: "first_name", label: "First name", value: r.first_name, required: true, max: 80, notice })}
-${input({ id: `last-${id}`, name: "last_name", label: "Last name", value: r.last_name, required: true, max: 80, notice })}
+${input({ id: `first-${id}`, name: "first_name", label: "First name", value: r.first_name, required: true, max: LIMITS.firstName, notice })}
+${input({ id: `last-${id}`, name: "last_name", label: "Last name", value: r.last_name, required: true, max: LIMITS.lastName, notice })}
 <div class="field"><label for="batch-${id}">Batch</label>${dropdown({ id: `batch-${id}`, name: "batch", label: "Batch", options: BATCHES, value: r.batch ? String(r.batch) : "", placeholder: "Select the batch", required: true })}${fieldError(notice, "batch")}</div>
-${input({ id: `email-${id}`, name: "email", label: "Email (optional)", type: "email", value: r.email, max: 254, notice })}
+${input({ id: `email-${id}`, name: "email", label: "Email (optional)", type: "email", value: r.email, max: LIMITS.email, notice })}
 ${input({ id: `mobile-${id}`, name: "mobile", label: "Mobile (optional)", type: "tel", value: r.mobile, max: 30, notice })}
 </div>`;
 }
@@ -105,7 +105,7 @@ ${c.match ? html`<div class="notice">Possible roster match: <b>${c.match.name}</
 ${c.state === "pending" ? html`<div class="actions">
 ${c.match ? html`<form method="post" action="${target}" data-confirm="Approve ${c.first_name} ${c.last_name} and link the roster entry?">${hidden("action", "approve")}${hidden("id", c.id)}${hidden("roster_id", c.match.id)}<button class="button green" type="submit">Approve and link</button></form>` : ""}
 <form method="post" action="${target}" data-confirm="Approve ${c.first_name} ${c.last_name} without a roster entry?">${hidden("action", "approve")}${hidden("id", c.id)}<button class="button ${c.match ? "secondary" : "green"}" type="submit">${c.match ? "Approve without linking" : "Approve"}</button></form></div>
-<details><summary>Reject</summary><form method="post" action="${target}" class="subform" data-confirm="Reject this claim?">${hidden("action", "reject")}${hidden("id", c.id)}${input({ id: `reason-${c.id}`, name: "reason", label: "Reason", required: true, max: 200 })}<button class="button danger" type="submit">Reject claim</button></form></details>` : ""}</article>`;
+<details><summary>Reject</summary><form method="post" action="${target}" class="subform" data-confirm="Reject this claim?">${hidden("action", "reject")}${hidden("id", c.id)}${input({ id: `reason-${c.id}`, name: "reason", label: "Reason", required: true, max: LIMITS.reason })}<button class="button danger" type="submit">Reject claim</button></form></details>` : ""}</article>`;
   const tab = (value: string, label: string) => html`<a class="tab${state === value ? " active" : ""}" href="/admin/claims?state=${value}">${label}</a>`;
   return adminFrame(a, "claims", "Claims", "Nobody is verified until an administrator approves them.", html`<nav class="tabs" aria-label="Claim state">${tab("pending", "Waiting")}${tab("approved", "Approved")}${tab("rejected", "Rejected")}</nav>
 <div class="stack">${list.items.length ? list.items.map(row) : html`<section class="panel">${empty("No claims here", "Account claims appear here for review.")}</section>`}</div>${pager(a.url, list.page, list.pages, list.total)}`, notice, status);

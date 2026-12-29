@@ -65,6 +65,9 @@ ${o.placeholder !== undefined ? html`<option value="">${o.placeholder}</option>`
 
 export const BATCHES: Option[] = Array.from({ length: 35 }, (_, i) => ({ value: String(i + 1), label: `Batch ${i + 1}` }));
 
+/** The longest text the API accepts in each field (the backend's fraternity models), so a page never takes what the server refuses. */
+export const LIMITS = { firstName: 60, lastName: 59, city: 80, profession: 80, business: 120, link: 200, email: 254, note: 500, reason: 200, location: 200, title: 140, announcement: 5000, description: 5000, heritage: 10000, sms: 160 } as const;
+
 export function input(o: { id: string; name: string; label: string; value?: string; type?: string; required?: boolean; max?: number; hint?: string; autocomplete?: string; placeholder?: string; notice?: Notice; readonly?: boolean; inputmode?: string; accept?: string }): Markup {
   const error = o.notice?.fields?.[o.name];
   return html`<div class="field"><label for="${o.id}">${o.label}</label><input id="${o.id}" name="${o.name}" type="${o.type ?? "text"}" value="${o.value ?? ""}"${o.required ? html` required` : ""}${o.readonly ? html` readonly` : ""}${o.max ? html` maxlength="${o.max}"` : ""}${o.autocomplete ? html` autocomplete="${o.autocomplete}"` : ""}${o.placeholder ? html` placeholder="${o.placeholder}"` : ""}${o.inputmode ? html` inputmode="${o.inputmode}"` : ""}${o.accept ? html` accept="${o.accept}"` : ""}${error ? html` aria-invalid="true" aria-describedby="${o.name}-error"` : ""}>${o.hint ? html`<p class="hint">${o.hint}</p>` : ""}${fieldError(o.notice, o.name)}</div>`;

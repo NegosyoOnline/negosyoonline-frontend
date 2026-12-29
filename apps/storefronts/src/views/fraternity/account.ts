@@ -1,7 +1,7 @@
 /* Account settings, after the mockup: the profile card, personal information, privacy and account security. */
 import { html, type Markup } from "../../lib/html.ts";
 import type { Me } from "../../lib/fraternity/types.ts";
-import { avatar, BATCHES, dropdown, fieldError, heading, hidden, input, notices, page, shell, type Notice } from "./layout.ts";
+import { avatar, BATCHES, dropdown, fieldError, heading, hidden, input, notices, page, shell, type Notice, LIMITS } from "./layout.ts";
 
 /** Where a contact change stands: asking the current contact's code, typing the new value, or the new value's code. */
 export type ContactStep = { kind: "email" | "mobile"; step: "gate_code" | "new_value" | "new_code"; masked: string; wait: number; value?: string; notice?: Notice };
@@ -16,7 +16,7 @@ function contactPanel(c: ContactStep): Markup {
   const again = (action: string) => html`<form method="post" action="/account" class="resend">${hidden("action", action)}${extra}<button class="button secondary" type="submit" data-countdown="${c.wait}">Send again</button></form>`;
   return html`<section class="panel contact-step" aria-labelledby="contact-title"><div class="panel-header"><h2 id="contact-title">Change ${word}</h2><a href="/account">Cancel</a></div>${notices(c.notice)}
 ${c.step === "gate_code" ? html`<p class="small subtle">Security check: enter the code we sent to ${c.masked}.</p>${code("gate-verify", "Continue")}${again("gate-send")}` : ""}
-${c.step === "new_value" ? html`<form method="post" action="/account">${hidden("action", "new-send")}${hidden("kind", c.kind)}${input({ id: "value", name: "value", label: `New ${word}`, type: c.kind === "email" ? "email" : "tel", value: c.value, required: true, max: 254, notice: c.notice })}<button class="button" type="submit">Send code</button></form>` : ""}
+${c.step === "new_value" ? html`<form method="post" action="/account">${hidden("action", "new-send")}${hidden("kind", c.kind)}${input({ id: "value", name: "value", label: `New ${word}`, type: c.kind === "email" ? "email" : "tel", value: c.value, required: true, max: LIMITS.email, notice: c.notice })}<button class="button" type="submit">Send code</button></form>` : ""}
 ${c.step === "new_code" ? html`<p class="small subtle">Enter the code we sent to ${c.masked}.</p>${code("new-verify", "Confirm change")}${again("new-send")}` : ""}
 </section>`;
 }
@@ -36,15 +36,15 @@ ${me.has_photo ? html`<form method="post" action="/account" data-confirm="Remove
 ${o.contact ? contactPanel(o.contact) : ""}
 <section class="panel settings-form"><div class="formtop"><h2>Personal information</h2><p class="small subtle">Keep your details up to date.</p></div>
 <form method="post" action="/account">${hidden("action", "profile")}<div class="grid2">
-${input({ id: "first_name", name: "first_name", label: "First name", value: v.first_name ?? me.first_name, required: true, max: 80, autocomplete: "given-name", notice: o.notice })}
-${input({ id: "last_name", name: "last_name", label: "Last name", value: v.last_name ?? me.last_name, required: true, max: 80, autocomplete: "family-name", notice: o.notice })}
+${input({ id: "first_name", name: "first_name", label: "First name", value: v.first_name ?? me.first_name, required: true, max: LIMITS.firstName, autocomplete: "given-name", notice: o.notice })}
+${input({ id: "last_name", name: "last_name", label: "Last name", value: v.last_name ?? me.last_name, required: true, max: LIMITS.lastName, autocomplete: "family-name", notice: o.notice })}
 ${contact("email", me.email, me.email_verified, "Email address")}
 ${contact("mobile", me.mobile, me.mobile_verified, "Mobile number")}
 <div class="field"><label for="batch">Batch number</label>${dropdown({ id: "batch", name: "batch", label: "Batch number", options: BATCHES, value: v.batch ?? String(me.pending_batch ?? me.batch) })}<p class="hint">Changes require administrator review.</p>${fieldError(o.notice, "batch")}</div>
-${input({ id: "city", name: "city", label: "City (optional)", value: v.city ?? me.city, max: 80, notice: o.notice })}
-${input({ id: "profession", name: "profession", label: "Profession (optional)", value: v.profession ?? me.profession, max: 100, placeholder: "Enter profession", notice: o.notice })}
-${input({ id: "business", name: "business", label: "Business (optional)", value: v.business ?? me.business, max: 100, placeholder: "Enter business name", notice: o.notice })}
-${input({ id: "link", name: "link", label: "Professional link (optional)", type: "url", value: v.link ?? me.link, max: 200, placeholder: "https://", notice: o.notice })}
+${input({ id: "city", name: "city", label: "City (optional)", value: v.city ?? me.city, max: LIMITS.city, notice: o.notice })}
+${input({ id: "profession", name: "profession", label: "Profession (optional)", value: v.profession ?? me.profession, max: LIMITS.profession, placeholder: "Enter profession", notice: o.notice })}
+${input({ id: "business", name: "business", label: "Business (optional)", value: v.business ?? me.business, max: LIMITS.business, placeholder: "Enter business name", notice: o.notice })}
+${input({ id: "link", name: "link", label: "Professional link (optional)", type: "url", value: v.link ?? me.link, max: LIMITS.link, placeholder: "https://", notice: o.notice })}
 </div><div class="savebar"><a class="button secondary" href="/dashboard">Cancel</a><button class="button" type="submit">Save changes</button></div></form>
 ${me.pending_batch ? html`<form method="post" action="/account" class="notice">${hidden("action", "batch-cancel")}<span>Your change to Batch ${me.pending_batch} is waiting for an administrator.</span> <button class="linkbutton" type="submit">Cancel request</button></form>` : ""}
 <form id="change-email" method="post" action="/account">${hidden("action", "gate-send")}${hidden("kind", "email")}</form><form id="change-mobile" method="post" action="/account">${hidden("action", "gate-send")}${hidden("kind", "mobile")}</form>

@@ -1,0 +1,454 @@
+/* Payment success, then login (ClickUp z8uq9n1fhm, ruling PACK-SUCCESS-THEN-LOGIN): the result pages of a Xendit order, by the
+   checkout cookie or by the signed reference in the return address. A fake Django answers; a fake browser runs pack-return.js. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import nextConfig from "../next.config.ts";
+import type { ObFlow } from "../src/lib/onboarding-flow.ts";
+import { payGet, returnGet, returnPost, returnPostAllowed, returnStatus } from "../src/lib/pack-pay-flow.ts";
+import { checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
+import type { Pack } from "../src/lib/django.ts";
+import { homePanels, type HomePanels } from "../src/views/sante/pack-member.ts";
+import type { MemberPack } from "../src/lib/pack-api.ts";
+import { SITE } from "./site.ts";
+
+const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
+const env = { apiBase: "http://api.test", secret };
+const TOKEN = "T".repeat(43);
+const REF = "eyJvIjoicGtvX2FiYzEyMyIsInMiOjF9:1tAbCd:" + "s".repeat(43);
+const INVOICE = "https://checkout.xendit.co/web/abc123";
+const BASE = "https://www.santetest.com/funnel/membership-pack/checkout/";
+const RETURN = "/funnel/membership-pack/checkout/return/";
+const ACCEPT = "__Host-no_meta_consent=1";
+const SHOP = { ...SITE, meta_pixel_id: "123456789012345", business: { ...SITE.business, contact_mobile: "09171234567", contact_email: "hello@demo.example.test" } };
+const PACK: Pack = {
+  price_centavos: 148800, currency: "PHP", available: true, agreement: { id: 7, label: "v1.0", effective_date: "2026-11-03" },
+  payment_accounts: [], methods: { direct: false, xendit: true },
+};
+const PACKAGES = ["regular", "sale_a", "sale_b"];
+
+type Reply = { status: number; body: unknown };
+type Call = { path: string; body: Record<string, unknown> };
+function fake(replies: Record<string, Reply[]> = {}) {
+  const calls: Call[] = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    const path = url.replace("http://api.test/storefront/v1/", "").replace(/\/$/, "");
+    calls.push({ path, body: init.body instanceof FormData ? Object.fromEntries(init.body.entries()) : JSON.parse(String(init.body)) });
+    const next = (replies[path] ?? []).shift();
+    if (!next) throw new Error(`unexpected call: ${path}`);
+    return Promise.resolve(Response.json(next.body, { status: next.status }));
+  };
+  return { calls, fetchImpl };
+}
+type Extra = { via?: string; pay_url?: string | null; package?: string; retry_ok?: boolean };
+const status = (payment_status: string, x: Extra = {}): Reply => {
+  const via = x.via ?? "token";
+  return { status: 200, body: {
+    payment_status, via, package: x.package ?? "regular", retry_ok: x.retry_ok ?? false,
+    order_number: via === "ref" ? "" : "PK-1001", pay_url: via === "ref" ? null : x.pay_url === undefined ? (payment_status === "waiting" ? INVOICE : null) : x.pay_url,
+  } };
+};
+const refused = (code: string, s = 409): Reply => ({ status: s, body: { error: { code, message: "x" } } });
+const one = (r: Reply) => fake({ "checkout/payment-status": [r] });
+const PURCHASE: Reply = { status: 200, body: { first: true, event_id: "pur_pko_abc123", value: 1388, currency: "PHP", content_ids: ["membership-pack"] } };
+
+function flow(f: ReturnType<typeof fake>, o: { token?: string; url?: string; cookie?: string; host?: string; site?: typeof SITE; headers?: Record<string, string> } = {}): ObFlow {
+  return {
+    site: o.site ?? SHOP, pack: PACK, host: o.host ?? "www.santetest.com", visitor_ip: "203.0.113.9", token: o.token ?? TOKEN,
+    request: new Request(o.url ?? `${BASE}return/`, { headers: { ...(o.cookie ? { cookie: o.cookie } : {}), ...(o.headers ?? {}) } }),
+    calls: { env, fetchImpl: f.fetchImpl, log: () => {} }, now: new Date("2026-12-29T00:00:00Z"),
+  };
+}
+const byRef = (f: ReturnType<typeof fake>, extra = "", o: Parameters<typeof flow>[1] = {}) =>
+  flow(f, { token: "", url: `${BASE}return/?o=${encodeURIComponent(REF)}${extra}`, ...o });
+const text = async (r: Response | null) => await r!.text();
+/** The one pane the page shows. */
+const shown = (page: string) => [...page.matchAll(/<div data-state="([a-z_]+)">/g)].map((m) => m[1]);
+const pane = (page: string, name: string) => page.match(new RegExp(`<div data-state="${name}"(?: hidden)?>([\\s\\S]*?)</div><!--/${name}-->`))![1];
+
+const WANT: Record<string, string> = { paid: "paid", waiting: "waiting", expired: "expired", mismatch: "mismatch", not_accepted: "not_accepted", no_invoice: "no_invoice", none: "unknown" };
+
+test("matrix: every package and state, by cookie and by reference, never redirects and shows one pane", async () => {
+  for (const pkg of PACKAGES) {
+    for (const [state, name] of Object.entries(WANT)) {
+      for (const via of ["token", "ref"]) {
+        for (const failed of ["", "r=failed"]) {
+          const f = one(status(state, { via, package: pkg }));
+          const r = await returnGet(via === "ref" ? byRef(f, failed && `&${failed}`) : flow(f, { url: `${BASE}return/${failed && `?${failed}`}` }));
+          const label = `${pkg} ${state} ${via} ${failed}`;
+          assert.equal(r?.status, 200, label);
+          assert.equal(r?.headers.get("location"), null, label);
+          assert.equal(r?.headers.get("cache-control"), "no-store", label);
+          assert.equal(r?.headers.get("x-robots-tag"), "noindex", label);
+          const page = await text(r);
+          assert.deepEqual(shown(page), [state === "waiting" && failed ? "failed" : name], label);
+          assert.ok(!page.includes("\u20B1") && !page.includes("1,488") && !page.includes("1,388") && !page.includes("1,688"), `${label}: no price`);
+          assert.ok(!page.includes('href="/funnel/membership-pack/onboarding/') && !page.includes('href="/funnel/membership-pack/checkout/"'), label);
+          if (via === "ref") {
+            assert.ok(!page.includes("PK-1001") && !page.includes(INVOICE) && !page.includes("pay/\""), `${label}: nothing of the order`);
+            assert.ok(!page.includes('id="no-meta') && !page.includes("meta-pixel") && !page.includes("pack-policy-popup") && !/chat/i.test(page), `${label}: only this page's script`);
+            assert.equal([...page.matchAll(/<script\b/g)].length, 1, label);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("the agreed words, on their own panes", async () => {
+  const page = await text(await returnGet(flow(one(status("paid")))));
+  const paid = pane(page, "paid");
+  for (const words of ["<h1>Payment successful</h1>", "Do not pay again", "Next, log in to add your delivery address and your Santé membership details.",
+    "Use the mobile number you entered at checkout. We will text you a code.", "Wrong mobile number at checkout, or no code?", '<a href="#store-contact">Contact the store</a>']) assert.ok(paid.includes(words), words);
+  assert.match(paid, /<a class="btn" href="\/dashboard\/sign-in\/">Log in to your dashboard<\/a>/);
+  assert.ok(page.includes('id="store-contact"'), "the anchor is in the footer");
+  const waiting = pane(page, "waiting");
+  for (const words of ["We are confirming your payment. Please do not pay again.", "You can log in once your payment is confirmed. This page updates by itself.", "Log in to your dashboard", "Contact the store"]) assert.ok(waiting.includes(words), words);
+  const failed = pane(page, "failed");
+  assert.ok(failed.includes("<h1>Your payment did not go through</h1>") && failed.includes("If money left your account, do not pay again. Contact the store."));
+  const expired = pane(page, "expired");
+  assert.ok(expired.includes("<h1>Your payment was not completed</h1>") && expired.includes("The payment page expired before we received a payment. If money left your account, do not pay again. Contact the store."));
+  assert.ok(expired.includes('name="action" value="again"') && expired.includes(">Try again with the same package</button>"));
+  const unknown = pane(page, "unknown");
+  assert.ok(unknown.includes("<h1>We could not find your payment on this page</h1>") && unknown.includes("If you already paid, do not pay again. Log in with the mobile number you entered at checkout."));
+  assert.ok(unknown.includes("Log in to your dashboard") && unknown.includes("Contact the store"));
+  const review = pane(page, "mismatch");
+  assert.ok(review.includes("<h1>We received your payment and are checking it</h1>") && review.includes("Please do not pay again. If you have questions, contact the store."));
+  assert.ok(!review.includes("Log in") && !review.includes("<a "));
+  assert.ok(pane(page, "not_accepted").includes("This payment was not accepted. Please contact the store."));
+  assert.ok(pane(page, "no_invoice").includes("Payment is not available right now.") && pane(page, "no_invoice").includes("Your order is saved. Try again in a moment."));
+});
+
+test("a site with no contact says Contact the store in plain text", async () => {
+  const page = await text(await returnGet(flow(one(status("paid")), { site: SITE })));
+  assert.ok(pane(page, "paid").includes("Contact the store") && !page.includes("#store-contact") && !page.includes('id="store-contact"'));
+});
+
+test("failed: Continue to payment opens the same invoice, only by cookie and only when the server gives one", async () => {
+  const with_ = await text(await returnGet(flow(one(status("waiting")), { url: `${BASE}return/?r=failed` })));
+  assert.match(pane(with_, "failed"), /<a class="btn" data-continue href="\/funnel\/membership-pack\/checkout\/pay\/">Continue to payment<\/a>/);
+  const without = await text(await returnGet(flow(one(status("waiting", { pay_url: null })), { url: `${BASE}return/?r=failed` })));
+  assert.match(pane(without, "failed"), /data-continue href="[^"]*" hidden>/);
+  const ref = await text(await returnGet(byRef(one(status("waiting", { via: "ref" })), "&r=failed")));
+  assert.ok(!pane(ref, "failed").includes("Continue to payment"));
+});
+
+test("no cookie and no reference, a tampered one, another site's or an expired token: the unknown page, never the checkout", async () => {
+  const none = fake();
+  for (const url of [`${BASE}return/`, `${BASE}return/?o=<script>`, `${BASE}return/?o=${"a".repeat(600)}`, `${BASE}return/?o=short`]) {
+    const r = await returnGet(flow(none, { token: "", url }));
+    assert.equal(r?.status, 200, url);
+    const page = await text(r);
+    assert.deepEqual(shown(page), ["unknown"], url);
+    assert.ok(!page.includes("<script>") && !page.includes("aaaaaaaaaa"), url);
+  }
+  assert.equal(none.calls.length, 0, "a malformed reference is never sent on");
+  for (const reply of [refused("checkout_expired"), status("none", { via: "ref" })]) {
+    assert.deepEqual(shown(await text(await returnGet(byRef(one(reply))))), ["unknown"]);
+    assert.deepEqual(shown(await text(await returnGet(flow(one(reply))))), ["unknown"]);
+  }
+});
+
+test("the reference goes to Django as data beside the cookie's token", async () => {
+  const f = one(status("waiting", { via: "ref" }));
+  await returnGet(byRef(f));
+  assert.deepEqual(f.calls[0].body, { host: "www.santetest.com", visitor_ip: "203.0.113.9", token: "", order_ref: REF });
+});
+
+test("cookie and reference name one order: a 303 to the clean address, keeping r=failed, whatever the state", async () => {
+  for (const state of ["paid", "waiting", "expired", "under_review"]) {
+    const r = await returnGet(flow(one(status(state)), { url: `${BASE}return/?o=${encodeURIComponent(REF)}` }));
+    assert.equal(r?.status, 303, state);
+    assert.equal(r?.headers.get("location"), RETURN, state);
+  }
+  const r = await returnGet(flow(one(status("waiting")), { url: `${BASE}return/?o=${encodeURIComponent(REF)}&r=failed` }));
+  assert.equal(r?.headers.get("location"), `${RETURN}?r=failed`);
+});
+
+test("cookie names another order (via ref): rendered by reference, no redirect, even a bank state", async () => {
+  const url = `${BASE}return/?o=${encodeURIComponent(REF)}`;
+  const r = await returnGet(flow(one(status("under_review", { via: "ref" })), { url, cookie: ACCEPT }));
+  assert.equal(r?.status, 200);
+  assert.deepEqual(shown(await text(r)), ["mismatch"]);
+});
+
+test("an older backend (no via, package or retry_ok) does not break the page or claim the reference", async () => {
+  const old: Reply = { status: 200, body: { payment_status: "paid", order_number: "PK-1001", pay_url: null } };
+  const page = await text(await returnGet(flow(one(old), { url: `${BASE}return/?o=${encodeURIComponent(REF)}`, cookie: ACCEPT })));
+  assert.deepEqual(shown(page), ["paid"]);
+  assert.ok(!page.includes("meta-pixel"));
+  assert.deepEqual(shown(await text(await returnGet(flow(one(old))))), ["paid"]);
+  const again = await returnPost(flow(one({ status: 200, body: { payment_status: "expired", order_number: "PK-1001", pay_url: null } })), { action: "again" });
+  assert.equal(again?.headers.get("location"), null);
+});
+
+test("bank transfer states with a cookie still go to onboarding", async () => {
+  for (const state of ["under_review", "needs_attention"]) {
+    assert.equal((await returnGet(flow(one(status(state)))))?.headers.get("location"), "/funnel/membership-pack/onboarding/", state);
+  }
+});
+
+test("API busy: the confirming page, which keeps checking", async () => {
+  for (const f of [flow(one({ status: 500, body: {} })), byRef(one(refused("rate_limited", 429)))]) {
+    const page = await text(await returnGet(f));
+    assert.deepEqual(shown(page), ["waiting"]);
+    assert.ok(page.includes('data-poll="1"'));
+  }
+});
+
+test("confirming, failed and expired keep checking; the others do not", async () => {
+  for (const [state, poll] of [["waiting", "1"], ["expired", "1"], ["paid", "0"], ["mismatch", "0"], ["not_accepted", "0"], ["no_invoice", "0"], ["none", "0"]]) {
+    assert.ok((await text(await returnGet(flow(one(status(state)))))).includes(`data-poll="${poll}"`), state);
+  }
+});
+
+/* ---- Try again ---------------------------------------------------------------------------------------------------- */
+
+test("Try again: recheck, and only retry_ok opens the checkout, with the same package", async () => {
+  for (const pkg of PACKAGES) {
+    const want = `/funnel/membership-pack/checkout/${pkg === "regular" ? "" : `?package=${pkg}`}`;
+    for (const via of ["token", "ref"]) {
+      const f = one(status("expired", { via, package: pkg, retry_ok: true }));
+      const r = await returnPost(via === "ref" ? byRef(f) : flow(f), { action: "again" });
+      assert.equal(r?.status, 303, `${pkg} ${via}`);
+      assert.equal(r?.headers.get("location"), want, `${pkg} ${via}`);
+      assert.equal(f.calls[0].body.recheck, true);
+      assert.equal(f.calls[0].body.retry, undefined);
+      if (via === "token") assert.match(r!.headers.get("set-cookie") ?? "", /no_checkout=;.*Max-Age=0/, "the used token is dropped");
+    }
+  }
+});
+
+test("Try again never opens a checkout on an unconfirmed answer", async () => {
+  const stays = await returnPost(byRef(one(status("expired", { via: "ref" }))), { action: "again" });
+  assert.equal(stays?.headers.get("location"), null);
+  const page = await text(stays);
+  assert.deepEqual(shown(page), ["expired"]);
+  assert.ok(page.includes("Please try again shortly."));
+  for (const state of ["paid", "waiting", "mismatch"]) {
+    const r = await returnPost(byRef(one(status(state, { via: "ref", retry_ok: true }))), { action: "again" });
+    assert.equal(r?.headers.get("location"), null, state);
+    assert.deepEqual(shown(await text(r)), [WANT[state]], state);
+    assert.equal((await returnPost(flow(one(status(state, { retry_ok: true }))), { action: "again" }))?.headers.get("location"), RETURN, state);
+  }
+  const busy = await returnPost(flow(one(refused("rate_limited", 429))), { action: "again" });
+  assert.equal(busy?.status, 429);
+  assert.ok((await text(busy)).includes("Please try again shortly."));
+  const none = fake();
+  assert.equal((await returnPost(flow(none, { token: "" }), { action: "again" }))?.headers.get("location"), RETURN);
+  assert.equal((await returnPost(flow(none, { token: "" }), { action: "retry" }))?.headers.get("location"), RETURN);
+  assert.equal(none.calls.length, 0);
+  assert.equal((await returnPost(flow(one(refused("checkout_expired"))), { action: "retry" }))?.headers.get("location"), RETURN);
+});
+
+test("a form posted from the reference page (Origin null under no-referrer) is taken; another site's is not", () => {
+  const req = (headers: Record<string, string>, o = `?o=${encodeURIComponent(REF)}`) => new Request(`${BASE}return/${o}`, { method: "POST", headers: { host: "www.santetest.com", ...headers } });
+  assert.equal(returnPostAllowed(req({ origin: "null", "sec-fetch-site": "same-origin" })), true);
+  assert.equal(returnPostAllowed(req({ origin: "null" })), true);
+  assert.equal(returnPostAllowed(req({ origin: "https://www.santetest.com" }, "")), true);
+  assert.equal(returnPostAllowed(req({ origin: "null", "sec-fetch-site": "cross-site" })), false);
+  assert.equal(returnPostAllowed(req({ origin: "null" }, "")), false);
+  assert.equal(returnPostAllowed(req({ origin: "https://evil.example" })), false);
+  assert.equal(returnPostAllowed(req({})), false);
+});
+
+/* ---- pay/ --------------------------------------------------------------------------------------------------------- */
+
+test("pay/ never goes to the checkout or, for a Xendit order, to onboarding", async () => {
+  assert.equal((await payGet(flow(fake(), { token: "" })))?.headers.get("location"), RETURN);
+  for (const reply of [status("paid"), status("expired"), status("mismatch"), refused("checkout_expired"), status("waiting", { pay_url: null })]) {
+    assert.equal((await payGet(flow(one(reply))))?.headers.get("location"), RETURN);
+  }
+});
+
+/* ---- the poll ------------------------------------------------------------------------------------------------------ */
+
+test("the poll by reference: the token and reference go as data; no pay address, order or price comes back", async () => {
+  const f = one(status("waiting", { via: "ref" }));
+  const r = await returnStatus(flow(f, { token: "" }), REF);
+  assert.equal(f.calls[0].body.order_ref, REF);
+  assert.deepEqual(await r.json(), { state: "waiting", pay_url: "" });
+  assert.deepEqual(await (await returnStatus(flow(one(status("under_review", { via: "ref" })), { token: "" }), REF)).json(), { state: "mismatch", pay_url: "" });
+  assert.deepEqual(await (await returnStatus(flow(one(status("paid"))), REF)).json(), { state: "paid", pay_url: "", clean: true });
+  const none = fake();
+  assert.deepEqual(await (await returnStatus(flow(none, { token: "" }), "bad")).json(), { state: "none" });
+  assert.equal(none.calls.length, 0);
+});
+
+/* ---- Meta Purchase ------------------------------------------------------------------------------------------------- */
+
+const events = (page: string) => JSON.parse(page.match(/<script type="application\/json" id="no-meta">(.*?)<\/script>/)![1]).events;
+
+test("Purchase on the success page: by cookie, paid, with consent, once per order by the server's answer", async () => {
+  const f = fake({ "checkout/payment-status": [status("paid")], "meta/purchase": [PURCHASE] });
+  const page = await text(await returnGet(flow(f, { cookie: ACCEPT })));
+  assert.deepEqual(events(page), [{ name: "Purchase", id: "pur_pko_abc123", data: { value: 1388, currency: "PHP", content_ids: ["membership-pack"] } }]);
+  assert.deepEqual(f.calls[1].body, { host: "www.santetest.com", visitor_ip: "203.0.113.9", token: TOKEN, consent: true });
+  const again = fake({ "checkout/payment-status": [status("paid")], "meta/purchase": [{ status: 200, body: { first: false } }] });
+  assert.ok(!(await text(await returnGet(flow(again, { cookie: ACCEPT })))).includes("no-meta"));
+});
+
+test("no Purchase by reference, without consent or before paid", async () => {
+  for (const f of [
+    byRef(one(status("paid", { via: "ref" })), "", { cookie: ACCEPT }),
+    flow(one(status("paid"))), flow(one(status("waiting")), { cookie: ACCEPT }), flow(one(status("paid")), { cookie: ACCEPT, site: SITE }),
+  ]) assert.ok(!(await text(await returnGet(f))).includes("no-meta"));
+});
+
+test("a page that can send a Purchase reloads once paid; others only switch", async () => {
+  assert.ok((await text(await returnGet(flow(one(status("waiting")), { cookie: ACCEPT })))).includes('data-reload="1"'));
+  assert.ok((await text(await returnGet(flow(one(status("waiting")))))).includes('data-reload="0"'));
+  assert.ok((await text(await returnGet(byRef(one(status("waiting", { via: "ref" })), "", { cookie: ACCEPT })))).includes('data-reload="0"'));
+});
+
+/* ---- headers ------------------------------------------------------------------------------------------------------- */
+
+type Rule = { source: string; has?: { type: string; key: string }[]; headers: { key: string; value: string }[] };
+const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as { pathToRegexp: (s: string) => RegExp };
+
+test("next.config: the Pixel policy on the return path only; no-referrer when the address carries a reference", async () => {
+  const rules = (await nextConfig.headers!()) as Rule[];
+  const effective = (path: string, query: boolean, key: string) =>
+    rules.filter((r) => pathToRegexp(r.source).test(path) && (!r.has || query)).flatMap((r) => r.headers).filter((h) => h.key === key).map((h) => h.value).at(-1);
+  for (const path of [RETURN, RETURN.slice(0, -1)]) {
+    assert.match(effective(path, false, "Content-Security-Policy")!, /script-src 'self' https:\/\/connect\.facebook\.net/);
+    assert.equal(effective(path, false, "Referrer-Policy"), "strict-origin-when-cross-origin");
+    assert.equal(effective(path, true, "Referrer-Policy"), "no-referrer");
+    assert.equal(effective(path, true, "X-Frame-Options"), "DENY");
+  }
+  for (const path of [`${RETURN}status/`, "/funnel/membership-pack/checkout/pay/"]) assert.doesNotMatch(effective(path, false, "Content-Security-Policy")!, /facebook/);
+});
+
+/* ---- two hosts ----------------------------------------------------------------------------------------------------- */
+
+test("a signed-in affiliate starts on the dash host and returns on the apex with no cookie: success by reference", async () => {
+  const start = fake({
+    "checkout/contact": [{ status: 200, body: { token: TOKEN, expires_at: "x" } }],
+    "checkout/state": [{ status: 200, body: { needs_code: false, mobile: "09171234567", verified: false, expires_at: "x" } }],
+    "checkout/place": [{ status: 200, body: { order_number: "PK-1001", replay: false, pay_url: INVOICE } }],
+  });
+  const asked: Flow = {
+    site: SHOP, pack: PACK, host: "dash.twcako.com", visitor_ip: "", token: "", calls: { env, fetchImpl: start.fetchImpl, log: () => {} },
+    request: new Request("https://dash.twcako.com/funnel/membership-pack/checkout/"),
+    affiliate: { full_name: "Ana Reyes", mobile: "09171234567", email: "ana@example.test", member_token: "M".repeat(43) },
+  } as unknown as Flow;
+  const placed = await checkoutPost(asked, { action: "contact", submit_key: "k".repeat(16), pay_method: "xendit", enrollment_authorized: "1", agree: "1" }, null);
+  assert.equal(placed?.headers.get("location"), "/funnel/membership-pack/checkout/pay/");
+  const back = one(status("paid", { via: "ref", package: "sale_a" }));
+  const r = await returnGet(flow(back, { token: "", host: "twcako.com", url: `https://twcako.com${RETURN}?o=${encodeURIComponent(REF)}` }));
+  assert.equal(r?.status, 200);
+  const page = await text(r);
+  assert.deepEqual(shown(page), ["paid"]);
+  for (const own of ["Ana", "Reyes", "09171234567".slice(2) + "\"", "ana@example.test", "PK-1001"]) assert.ok(!pane(page, "paid").includes(own), own);
+  assert.ok(!page.includes("ana@example.test") && !page.includes("Ana Reyes") && !page.includes("PK-1001"));
+});
+
+/* ---- the member Home ------------------------------------------------------------------------------------------------ */
+
+test("member Home: Try again on an unpaid order keeps its package", () => {
+  const panels = (pkg?: string): string => homePanels({
+    pack: { order_number: "PK-1", payment_status: "xendit_expired", payment_label: "Not paid", method_label: "Xendit", price_centavos: 138800, tone: "bad", benefits_off: true, pay_url: "", lock: null, proofs: [], ...(pkg ? { package: pkg } : {}) } as MemberPack,
+    registration: null, card: null, errors: { error_message: "", field_errors: {} }, posted: {},
+  } as unknown as HomePanels).value;
+  assert.ok(panels("sale_a").includes('href="/funnel/membership-pack/checkout/?package=sale_a">Try again'));
+  assert.ok(panels("sale_b").includes('href="/funnel/membership-pack/checkout/?package=sale_b">Try again'));
+  assert.ok(panels("regular").includes('href="/funnel/membership-pack/checkout/">Try again'));
+  assert.ok(panels().includes('href="/funnel/membership-pack/checkout/">Try again'));
+});
+
+/* ---- js/pack-return.js in a fake browser ---------------------------------------------------------------------------- */
+
+const SCRIPT = readFileSync(new URL("../public/assets/sante/js/pack-return.js", import.meta.url), "utf8");
+
+function browser(attrs: Record<string, string>, start: string) {
+  const panes = ["waiting", "paid", "failed", "expired", "mismatch", "not_accepted", "no_invoice", "unknown"].map((n) => ({ name: n, hidden: n !== start, getAttribute: () => n }));
+  const link = { hidden: false };
+  const all: Record<string, string> = { "data-status-path": `${RETURN}status/`, "data-onboarding-path": "/funnel/membership-pack/onboarding/", "data-return-path": RETURN, "data-poll": "1", "data-failed": "0", "data-reload": "0", ...attrs };
+  const root = { getAttribute: (n: string) => all[n] ?? null, querySelectorAll: () => panes, querySelector: () => link };
+  const sent: { method: string; url: string; body: string | null }[] = [];
+  const queue: unknown[] = [];
+  const delays: number[] = [];
+  let timer: (() => void) | null = null;
+  const moves: string[] = [];
+  const listeners: Record<string, () => void> = {};
+  const document = { visibilityState: "visible", getElementById: () => root, addEventListener: (n: string, fn: () => void) => { listeners[n] = fn; } };
+  class XHR {
+    method = ""; url = ""; responseText = ""; onload = () => {}; onerror = () => {}; ontimeout = () => {};
+    open(m: string, u: string) { this.method = m; this.url = u; }
+    setRequestHeader() {}
+    send(body: string | null = null) {
+      sent.push({ method: this.method, url: this.url, body });
+      const answer = queue.shift();
+      if (answer === undefined) { this.onerror(); return; }
+      this.responseText = JSON.stringify(answer); this.onload();
+    }
+  }
+  const location = { set href(v: string) { moves.push(v); }, replace: (v: string) => moves.push(v) };
+  vm.runInNewContext(SCRIPT, {
+    document, window: { location }, XMLHttpRequest: XHR, encodeURIComponent,
+    setTimeout: (fn: () => void, ms: number) => { delays.push(ms); timer = fn; return 1; }, clearTimeout: () => { timer = null; },
+  });
+  return {
+    sent, delays, moves, link, listeners, queue, document,
+    shown: () => panes.filter((p) => !p.hidden).map((p) => p.name),
+    tick(answer?: unknown) { if (timer && answer !== undefined) queue.push(answer); const fn = timer; timer = null; fn?.(); return !!fn; },
+  };
+}
+
+test("script: polls every 3 seconds at first, then slower, and stops", () => {
+  const b = browser({}, "waiting");
+  let n = 0;
+  while (b.tick({ state: "waiting", pay_url: INVOICE }) && n < 500) n += 1;
+  assert.ok(n > 10 && n < 100, `bounded: ${n}`);
+  assert.equal(b.delays[0], 3000);
+  assert.ok(b.delays.at(-1)! >= 30000);
+  assert.deepEqual(b.shown(), ["waiting"]);
+  b.queue.push({ state: "paid" });
+  b.listeners.visibilitychange();
+  assert.deepEqual(b.shown(), ["paid"], "checks again when the tab is seen");
+});
+
+test("script: failed stays while waiting and turns to success by itself, without leaving the page", () => {
+  const b = browser({ "data-failed": "1" }, "failed");
+  b.tick({ state: "waiting", pay_url: INVOICE });
+  assert.deepEqual(b.shown(), ["failed"]);
+  b.tick({ state: "paid" });
+  assert.deepEqual(b.shown(), ["paid"]);
+  assert.deepEqual(b.moves, []);
+  assert.equal(b.tick(), false, "no more checks");
+});
+
+test("script: expired turns to success when a payment lands", () => {
+  const b = browser({}, "expired");
+  b.tick({ state: "expired" });
+  assert.deepEqual(b.shown(), ["expired"]);
+  b.tick({});
+  b.tick();
+  assert.deepEqual(b.shown(), ["expired"], "no answer keeps the pane");
+  b.tick({ state: "paid" });
+  assert.deepEqual(b.shown(), ["paid"]);
+});
+
+test("script: a Pixel page reloads the clean address once when paid", () => {
+  const b = browser({ "data-reload": "1" }, "waiting");
+  b.tick({ state: "paid" });
+  assert.deepEqual(b.moves, [RETURN]);
+  assert.equal(b.tick(), false);
+});
+
+test("script: by reference it posts the reference in the body, never in the address", () => {
+  const b = browser({ "data-o": REF }, "waiting");
+  b.tick({ state: "waiting" });
+  assert.deepEqual(b.sent[0], { method: "POST", url: `${RETURN}status/`, body: `o=${encodeURIComponent(REF)}` });
+  b.tick({ state: "paid", clean: true });
+  assert.deepEqual(b.moves, [RETURN]);
+});
+
+test("script: a bank state goes to onboarding, as before", () => {
+  const b = browser({}, "waiting");
+  b.tick({ state: "under_review" });
+  assert.deepEqual(b.moves, ["/funnel/membership-pack/onboarding/"]);
+});

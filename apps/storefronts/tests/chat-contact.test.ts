@@ -35,7 +35,7 @@ test("the widget is on the landing, checkout, pay and return pages: its styleshe
     landingDocument(c).value,
     checkoutDocument(c, checkoutModel({ accounts: [] })).value,
     payDocument(c, "https://checkout.example.test/i/1").value,
-    returnDocument(c, { pane: "waiting", price_centavos: 148800, error_message: "" }).value,
+    returnDocument(c, { pane: "waiting", error_message: "", failed: false, ref: "", byRef: false, canPay: false, reload: false }).value,
   ];
   for (const page of pages) {
     assert.match(page, CSS);

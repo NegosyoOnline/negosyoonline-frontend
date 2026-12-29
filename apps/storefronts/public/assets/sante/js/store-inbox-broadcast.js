@@ -25,9 +25,19 @@
   var CHIP = { waiting: ["Sending", "is-sending"], sending: ["Sending", "is-sending"], finished: ["Finished", "is-finished"], stopped: ["Stopped", "is-stopped"], ended: ["Ended", "is-ended"] };
   var S = null;
   /* What a refusal left unsent (another broadcast was running): kept for as long as the page is open, which is one store's. */
-  var UNSENT = ["msg", "pic", "off", "seen", "key"], KEPT = null;
+  var UNSENT = ["msg", "pic", "off", "seen", "key", "doubt", "line"], KEPT = null, LATEST = null; /* LATEST: the screen opened last */
+  /* `doubt` says whether an earlier send may have gone out: `open` of them are still on their way, `unsure` once one got no certain answer. It travels with
+     the unsent text (and with `line`, which tells a screen holding that text from another one), until a send is certainly answered as gone or the owner starts
+     a new empty message. */
+  function newDoubt() { return { open: 0, unsure: false }; }
   /* Anything that drops the request_id drops the promise it stood for: after no certain answer, the next send is a new one. */
-  function dropKey() { S.key = null; if (S.err === UNSURE) S.err = CHANGED; if (S.errLine) S.errLine.textContent = S.err; }
+  function dropKey() { S.key = null; if (S.err === UNSURE) S.err = ""; showErr(); }
+  /* The form's error, and beside it the warning about the first one while it is unconfirmed and its request_id is gone. */
+  function showErr() {
+    if (!S.errLine) return;
+    [[S.errLine, S.err], [S.warnLine, !S.key && (S.doubt.unsure || S.doubt.open > 0) ? CHANGED : ""]].forEach(function (x) { x[0].textContent = x[1]; x[0].hidden = !x[1]; });
+  }
+  function errLines(c) { add(c, S.errLine = h("p", "field-err", "", { role: "alert" }), S.warnLine = h("p", "field-err", "", { role: "alert" })); showErr(); }
   function keepUnsent(s) { if (!s.unsent) return; KEPT = {}; UNSENT.forEach(function (k) { KEPT[k] = s[k]; }); }
 
   function active(b) { return !!b && (b.state === "waiting" || b.state === "sending"); }
@@ -127,9 +137,9 @@
   function send() {
     var mine = S, on = chosen(), off = mine.people.filter(function (p) { return !p.on; });
     var refs = function (list) { return list.map(function (p) { return p.ref; }); };
-    var text = mine.msg.trim(), pic = mine.pic, key;
-    mine.confirm = false; mine.sending = true; mine.err = ""; mine.key = mine.key || K.newKey(); key = mine.key;
-    draw();
+    var text = mine.msg.trim(), pic = mine.pic, doubt = mine.doubt;
+    mine.confirm = false; mine.sending = true; mine.err = ""; mine.key = mine.key || K.newKey(); doubt.open++;
+    draw(); focusMk("bc-wait");
     var which = off.length <= on.length ? "all_except" : "only", list = refs(which === "all_except" ? off : on), request;
     if (pic) {
       var fields = { list_id: mine.listId, request_id: mine.key, text: text };
@@ -142,28 +152,35 @@
     }
     request.then(function (res) {
       if (res.status === 401) return;
-      var code = res.data && res.data.code;
+      var code = res.data && res.data.code, gone = res.ok && res.data && typeof res.data.id === "string";
+      var unsure = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable";
+      doubt.open--;
+      if (gone) doubt.unsure = false; else if (unsure) doubt.unsure = true;
       if (code === "broadcast_running") {
         mine.unsent = true;
         if (on.length < mine.people.length) { mine.seen = Object.create(null); mine.people.forEach(function (p) { mine.seen[p.ref] = true; }); }
       }
-      if (S !== mine) { /* the screen was left while it was being sent */
-        if (res.ok) { KEPT = null; dropSent(text, pic && pic.file); } else keepUnsent(mine);
+      if (S !== mine) { /* the screen was left while it was being sent: what was typed since is newer, and is never taken out or written over */
+        var file = pic ? pic.file : undefined;
+        if (res.ok) {
+          if (KEPT && KEPT.msg.trim() === text && (KEPT.pic ? KEPT.pic.file : undefined) === file) KEPT = null;
+          dropSent(text, file);
+        } else if (LATEST === mine || !KEPT && LATEST.line !== mine.line && !LATEST.msg.trim() && !LATEST.pic) keepUnsent(mine);
+        if (S && S.doubt === doubt) showErr();
         return;
       }
       mine.sending = false;
-      if (res.ok && res.data && typeof res.data.id === "string") {
+      if (gone) {
         fresh(); K.say("Sending started."); showResults(res.data); focusMk("bc-stop"); return;
       }
-      /* changed while it was on its way: the request_id is already gone */
-      mine.err = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable" ? mine.key === key ? UNSURE : CHANGED : K.msgOf(res, FAILED);
+      mine.err = unsure ? UNSURE : K.msgOf(res, FAILED);
       if (code === "broadcast_running") { mine.note = mine.err; load(); return; } /* the running one is shown: its refusal goes with it */
       if (code === "list_expired" || code === "page_changed" || code === "empty_audience" || code === "page_not_connected") { loadPeople(); return; }
       if (code === "pictures_off") { mine.canPic = false; mine.pic = null; dropKey(); }
       draw(); focusMk("bc-preview");
     });
   }
-  function fresh() { S.msg = ""; S.pic = null; S.picErr = ""; S.key = null; S.err = ""; S.note = ""; S.unsent = false; S.seen = null; KEPT = null; }
+  function fresh() { S.msg = ""; S.pic = null; S.picErr = ""; S.key = null; S.doubt = newDoubt(); S.line = {}; S.err = ""; S.note = ""; S.unsent = false; S.seen = null; KEPT = null; }
   /* It went after all, and the screen opened since still holds it as unsent: not offered again. */
   function dropSent(text, file) {
     if (!S || !S.unsent || S.msg.trim() !== text || (S.pic ? S.pic.file : undefined) !== (file || undefined)) return;
@@ -208,7 +225,7 @@
     var scroll = S.list ? S.list.scrollTop : 0;
     var frame = K.screen(S.root, "Messenger broadcast"), body = frame.body;
     body.classList.add("cb-bc");
-    S.keys = {}; S.list = null; S.errLine = null;
+    S.keys = {}; S.list = null; S.errLine = null; S.warnLine = null;
     var c = K.card("Broadcast on Messenger", S.view === "results" ? CHIP[S.b.state] : null);
     add(body, c);
     if (S.view === "loading") { c.setAttribute("aria-busy", "true"); add(c, h("p", "", "Loading…")); }
@@ -216,8 +233,8 @@
     else if (S.view === "down") add(c, h("p", "", S.why || "We could not load Messenger Broadcast. Nothing was sent."), keep("bc-retry", btn("Try again", "ghost", null, load)));
     else if (S.view === "blocked") add(c, h("p", "", S.why || "Messenger Broadcast cannot send right now.", { role: "alert" }),
       S.reconnect ? keep("bc-settings", btn("Open Messenger settings", "primary", null, function () { open("messenger-settings"); })) : null, lastLine());
-    else if (S.view === "empty") add(c, lastLine(), h("h3", "cb-h3", "No one to send to right now"),
-      h("p", "", "You can broadcast to customers who messaged your Page in the last 24 hours. They will show here when they do."), S.err ? h("p", "field-err", S.err, { role: "alert" }) : null);
+    else if (S.view === "empty") { add(c, lastLine(), h("h3", "cb-h3", "No one to send to right now"),
+      h("p", "", "You can broadcast to customers who messaged your Page in the last 24 hours. They will show here when they do.")); errLines(c); }
     else if (S.view === "compose") compose(c, frame.pane);
     else results(c);
     if (S.list) S.list.scrollTop = scroll;
@@ -235,7 +252,7 @@
     var mine = S;
     var pic = K.picture(c, S, S.canPic, function (what) {
       if (S !== mine) return;
-      dropKey(); if (S.err !== CHANGED) S.err = ""; draw();
+      dropKey(); S.err = ""; draw();
       if (what) focusMk(what === "chosen" ? S.keys["bc-preview"] && !S.keys["bc-preview"].disabled ? "bc-preview" : "pic-remove" : "pic-attach");
     }, function () { dropKey(); draw(); focusMk("pic-attach"); });
     if (pic.pick) S.keys["pic-attach"] = pic.pick;
@@ -253,7 +270,7 @@
       add(ul, add(h("li"), add(h("label"), box, h("span", "n", p.name), h("span", "t" + (soon ? " soon" : ""), left))));
     });
     add(c, ul);
-    if (S.err) add(c, S.errLine = h("p", "field-err", S.err, { role: "alert" }));
+    errLines(c);
     var go = keep("bc-preview", btn(S.sending ? "Sending…" : "Preview", "primary", null, function () { S.confirm = true; draw(); }));
     function sync() {
       var n = K.length(S.msg), over = K.length(S.msg.trim()) > S.max;
@@ -262,6 +279,12 @@
     }
     ta.addEventListener("input", function () { S.msg = ta.value; dropKey(); sync(); });
     sync();
+    /* while the send is on its way the form cannot be changed (or left for the last results), so the answer belongs to what is on the screen */
+    if (S.sending) {
+      [ta, pic.pick, pic.remove, tickAll, S.keys["bc-results"]].forEach(function (x) { if (x) x.disabled = true; });
+      S.people.forEach(function (p, i) { S.keys["bc-p" + i].disabled = true; });
+      keep("bc-wait", c).setAttribute("tabindex", "-1");
+    }
     add(c, add(h("div", "cb-ft"), h("p", "", "Sends as a Messenger message from your Page."), go));
     if (S.confirm) {
       var scroll = h("div", "cb-dlgscroll", null, { tabindex: "-1", role: "group", "aria-label": "Preview" });
@@ -317,8 +340,9 @@
 
   function show(root) {
     S = { root: root, view: "loading", keys: {}, list: null, b: null, last: null, people: [], off: Object.create(null), listId: "", max: K.TEXT, canPic: false, msg: "", pic: null, picErr: "", picBusy: false,
-      key: null, err: "", note: "", unsent: false, seen: null, why: "", reconnect: false, confirm: false, sending: false, stopping: false, stops: 0, errLine: null, timer: null };
+      key: null, doubt: newDoubt(), line: {}, err: "", warnLine: null, note: "", unsent: false, seen: null, why: "", reconnect: false, confirm: false, sending: false, stopping: false, stops: 0, errLine: null, timer: null };
     if (KEPT) { UNSENT.forEach(function (k) { S[k] = KEPT[k]; }); S.unsent = true; KEPT = null; }
+    LATEST = S;
     load();
   }
   function hide() { stopPoll(); if (S) keepUnsent(S); S = null; }

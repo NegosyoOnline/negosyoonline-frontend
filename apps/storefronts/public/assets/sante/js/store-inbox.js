@@ -533,7 +533,7 @@
     function onScroll(e) { if (!panel.contains || !panel.contains(e.target)) shut(); }
     function onDoc(e) { if (!wrap.contains || !wrap.contains(e.target)) shut(); }
     function show() {
-      if (isOpen()) return;
+      if (isOpen() || select.disabled) return;
       wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true");
       draw(""); place();
       window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
@@ -547,7 +547,7 @@
     select.addEventListener("change", function () { input.value = chosen(); });
     /* the placeholder follows the select's blank option (it changes with the state: "Choose who gets it", then "Add a group or contact") */
     function ph() { if (o.blankEmpty && select.firstChild && select.firstChild.value === "") input.setAttribute("placeholder", select.firstChild.textContent); }
-    select.ibSync = function () { ph(); input.value = chosen(); };
+    select.ibSync = function () { ph(); input.value = chosen(); input.disabled = !!select.disabled; };
     select.ibRedraw = function () { ph(); if (isOpen()) { draw(lastQ); place(); } else input.value = chosen(); };
     select.ibFocus = function () { input.focus(); };
     /* The text is never highlighted: focus puts the caret at the end. The first printable key typed while the box still shows the chosen label

@@ -126,9 +126,10 @@ test("E1 an older conversation read lands after the newer one: the sent message 
   const old=t.hold(/never/);await old.release();const only=h;const real=only.n();assert.equal(real,1);
   /* the later reads are not held */ h.re=/^$/ as any;await t.click("Send");assert.match(t.shown(),/My answer/);await h.release();const b=t.all((n:any)=>n.classList.contains("ib-msg-out")).map((n:any)=>n.textContent);assert.ok(b.some((x:string)=>x.includes("My answer")),JSON.stringify(b));});
 /* ---- the builder's own cases ---- */
-test("G1 broadcast: the text changed while the send is on its way, then no certain answer: no promise", async () => {
+test("G1 broadcast: no certain answer to a held send, then the text changed: no promise", async () => {
   const t = await open({ [`GET ${B}/latest/`]: [{ body: { broadcast: null, messenger_image_available: true } }], [`GET ${B}/audience/`]: [aud()], [`POST ${B}/`]: ["offline"] }, "?screen=msg-bulk");
-  await t.type("Offer"); await t.click("Preview"); const h = t.hold(/POST .*broadcasts\/$/); await t.click("Send now"); await t.type("Another offer"); await h.release();
+  await t.type("Offer"); await t.click("Preview"); const h = t.hold(/POST .*broadcasts\/$/); await t.click("Send now");
+  /* fix round 7, K4: it cannot be changed until the answer is in */ assert.equal(t.all((n:any)=>n.tagName==="TEXTAREA")[0].disabled, true); await h.release(); await t.type("Another offer");
   assert.ok(t.shown().includes(CHANGED_BC), t.shown()); assert.doesNotMatch(t.shown(), /will not go out twice/);
 });
 test("G1 schedule: the date or time changed after no certain answer changes the words; an unchanged second press keeps the key and the words", async () => {

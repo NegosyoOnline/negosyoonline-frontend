@@ -41,12 +41,14 @@
     K.call("GET", BASE).then(function (res) {
       if (S !== mine || run !== mine.run || res.status === 401) return;
       if (res.status === 404) { mine.view = "closed"; draw(); return; }
-      if (res.status === 429) {
+      var bad = !res.ok || !res.data || !Array.isArray(res.data.items);
+      /* rows were up, so this read follows a save that was answered: whatever fails, they stay with the note, and the list is asked again later */
+      if (bad && had.length) {
         again(then);
-        if (had.length) { mine.view = "list"; mine.items = had; mine.next = next; busyToast(res); draw(); if (then) then(); poll(LIMITED); return; }
-        mine.view = "down"; mine.why = K.msgOf(res, ""); draw(); return;
+        mine.view = "list"; mine.items = had; mine.next = next; if (res.status === 429) busyToast(res); draw(); if (then) then(); poll(LIMITED); return;
       }
-      if (!res.ok || !res.data || !Array.isArray(res.data.items)) { mine.view = "down"; mine.why = res.status === 403 || res.status === 409 ? K.msgOf(res, "") : ""; draw(); return; }
+      if (res.status === 429) { again(then); mine.view = "down"; mine.why = K.msgOf(res, ""); draw(); return; }
+      if (bad) { mine.view = "down"; mine.why = res.status === 403 || res.status === 409 ? K.msgOf(res, "") : ""; draw(); return; }
       mine.view = "list"; mine.slowed = false; mine.items = []; take(res.data); draw();
       if (then) then();
       poll();
@@ -286,7 +288,7 @@
     return out;
   }
   function openForm(it) {
-    S.view = "form"; S.edit = it; S.note = ""; S.err = ""; S.picErr = ""; S.picBusy = false; S.pic = null; S.msg = ""; S.date = ""; S.time = ""; S.key = null; S.saving = false;
+    S.view = "form"; S.edit = it; S.note = ""; S.err = ""; S.picErr = ""; S.picBusy = false; S.pic = null; S.msg = ""; S.date = ""; S.time = ""; S.key = null; S.saving = false; S.unconfirmed = false;
     if (it) {
       var p = U.manila(Date.parse(it.scheduled_at));
       S.msg = it.text || ""; S.date = U.dateKey(p); S.time = (p.h < 10 ? "0" : "") + p.h + ":" + (p.mi < 10 ? "0" : "") + p.mi;
@@ -308,7 +310,7 @@
     var mine = S;
     var pic = K.picture(wrap, S, S.canPic, function (what) {
       if (S !== mine || S.view !== "form") return;
-      dropKey(); if (S.err !== CHANGED) S.err = ""; draw();
+      dropKey(); S.err = ""; draw();
       if (what) focusMk(what === "chosen" ? S.keys["sc-go"] && !S.keys["sc-go"].disabled ? "sc-go" : "pic-remove" : "pic-attach");
     }, function () { dropKey(); draw(); focusMk(S.keys["pic-attach"] ? "pic-attach" : "sc-text"); });
     if (pic.pick) S.keys["pic-attach"] = pic.pick;
@@ -331,9 +333,10 @@
     var ft = h("div", "pm-field"), st = h("select", "ib-input", null, { id: "cb-sc-time" }); add(ft, h("label", "pm-label", "Time (Manila)", { "for": "cb-sc-time" }), st); options(st, times(), S.time);
     add(row, fd, ft); add(wrap, row);
     add(wrap, h("p", "ib-bk-will ib-fn-hint", TIME_HINT));
-    var err = S.errLine = h("p", "field-err", S.err, { role: "alert" }); err.hidden = !S.err; add(wrap, err);
+    add(wrap, S.errLine = h("p", "field-err", "", { role: "alert" }), S.warnLine = h("p", "field-err", "", { role: "alert" })); showErr();
     var go = keep("sc-go", btn(S.saving ? "Saving…" : S.edit ? "Save changes" : "Schedule", "primary", null, save));
-    add(wrap, add(h("div", "ib-bk-actions"), add(h("div", "ib-bk-btns"), keep("sc-back", btn("Back to list", "ghost", null, function () { toList(""); })), go)));
+    var back = keep("sc-back", btn("Back to list", "ghost", null, function () { toList(""); }));
+    add(wrap, add(h("div", "ib-bk-actions"), add(h("div", "ib-bk-btns"), back, go)));
     function sync() {
       var n = K.length(S.msg), over = K.length(S.msg.trim()) > S.max;
       count.textContent = n + " / " + S.max; count.classList.toggle("cb-over", over); tooLong.hidden = !over;
@@ -348,12 +351,22 @@
     add(rules, h("h2", "", "How scheduled sending works"), ul); add(aside, rules); add(cols, main, aside); add(body, cols);
     var combo = window.NOStoreInbox && window.NOStoreInbox.combo;
     if (combo) { combo(sd, "Date", { blankEmpty: true }); combo(st, "Time", { blankEmpty: true }); }
+    /* while the save is on its way the form cannot be changed or left, so the answer belongs to what is on the screen */
+    if (S.saving) {
+      [ta, pic.pick, pic.remove, sd, st, back].forEach(function (x) { if (x) x.disabled = true; });
+      if (sd.ibSync) { sd.ibSync(); st.ibSync(); }
+      keep("sc-wait", c).setAttribute("tabindex", "-1");
+    }
   }
   /* Anything that drops the request_id drops the promise it stood for: after no certain answer, the next save is a new one. */
-  function dropKey() { S.key = null; if (S.err === UNSURE) S.err = CHANGED; showErr(); }
-  function showErr() { if (S.errLine) { S.errLine.textContent = S.err; S.errLine.hidden = !S.err; } }
-  /* A new date or time: the form's error goes, unless it says the first one may have been saved. */
-  function slotPicked() { dropKey(); if (S.err !== CHANGED) S.err = ""; showErr(); }
+  function dropKey() { S.key = null; if (S.err === UNSURE) S.err = ""; showErr(); }
+  /* The form's error, and, for as long as the first save is unconfirmed and its request_id is gone, the words that say so beside it. */
+  function showErr() {
+    if (!S.errLine) return;
+    [[S.errLine, S.err], [S.warnLine, S.unconfirmed && !S.key ? CHANGED : ""]].forEach(function (x) { x[0].textContent = x[1]; x[0].hidden = !x[1]; });
+  }
+  /* A new date or time: the form's error goes. */
+  function slotPicked() { dropKey(); S.err = ""; showErr(); }
   /* A new one, or only what changed of an edited one. A new picture goes as an upload, with the changed words and time beside it. */
   function save() {
     var mine = S, run = mine.run, it = mine.edit, text = mine.msg.trim(), moved = !it || mine.date !== mine.origDate || mine.time !== mine.origTime;
@@ -376,21 +389,22 @@
         request = function () { return K.call("PATCH", path, fields); };
       }
     }
-    var key = mine.key;
-    mine.saving = true; mine.err = ""; mine.acted++; draw();
+    mine.saving = true; mine.err = ""; mine.acted++; draw(); focusMk("sc-wait");
     request().then(function (res) {
       if (S !== mine || run !== mine.run || res.status === 401) return;
       mine.saving = false; mine.acted++;
       var code = res.data && res.data.code;
       if (res.ok && good(res.data)) {
+        mine.unconfirmed = false;
         var note = it ? "Your changes were saved." : "Scheduled for " + K.when(res.data.scheduled_at) + " (Manila time).";
         mine.edit = null; mine.pic = null; mine.note = note; put(res.data);
         load(function () { focusMk("sc-new"); });
         return;
       }
       if (code === "already_started") { mine.note = K.msgOf(res, ""); mine.edit = null; mine.pic = null; load(function () { focusMk("sc-new"); }); return; }
-      /* changed (or opened afresh) while it was on its way: the request_id is already gone */
-      mine.err = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable" ? it ? "We could not reach the server. Please try again." : mine.key === key ? UNSURE : CHANGED : K.msgOf(res, FAILED);
+      var unsure = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable";
+      if (unsure && !it) mine.unconfirmed = true;
+      mine.err = unsure ? it ? "We could not reach the server. Please try again." : UNSURE : K.msgOf(res, FAILED);
       if (code === "pictures_off") { mine.canPic = false; if (mine.pic && !mine.pic.saved) mine.pic = null; dropKey(); }
       if (mine.view === "form") { draw(); focusMk("sc-go"); }
     });
@@ -401,7 +415,7 @@
     var had = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-mk");
     var frame = K.screen(S.root, "Schedule Messenger message"), body = frame.body;
     body.classList.add("cb-sc");
-    S.keys = {}; S.errLine = null;
+    S.keys = {}; S.errLine = null; S.warnLine = null;
     if (S.view === "list") list(body, frame.pane);
     else if (S.view === "form") form(body);
     else {
@@ -415,7 +429,7 @@
 
   function show(root) {
     S = { root: root, view: "loading", run: 0, acted: 0, turn: 0, items: [], next: null, loadingMore: false, canPic: false, max: K.TEXT, keys: {}, note: "", why: "", confirm: null, busy: "",
-      tried: Object.create(null), broken: Object.create(null), rereads: 0, rereading: false, edit: null, msg: "", pic: null, picErr: "", picBusy: false, date: "", time: "", origDate: "", origTime: "", key: null, err: "", errLine: null, saving: false, timer: null, later: null };
+      tried: Object.create(null), broken: Object.create(null), rereads: 0, rereading: false, edit: null, msg: "", pic: null, picErr: "", picBusy: false, date: "", time: "", origDate: "", origTime: "", key: null, unconfirmed: false, err: "", errLine: null, warnLine: null, saving: false, timer: null, later: null };
     load();
   }
   function hide() { stopPoll(); stopAgain(); S = null; }

@@ -7,6 +7,7 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
+  "js/store-inbox-ticket.js": "574c56c6", // the combined Inbox (ClickUp z8uq9n1kk7)
   "img/twc-share-1200x630.jpg": "a7230a87", // TWC share image (ClickUp z8uq9mte7t)
   "img/twc-touch-180.png": "e039027f", // TWC touch icon (ClickUp z8uq9mte7t)
   "img/twc-favicon-32.png": "5e4ee32b", // TWC favicon (ClickUp z8uq9mte7t)

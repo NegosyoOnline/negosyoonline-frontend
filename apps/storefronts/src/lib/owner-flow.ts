@@ -3,7 +3,8 @@
    Anything that is not the verified owner gets the neutral 404, as if the route did not exist: a member whose /me does not say
    capabilities.store_owner, and an owner whose server-side ping (POST /storefront/v1/member/owner/ping/) is not ok. */
 import { appPromptFor } from "./app-prompt.ts";
-import { htmlResponse } from "./html.ts";
+import { html, htmlResponse } from "./html.ts";
+import { asset } from "./assets.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
 import { isPimUpload, pimUpload } from "./owner-pim.ts";
@@ -74,6 +75,7 @@ export async function storeInboxPage(d: Dash): Promise<Response> {
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "Inbox", member: g.name, current: "partnership", content: storeInboxContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...INBOX_SCRIPTS], styles: INBOX_STYLES,
+    ...(combinedInbox(d) ? { head: html`<script src="${asset("js/store-inbox-ticket.js")}"></script>` } : {}),
   }));
 }
 

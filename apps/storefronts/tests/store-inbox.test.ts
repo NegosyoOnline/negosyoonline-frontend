@@ -190,7 +190,7 @@ test("the Inbox is shown again (EMAIL-MARKETING-DECISIONS): the owner gets the p
     assert.equal(r.status, 404);
     assert.doesNotMatch(await r.text(), /view-inbox/);
   }
-  assert.equal((await storeInboxPage(dashOf(fake({}), "http://www.santetest.com/dashboard/partnership/store-inbox/", {}, ""))).headers.get("location"), "/");
+  assert.equal((await storeInboxPage(dashOf(fake({}), "http://www.santetest.com/dashboard/partnership/store-inbox/", {}, ""))).headers.get("location"), "/#"); // an empty fragment: the Facebook ticket never travels on (z8uq9n1kk7)
   // the script order: the shim first, the SMS and email pieces before the Inbox that reads them, the hub after it, the boot script last; the old website chat and Facebook comments are not loaded
   assert.deepEqual(INBOX_SCRIPTS, ["js/owner-dash.js", "js/quick-reply.js", "js/store-sms-text.js", "js/store-email-compose.js", "js/phone-box.js", "js/contact-editor.js", "js/store-inbox.js", "js/store-inbox-hub.js", "js/store-inbox-boot.js"]);
   assert.ok(!INBOX_SCRIPTS.includes("js/store-inbox-comments.js"));

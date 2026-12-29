@@ -1344,3 +1344,36 @@ test.describe("Santé usernames are lowercase only (owner Orders page)", () => {
     assert.doesNotMatch(dlgText(t), /Santé member ID/); assert.match(dlgText(t), /Registered/);
   });
 });
+
+/* PACK-ORDER-SHOW-SPONSOR (ClickUp z8uq9n1fh5): Sponsor and Source on the open order. */
+const SPONSORED = { ...EMAIL_DETAIL, sponsor: { username: "Distro", name: "Dis <b>Tro</b>", mobile: "+639171112222", email: "distro@example.test" }, source: { kind: "funnel_link", label: "Funnel (link of Distro - Dis Tro), Membership Pack page", funnel: "Membership Pack page" } };
+async function detailsOf(detail: Record<string, unknown>) {
+  const t = await openPage({ orders: [order("o1", "SMP0001")], detail });
+  t.btns(t.cell(t.rows()[0], "ol-act")).filter((b) => b.getAttribute("aria-label") === "Show details")[0].fire("click"); await t.settle();
+  return t.$("po-body").all((n) => n.classList.contains("mc-detail"))[0];
+}
+const pairs = (root: N) => root.all((n) => n.tagName === "DL").flatMap((dl) => { const c = dl.all((n) => n.tagName === "DT" || n.tagName === "DD"); return c.flatMap((n, i) => (n.tagName === "DT" ? [[n.textContent, c[i + 1].textContent]] : [])); });
+const sponsorPairs = (root: N) => pairs(root).filter(([k]) => /^(Sponsor|Source)/.test(k));
+
+test("the open order shows the sponsor with their contact, and the source, as plain text", async () => {
+  const d = await detailsOf(SPONSORED);
+  assert.deepEqual(sponsorPairs(d), [["Sponsor", "Distro - Dis <b>Tro</b>"], ["Sponsor mobile", "+639171112222"], ["Sponsor email", "distro@example.test"], ["Source", "Funnel (link of Distro - Dis Tro), Membership Pack page"]]);
+  assert.equal(d.all((n) => n.tagName === "B" && n.textContent === "Tro").length, 0);
+});
+
+test("no sponsor reads as on the registration card, and a sponsor with no contact has no contact rows", async () => {
+  const none = await detailsOf({ ...EMAIL_DETAIL, sponsor: null, source: { kind: "not_recorded", label: "Source not recorded", funnel: "" } });
+  assert.deepEqual(sponsorPairs(none), [["Sponsor", "No distributor on record"], ["Source", "Source not recorded"]]);
+  const bare = await detailsOf({ ...EMAIL_DETAIL, sponsor: { username: "twin", name: null, mobile: null, email: null }, source: { kind: "legacy_list", label: "Legacy subscriber list", funnel: "" } });
+  assert.deepEqual(sponsorPairs(bare), [["Sponsor", "twin"], ["Source", "Legacy subscriber list"]]);
+});
+
+test("an older API without sponsor and source shows neither row", async () => {
+  assert.deepEqual(sponsorPairs(await detailsOf(EMAIL_DETAIL)), []);
+});
+
+test("the Needs attention pop-up shows them with the buyer's contact", async () => {
+  const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false })], detail: SPONSORED });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  assert.deepEqual(sponsorPairs(t.$("po-dlg-slot")).map(([k]) => k), ["Sponsor", "Sponsor mobile", "Sponsor email", "Source"]);
+});

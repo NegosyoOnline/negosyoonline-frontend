@@ -116,6 +116,19 @@
     box.appendChild(tile); box.appendChild(h("h2", "", "The Inbox is not available yet")); box.appendChild(h("p", "", "It is not open for this store right now. Nothing is wrong with your account."));
     var one = h("section", "ib-pane"); one.appendChild(box); var w = h("div", "ib-wrap ss-wrap"); w.appendChild(one); root.appendChild(w);
   }
+  /* The server's hourly read limit answered one of the first two reads of the combined page: its words and a Try again, never "not open"; asked again later. */
+  function busyBox(res) {
+    var root = byId("ib-root"); if (!root) return;
+    clear(root);
+    var st = S, box = h("div", "ib-state ib-err"), again = h("button", "no-btn no-btn-primary", "Try again"); box.setAttribute("role", "alert"); again.setAttribute("type", "button");
+    function retry() { if (S === st) show(st.wanted); }
+    again.addEventListener("click", retry);
+    box.appendChild(h("h2", "", "We couldn't load your conversations"));
+    box.appendChild(h("p", "", res.data && res.data.message ? res.data.message : "Please try again."));
+    box.appendChild(again);
+    var one = h("section", "ib-pane"), w = h("div", "ib-wrap ss-wrap"); one.appendChild(box); w.appendChild(one); root.appendChild(w);
+    setTimeout(retry, 60000);
+  }
   /* The card's subtitle as the page drew it speaks of texts and emails only. It is changed just where the Messenger tab is open. */
   function subtitle(open) {
     if (open.indexOf("messenger") < 0) return;
@@ -128,6 +141,8 @@
     Promise.all([D.call("GET", "/sites/" + SITE + "/inquiries/channels/", null, true), D.call("GET", "/sites/" + SITE + "/inquiries/email/status/", null, true)]).then(function (r) {
       if (S !== st) return;
       if (r[0].status === 401 || r[1].status === 401) return;
+      var full = r[0].status === 429 ? r[0] : r[1].status === 429 ? r[1] : null;
+      if (full && combined()) { busyBox(full); return; }
       var avail = {
         sms: !!(r[0].ok && r[0].data && r[0].data.sms_available === true),
         email: !!(r[1].ok && r[1].data && r[1].data.available === true),

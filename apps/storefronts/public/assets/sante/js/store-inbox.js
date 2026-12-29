@@ -461,8 +461,12 @@
     return out.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
   }
   /* What a failed read means for the screen, from the API's status and error code. */
+  /* The server's hourly read limit, on the combined page: keep what is shown, say the server's words and come back slowly. */
+  var LIMITED = 60000;
+  function limited(res) { return !!COMB && !!res && res.status === 429; }
   function failure(res) {
     var st = res && res.status;
+    if (limited(res)) return { kind: "busy", message: msgOf(res, "") };
     if (st === 404) return { kind: "gone" };
     if (st === 403) return { kind: "limited", message: msgOf(res, "This part of your account is not open right now.") };
     return { kind: "down" };
@@ -924,7 +928,14 @@
     readFirst(sourcesFor(S.filter, S.status, MODE)).then(function (r) {
       if (mine !== token || !S || r.unauth) return;
       S.switching = false;
-      if (!r.ok) { reveal404(r.fail); S.state = "failed"; S.fail = failure(r.fail); redraw(); return; }
+      if (!r.ok) {
+        if (limited(r.fail)) {
+          var st = S;
+          setTimeout(function () { if (S === st && mine === token) load(true); }, LIMITED);
+          if (S.state === "ready" && S.items.length) { D.toast("That did not work", msgOf(r.fail, "Please try again."), "error"); return; }
+        }
+        reveal404(r.fail); S.state = "failed"; S.fail = failure(r.fail); redraw(); return;
+      }
       ingest(r, false); holdFlush(); S.lsig = sigNow();
       S.state = stateFor(S.items); S.fail = null;
       if (r.conv) { takeUnread(r.conv); takeSmsUnread(r.conv); }
@@ -944,7 +955,7 @@
   function loadChat(mine) {
     if (S && (S.mode === "email" || S.mode === "messenger" || S.mode === "all")) return; /* email and Messenger have no chat banners and no texting switch; All has just read them (allGate) */
     D.call("GET", base() + "channels/", null, true).then(function (res) {
-      if (mine !== token || !S || res.status === 401) return;
+      if (mine !== token || !S || res.status === 401 || limited(res)) return;
       var was = smsAvail(S.chat);
       S.chat = res.ok && res.data && typeof res.data === "object" ? res.data : null;
       /* the Channel filter and the New text button depend on sms_available: the toolbar is built again when that changed */
@@ -1034,7 +1045,9 @@
       if (mine !== tload || !S || res.status === 401) return;
       if (!res.ok) {
         if (silent && S.thread) { D.toast("That did not work", msgOf(res, "We could not refresh this conversation."), "error"); return; }
-        S.tstate = "failed"; S.tfail = failure(res); drawThread(); return;
+        S.tstate = "failed"; S.tfail = failure(res); drawThread();
+        if (limited(res)) { var st = S; setTimeout(function () { if (S === st && mine === tload && S.tstate === "failed") fetchThread(false); }, LIMITED); }
+        return;
       }
       S.thread = res.data; S.tstate = "ready"; S.tfail = null; S.tsig = sigOf(res.data);
       drawThread();
@@ -1068,6 +1081,7 @@
     var p = P[kind]; pollClear(kind);
     if (!pollOn()) return;
     var wait = Math.min(CAP, (L.live ? HEALTHY : EVERY[kind]) * Math.pow(2, p.fails));
+    if (p.slow) wait = Math.max(LIMITED, wait);
     p.t = setTimeout(function () { p.t = null; pollRun(kind); }, wait);
   }
   function pollStart() { P.epoch++; ["thread", "list"].forEach(function (k) { pollClear(k); P[k].fails = 0; P[k].busy = false; pollArm(k); }); }
@@ -1085,7 +1099,10 @@
     function done(result) {
       if (epoch !== P.epoch) return; /* the view was left or opened again meanwhile */
       p.busy = false;
-      if (result === "ok") p.fails = 0; else if (result === "fail") p.fails++;
+      if (result && result.status === 429) { /* the read limit: said once, then asked slowly */
+        if (!P.thread.slow && !P.list.slow) D.toast("That did not work", msgOf(result, "Please try again."), "error");
+        p.slow = true; p.again = false;
+      } else if (result === "ok") { p.fails = 0; p.slow = false; } else if (result === "fail") p.fails++;
       if (p.again) { p.again = false; pollClear(kind); pollRun(kind); return; } /* a push came while this read ran: read once more */
       pollArm(kind);
     }
@@ -1099,7 +1116,7 @@
     var st = S, ref = S.sel, seq = tload;
     D.call("GET", base() + "conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
       if (S !== st || seq !== tload || S.sel !== ref || res.status === 401) { done("skip"); return; }
-      if (!res.ok) { done("fail"); return; }
+      if (!res.ok) { done(limited(res) ? res : "fail"); return; }
       var sig = sigOf(res.data);
       if (sig !== S.tsig) {
         S.thread = res.data; S.tfail = null; S.tsig = sig;
@@ -1115,7 +1132,7 @@
     var st = S, mine = token;
     readFirst(sourcesFor(S.filter, S.status, MODE)).then(function (r) {
       if (S !== st || mine !== token || r.unauth) { done("skip"); return; }
-      if (!r.ok) { done("fail"); return; }
+      if (!r.ok) { done(limited(r.fail) ? r.fail : "fail"); return; }
       if (r.conv) { takeUnread(r.conv); takeSmsUnread(r.conv); }
       var wasPool = S.pool, wasSt = S.stNext, wasCm = S.cmNext;
       ingest(r, true);
@@ -1435,7 +1452,7 @@
     if (S.state === "failed" && lockedOut(S.fail)) { body.appendChild(lockedBox(S.fail)); return; } /* a channel of the combined list that closed */
     if (S.state === "failed") {
       body.appendChild(stateBox(ICON.warn, "We couldn't load your conversations",
-        "Your messages are safe. The inbox did not answer just now. Wait a moment, then press Refresh.",
+        (S.fail && S.fail.kind === "busy" && S.fail.message) || "Your messages are safe. The inbox did not answer just now. Wait a moment, then press Refresh.",
         [btn("Try again", "primary", function (b) { busy(b, true); load(false); }, ICON.refresh)], true));
       return;
     }

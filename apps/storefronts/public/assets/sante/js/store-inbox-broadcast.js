@@ -5,7 +5,7 @@
   var K = window.NOInboxMsgKit;
   var h = K.h, add = K.add, btn = K.btn;
   var BASE = "broadcasts/";
-  var POLL = 4000, SLOW = 15000; /* the server allows 1,200 of these an hour */
+  var POLL = 4000, SLOW = 15000, LIMITED = 60000; /* the server allows 1,200 of these an hour; past that it answers 429 */
   var UNSURE = "We could not confirm that it was sent. If you press Send again, it will not go out twice.";
   var FAILED = "We could not send it. Please try again.";
   var ENDS = {
@@ -41,7 +41,7 @@
     K.call("GET", BASE + "latest/").then(function (res) {
       if (S !== mine || res.status === 401) return;
       if (res.status === 404) { mine.view = "closed"; draw(); return; }
-      if (!res.ok || !res.data || res.data.broadcast === undefined) { mine.view = "down"; mine.why = res.status === 403 ? K.msgOf(res, "") : ""; draw(); return; }
+      if (!res.ok || !res.data || res.data.broadcast === undefined) { mine.view = "down"; mine.why = res.status === 403 || res.status === 429 ? K.msgOf(res, "") : ""; draw(); if (res.status === 429) later(load); return; }
       mine.canPic = res.data.messenger_image_available === true;
       var b = res.data.broadcast;
       if (active(b)) { showResults(b); return; }
@@ -59,9 +59,9 @@
       if (!res.ok || !d || !Array.isArray(d.people)) {
         var code = d && d.code;
         mine.view = code === "page_not_connected" || res.status === 409 || res.status === 403 ? "blocked" : "down";
-        mine.why = res.status === 409 || res.status === 403 ? K.msgOf(res, "") : "";
+        mine.why = res.status === 409 || res.status === 403 || res.status === 429 ? K.msgOf(res, "") : "";
         mine.reconnect = code === "page_not_connected";
-        draw(); return;
+        draw(); if (res.status === 429) later(loadPeople); return;
       }
       mine.listId = d.list_id;
       mine.max = typeof d.max_text === "number" && d.max_text > 0 ? d.max_text : K.TEXT;
@@ -91,12 +91,26 @@
       refresh(mine.b.id);
     }, ms);
   }
+  /* A read refused for the hourly limit: the screen says so and asks again by itself. */
+  function later(fn) {
+    var mine = S;
+    stopPoll();
+    mine.timer = setTimeout(function () { if (S === mine && mine.view === "down") fn(); }, LIMITED);
+  }
+  /* A poll refused for it: said once, what is shown stays, and the next ask is slower. */
+  function busyPoll(res) {
+    if (!S.slowed && window.NOOwner.toast) window.NOOwner.toast("That did not work", K.msgOf(res, "Please try again."), "error");
+    S.slowed = true;
+    poll(LIMITED);
+  }
   function refresh(id) {
     var mine = S;
     K.call("GET", BASE + encodeURIComponent(id) + "/").then(function (res) {
       if (S !== mine || res.status === 401 || !mine.b || mine.b.id !== id || mine.view !== "results") return;
       if (res.status === 404) return;
+      if (res.status === 429) { busyPoll(res); return; }
       if (!res.ok || !res.data || typeof res.data.state !== "string") { poll(SLOW); return; }
+      mine.slowed = false;
       var changed = JSON.stringify(res.data) !== JSON.stringify(mine.b);
       mine.b = res.data; mine.stopping = false;
       if (changed) draw();
@@ -160,7 +174,7 @@
       if (res.ok && res.data && typeof res.data.state === "string") { showResults(res.data); focusMk("bc-new"); return; }
       if (res.data && res.data.code === "not_running") { refresh(id); return; }
       if (window.NOOwner.toast) window.NOOwner.toast("That did not work", K.msgOf(res, "We could not stop it. Please try again."), "error");
-      draw(); poll(POLL); focusMk("bc-stop");
+      draw(); poll(res.status === 429 ? LIMITED : POLL); focusMk("bc-stop");
     });
   }
 

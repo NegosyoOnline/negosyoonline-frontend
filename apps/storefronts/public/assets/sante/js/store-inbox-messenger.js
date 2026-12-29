@@ -46,7 +46,9 @@
     call("GET", "connection/").then(function (res) {
       if (S !== mine || res.status === 401) return;
       if (res.status === 404) { mine.view = "closed"; draw(); return; }
-      if (!res.ok || !res.data || typeof res.data.status !== "string") { mine.view = "down"; mine.why = res.status === 403 ? msgOf(res, "") : ""; draw(); return; }
+      if (!res.ok || !res.data || typeof res.data.status !== "string") { mine.view = "down"; mine.why = res.status === 403 || res.status === 429 ? msgOf(res, "") : ""; draw();
+        if (res.status === 429) setTimeout(function () { if (S === mine && mine.view === "down") load(); }, 60000); /* the read limit: asked again later */
+        return; }
       mine.conn = res.data; mine.view = "card";
       if (mine.items) { draw(); return; }
       if (res.data.status !== "active" && res.data.pick_pending === true) { loadPages(); return; }
@@ -58,6 +60,7 @@
     call("GET", "pages/").then(function (res) {
       if (S !== mine || res.status === 401) return;
       if (res.data && res.data.code === "pick_expired") mine.err = MSG_ERR.pick_expired;
+      else if (res.status === 429) { mine.err = msgOf(res, "We could not load your Facebook Pages. Please try again."); setTimeout(function () { if (S === mine && !mine.items) loadPages(); }, 60000); }
       else if (!res.ok || !res.data || !Array.isArray(res.data.items)) mine.err = "We could not load your Facebook Pages. Please try again.";
       else mine.items = pagesOf(res.data.items);
       draw();

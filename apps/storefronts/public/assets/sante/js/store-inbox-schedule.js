@@ -6,7 +6,7 @@
   var h = K.h, add = K.add, btn = K.btn;
   var U = window.NOStoreSmsSchedule.util;
   var BASE = "broadcasts/scheduled/";
-  var POLL = 5000, SLOW = 15000;
+  var POLL = 5000, SLOW = 15000, LIMITED = 60000; /* past the server's hourly read limit (429) */
   var MIN_AHEAD = 10 * 60000, DAYS = 30, STEP = 15, MAX = 20, REREADS = 5;
   var RULE = "Goes to everyone whose 24-hour window is open at that time. That means people who messaged your Page in the 24 hours before it.";
   var TIME_HINT = "Manila time. At least 10 minutes from now and up to 30 days ahead.";
@@ -33,17 +33,28 @@
 
   /* ---- reads ---- */
   /* S.view: "loading" | "closed" | "down" | "list" | "form" */
-  function load(then) {
-    var mine = S, run = ++mine.run;
-    stopPoll(); mine.view = "loading"; mine.items = []; mine.next = null; draw();
+  /* quiet: asking again after the read limit, with what is shown left up */
+  function load(then, quiet) {
+    var mine = S, run = ++mine.run, had = mine.items, next = mine.next;
+    stopPoll();
+    if (!quiet) { mine.view = "loading"; mine.items = []; mine.next = null; draw(); }
     K.call("GET", BASE).then(function (res) {
       if (S !== mine || run !== mine.run || res.status === 401) return;
       if (res.status === 404) { mine.view = "closed"; draw(); return; }
+      if (res.status === 429) {
+        mine.timer = setTimeout(function () { if (S === mine && run === mine.run) load(then, true); }, LIMITED);
+        if (had.length) { mine.view = "list"; mine.items = had; mine.next = next; busyToast(res); redraw(); return; }
+        mine.view = "down"; mine.why = K.msgOf(res, ""); draw(); return;
+      }
       if (!res.ok || !res.data || !Array.isArray(res.data.items)) { mine.view = "down"; mine.why = res.status === 403 || res.status === 409 ? K.msgOf(res, "") : ""; draw(); return; }
-      mine.view = "list"; take(res.data); draw();
+      mine.view = "list"; mine.slowed = false; mine.items = []; take(res.data); draw();
       if (then) then();
       poll();
     });
+  }
+  function busyToast(res) {
+    if (!S.slowed && window.NOOwner.toast) window.NOOwner.toast("That did not work", K.msgOf(res, "Please try again."), "error");
+    S.slowed = true;
   }
   /* A page added under the others. A row seen twice (its state changed between two pages) keeps only the newest copy, where the server now has it. */
   function take(d) {
@@ -88,7 +99,9 @@
     var mine = S, run = mine.run, acted = mine.acted;
     return K.call("GET", "broadcasts/" + encodeURIComponent(id) + "/").then(function (res) {
       if (S === mine && acted !== mine.acted) return true; /* asked before a cancel or a stop: dropped */
+      if (S === mine && run === mine.run && res.status === 429) { busyToast(res); return LIMITED; }
       if (S !== mine || run !== mine.run || !res.ok || !good(res.data)) return false;
+      mine.slowed = false;
       var old = mine.items.filter(function (x) { return x.id === id; })[0];
       var changed = JSON.stringify(old) !== JSON.stringify(res.data);
       replace(res.data);
@@ -110,7 +123,7 @@
       var now = mine.items.filter(moving);
       if (!now.length) { poll(); return; }
       var one = now[mine.turn++ % now.length];
-      refresh(one.id).then(function (ok) { if (S === mine) poll(ok ? POLL : SLOW); });
+      refresh(one.id).then(function (ok) { if (S === mine) poll(ok === true ? POLL : ok || SLOW); });
     }, ms || (due.length ? POLL : SLOW));
   }
 
@@ -207,7 +220,7 @@
       }
       mine.note = K.msgOf(res, cancel ? "We could not cancel it. Please try again." : "We could not stop it. Please try again.");
       if (redraw()) focusMk("sc-new");
-      refresh(id).then(function () { if (S === mine) poll(); });
+      refresh(id).then(function (ok) { if (S === mine) poll(ok === LIMITED ? LIMITED : 0); });
     });
   }
 

@@ -181,3 +181,22 @@ test("disconnect answers 204", async () => {
     assert.equal(res.status, 204);
   });
 });
+
+test("Django's own 502 (Facebook did not answer) reaches the combined screens; any other 502 stays the general failure", async () => {
+  const down = { error: { code: "provider_down", message: "Facebook could not be reached. Try again." } };
+  const connect = `${M}/connect`;
+  const call = (f: ReturnType<typeof fake>) => ownerApi(dashOf(f, base + connect, { method: "POST", body: JSON.stringify({ page_id: "123" }) }), connect.split("/"));
+  await withEnv(ON, async () => {
+    const res = await call(fake({ [owner + connect]: [{ status: 502, body: down }] }));
+    assert.equal(res.status, 502);
+    assert.deepEqual(await res.json(), down);
+    for (const body of [{}, { error: "Bad Gateway" }, { error: { message: "x" } }, null]) {
+      const other = await call(fake({ [owner + connect]: [{ status: 502, body }] }));
+      assert.equal(other.status, 503, JSON.stringify(body));
+      assert.equal((await other.json()).error.code, "unavailable");
+    }
+    /* a route of today keeps today's answer */
+    const old = await ownerApi(dashOf(fake({ [owner + "inquiries/channels"]: [{ status: 502, body: down }] }), base + "inquiries/channels"), ["inquiries", "channels"]);
+    assert.equal(old.status, 503);
+  });
+});

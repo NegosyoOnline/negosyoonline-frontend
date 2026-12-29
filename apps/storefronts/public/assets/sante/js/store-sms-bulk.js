@@ -43,9 +43,11 @@
   };
   var NO_LINE = "Pair your phone in Settings → SMS Gateway to text many members.";
   /* In the combined Inbox (ClickUp z8uq9n1kk7) the phone is paired under this page's own Settings icon > SMS. */
-  function noLine() {
+  function noLine() { return words(NO_LINE); }
+  /* The server's own sentences name the dashboard's menu too (blocked_message, end_message, reason_text, continue_blocked_message, a refusal's message). */
+  function words(text) {
     var a = document.getElementById("pp-dash-store-inbox");
-    return a && a.getAttribute("data-combined") === "1" ? NO_LINE.replace(" → SMS Gateway", " → SMS") : NO_LINE;
+    return a && a.getAttribute("data-combined") === "1" ? String(text).replace("Settings → SMS Gateway", "Settings → SMS") : text;
   }
   var PAGE = 5; /* recipients per View step: the first 5, then 5 more at a time (the server pages with ?limit= and next) */
 
@@ -171,13 +173,13 @@
   /* The words for a 'blocked' status: the server's message, with a safe fallback. */
   function blockedText(st) {
     if (!st || !st.blocked) return "";
-    if (typeof st.blocked_message === "string" && st.blocked_message) return st.blocked_message;
+    if (typeof st.blocked_message === "string" && st.blocked_message) return words(st.blocked_message);
     return st.blocked === "no_line" ? noLine() : "Texting many members is not available right now.";
   }
   /* The words for a call that did not go: the server's message, a field message, or a plain fallback; never an error code. */
   function refusal(res, fallback) {
     var d = res && res.data, f = d && d.fields, first = f ? f[Object.keys(f)[0]] : null;
-    if (d && typeof d.message === "string" && d.message) return d.message;
+    if (d && typeof d.message === "string" && d.message) return words(d.message);
     if (typeof first === "string" && first) return first;
     if (Array.isArray(first) && typeof first[0] === "string" && first[0]) return first[0];
     if (res && res.status === 0) return "We could not reach the server. Please try again.";
@@ -190,7 +192,7 @@
   function headline(b) {
     var st = b && b.state, d = when(st === "stopped" ? b.stopped_at || b.created_at : (st === "finished" || st === "ended") ? b.finished_at || b.stopped_at || b.created_at : b && b.created_at);
     var w = st === "stopped" ? "Stopped by you on " : st === "finished" ? "Finished on " : st === "sending" ? "Sending since " : st === "ended" ? "Ended on " : "Waiting to start since ";
-    return w + d + (st === "ended" && typeof b.end_message === "string" && b.end_message ? ": " + b.end_message : "");
+    return w + d + (st === "ended" && typeof b.end_message === "string" && b.end_message ? ": " + words(b.end_message) : "");
   }
   function when(iso) {
     if (!iso) return "";
@@ -205,7 +207,7 @@
   /* CONTINUE-246: an Ended batch with texts left but can_continue not true shows the button disabled with the backend's reason under it. */
   var CONTINUE_NOT_NOW = "Continue sending is not possible right now.";
   function blockedContinue(b) { return !!b && b.state === "ended" && num(b.continue_count) > 0 && b.can_continue !== true; }
-  function continueWhy(b) { return typeof b.continue_blocked_message === "string" && b.continue_blocked_message ? b.continue_blocked_message : CONTINUE_NOT_NOW; }
+  function continueWhy(b) { return typeof b.continue_blocked_message === "string" && b.continue_blocked_message ? words(b.continue_blocked_message) : CONTINUE_NOT_NOW; }
   function continueQuestion(b) {
     var n = num(b && b.continue_count);
     return n > 0 ? "Continue sending " + plural(n, "text", "texts") + " from your phone?" : "Continue sending the texts that were not sent, from your phone?";
@@ -832,7 +834,7 @@
         var li = h("li", "ib-bk-recrow");
         var l = h("span", "ib-bk-recwho"); l.appendChild(h("strong", "", typeof r.name === "string" && r.name ? r.name : "Member")); l.appendChild(h("span", "ib-bk-mob", maskMobile(r.mobile)));
         var s = h("span", "ib-bk-recst"); s.appendChild(h("span", "ib-bk-chip is-r-" + (r.state || "waiting"), recipientState(r.state)));
-        if (typeof r.reason_text === "string" && r.reason_text) s.appendChild(h("span", "ib-bk-reason", r.reason_text));
+        if (typeof r.reason_text === "string" && r.reason_text) s.appendChild(h("span", "ib-bk-reason", words(r.reason_text)));
         add(li, l, s); ul.appendChild(li);
       });
       td.appendChild(ul);
@@ -847,5 +849,5 @@
     util: { available: available, audienceName: audienceName, audienceText: audienceText, audienceCell: audienceCell, leftOut: leftOut, maxOf: maxOf, roomLeft: roomLeft, problem: problem, strayBrace: strayBrace,
       FIRST: FIRST, hasFirstName: hasFirstName, insertAt: insertAt, tidy: tidy, fillExample: fillExample, onlyFirst: onlyFirst, firstNameKit: firstNameKit,
       estimate: estimate, headline: headline, active: active, pauseText: pauseText, stateText: stateText, recipientState: recipientState, maskMobile: maskMobile, blockedText: blockedText,
-      contactItems: contactItems, groupItems: groupItems, refusal: refusal, AUDIENCES: AUDIENCES, LEFT_OUT: LEFT_OUT, NO_LINE: NO_LINE, noLine: noLine, PAGE: PAGE } };
+      contactItems: contactItems, groupItems: groupItems, refusal: refusal, AUDIENCES: AUDIENCES, LEFT_OUT: LEFT_OUT, NO_LINE: NO_LINE, noLine: noLine, words: words, PAGE: PAGE } };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -162,3 +162,79 @@ test("the SMS screens name the header menu, not the dashboard's, where no phone 
   document.getElementById("pp-dash-store-inbox").removeAttribute("data-combined");
   assert.equal(bulk.util.noLine(), "Pair your phone in Settings → SMS Gateway to text many members.");
 });
+
+/* ---- focus on opening a screen and on coming back ---- */
+const back = (p: Page) => p.button("Back to Inbox");
+
+test("opening a screen puts the focus on its Back button; Back puts it on the header icon that opened it", async () => {
+  const p = await open();
+  for (const [key, label] of [["broadcast", "SMS"], ["schedule", "Email"], ["settings", "Messenger"]]) {
+    await choose(p, key, label);
+    assert.equal(p.document.activeElement, back(p), key);
+    await press(back(p)!);
+    assert.equal(p.document.activeElement, head(p, key), key);
+  }
+});
+
+test("a header icon with one channel opens straight to Back, and Back returns to that icon", async () => {
+  const p = await open({ email: false, channels: { messenger_available: false } });
+  await press(head(p, "broadcast"));
+  assert.equal(p.document.activeElement, back(p));
+  await press(back(p)!);
+  assert.equal(p.document.activeElement, head(p, "broadcast"));
+});
+
+test("nothing is focused by the page's first load on a screen's address", async () => {
+  const p = await open({ search: "?screen=sms-settings" });
+  assert.ok(back(p));
+  assert.equal(p.document.activeElement, null);
+});
+
+/* ---- "no line": this page's own menu, not the dashboard's ---- */
+const SERVER_NO_LINE = "Pair your phone in Settings → SMS Gateway to text many members.";
+const HERE_NO_LINE = "Pair your phone in Settings → SMS to text many members.";
+const BATCH = { id: "b1", state: "ended", created_at: "2026-12-01T01:00:00Z", finished_at: "2026-12-01T02:00:00Z", end_message: SERVER_NO_LINE, text: "Hello", sent: 1, failed: 0, not_sent: 3,
+  continue_count: 3, can_continue: false, continue_blocked_message: SERVER_NO_LINE, results: [{ name: "Sample", mobile: "+63917***0000", state: "not_sent", reason_text: SERVER_NO_LINE }] };
+
+async function bulkWithNoLine(screen: string) {
+  const routes: Record<string, unknown[]> = {
+    "GET inquiries/channels/": [{ body: { sms_available: true, sms_enabled: true } }],
+    "GET inquiries/email/status/": [{ status: 404 }],
+    "GET inquiries/conversations/": [{ body: { items: [], stored_next_cursor: null, unread_total: 0 } }],
+    "GET inquiries/unread/": [{ body: { count: 0 } }],
+    "GET inquiries/sms/bulk/status/": [{ body: { available: true, blocked: "no_line", blocked_message: SERVER_NO_LINE } }],
+    "GET inquiries/sms/bulk/batches/": [{ body: { items: [BATCH], next_cursor: null } }],
+    "GET inquiries/sms/bulk/batches/b1/": [{ body: BATCH }],
+    "GET inquiries/sms/bulk/scheduled/": [{ body: { items: [{ ...BATCH, scheduled_at: "2026-12-01T01:00:00Z" }], next_cursor: null } }],
+    "GET sms-gateway/": [{ status: 404 }],
+  };
+  const p = page({ scripts: SCRIPTS, routes, search: "?screen=" + screen, hash: "" });
+  p.window.NOStoreInboxHub.show("");
+  await tick();
+  return p;
+}
+const everywhere = (p: Page) => p.app.textContent + p.app.all((n: El) => n.getAttribute("class") === "pm-meta ib-bk-why").map((n: El) => n.textContent).join(" ");
+
+test("the Bulk screen never names Settings > SMS Gateway, whatever the server sends: blocked, ended batch, recipients, Continue's reason", async () => {
+  const p = await bulkWithNoLine("sms-bulk");
+  await press(p.button("View")!);
+  assert.match(everywhere(p), /Settings → SMS to text many members/);
+  assert.doesNotMatch(everywhere(p), /SMS Gateway to text/);
+});
+
+test("the Schedule screen never names it either", async () => {
+  const p = await bulkWithNoLine("sms-schedule");
+  assert.match(everywhere(p), /Settings → SMS to text many members/);
+  assert.doesNotMatch(everywhere(p), /SMS Gateway to text/);
+});
+
+test("a refused send says it the same way; another store's words are the server's own", async () => {
+  const p = await open();
+  const { NOStoreSmsBulk: bulk, NOStoreSmsSchedule: schedule, NOStoreInboxSms: text } = p.window;
+  const res = { status: 409, data: { code: "no_line", message: SERVER_NO_LINE } };
+  const state = { state: "ended", end_reason: "no_line", end_message: SERVER_NO_LINE };
+  const said = () => [bulk.util.blockedText({ blocked: "no_line", blocked_message: SERVER_NO_LINE }), bulk.util.refusal(res), schedule.util.reasonText(state), text.util.refusal(res)];
+  assert.deepEqual(said(), [HERE_NO_LINE, HERE_NO_LINE, HERE_NO_LINE, HERE_NO_LINE]);
+  (p.document as any).getElementById("pp-dash-store-inbox").removeAttribute("data-combined");
+  assert.deepEqual(said(), [SERVER_NO_LINE, SERVER_NO_LINE, SERVER_NO_LINE, SERVER_NO_LINE]);
+});

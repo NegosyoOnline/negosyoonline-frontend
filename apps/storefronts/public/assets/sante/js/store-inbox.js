@@ -224,7 +224,7 @@
   }
   function paintLine() {
     var line = byId("cb-only"); if (!line) return;
-    var shown = multi() && (S.state === "ready" || S.state === "empty" || !!S.switching), text = shown ? lineText() : "";
+    var shown = multi(), text = shown ? lineText() : "";
     var select = !!text && pickAllowed() && S.state === "ready";
     var key = text + "|" + (select ? "s" : "") + (S.pick ? "p" : "");
     line.hidden = !text;
@@ -934,6 +934,11 @@
       if (r.src.conv) { if (S.chatFresh) { S.chatFresh = false; probeBulk(mine); } else loadChat(mine); }
     });
   }
+  /* The open conversation or New message screen goes with its channel: on a phone it would hide the channel button. */
+  function closeOpen() {
+    closeCompose(); if (S.sel && window.NOInboxComments) window.NOInboxComments.deselect();
+    S.sel = null; S.thread = null; S.tstate = ""; tload++; resetPane();
+  }
   function reveal404(res) { if (res && res.status === 404) reveal(false); }
   /* The chat's pause and limit, for the two banners. A site without the stored channels answers 404: no banner, nothing wrong. */
   function loadChat(mine) {
@@ -945,7 +950,7 @@
       /* the Channel filter and the New text button depend on sms_available: the toolbar is built again when that changed */
       var now = smsAvail(S.chat);
       if (now !== was) { var th = byId("ib-tools-host"); if (th) th.removeAttribute("data-mode"); }
-      if (S.mode === "sms" && res.ok && !now) { revealSms(false); S.state = "failed"; S.fail = { kind: "gone" }; drawBody(); return; } /* the texts went away while the page was open: locked */
+      if (S.mode === "sms" && res.ok && !now) { revealSms(false); S.state = "failed"; S.fail = { kind: "gone" }; if (multi()) closeOpen(); redraw(); return; } /* the texts went away while the page was open: locked */
       if (now) revealSms(true);
       if (byId("ib-listbody")) drawList();
       probeBulk(mine);
@@ -1300,8 +1305,12 @@
     drawBody();
   }
   function singlePane() {
-    var f = S.fail;
-    return S.state === "failed" && !!f && (f.kind === "gone" || f.kind === "limited");
+    return !multi() && S.state === "failed" && lockedOut(S.fail); /* with a channel button the card stays as it is, so another channel can be chosen */
+  }
+  function lockedOut(f) { return !!f && (f.kind === "gone" || f.kind === "limited"); }
+  function lockedBox(f) {
+    if (f.kind === "limited") return stateBox(ICON.warn, "The inbox is not open for you", f.message, null, true);
+    return stateBox(S.mode === "sms" ? ICON.sms : S.mode === "email" ? ICON.mail : ICON.chat, isMkt(S.mode) && S.mode !== "all" ? (S.mode === "email" ? "Email" : S.mode === "messenger" ? "Messenger" : "SMS") + " is not available yet" : "The inbox is not available yet", "It is not open for this site right now. Nothing is wrong with your account.");
   }
   /* After a list read: redraw only the list when the two panes are up, the whole body when the layout changes. */
   function redraw() { if (byId("ib-listbody") && !singlePane()) drawList(); else drawBody(); }
@@ -1324,8 +1333,7 @@
     if (singlePane()) {
       var one = pane(pageName(S.mode), ""), pb = h("div", "ib-pane-head"); pb.appendChild(h("h2", "ib-h", "Conversations"));
       add(one, pb);
-      if (f.kind === "gone") one.appendChild(stateBox(S.mode === "sms" ? ICON.sms : S.mode === "email" ? ICON.mail : ICON.chat, isMkt(S.mode) && S.mode !== "all" ? (S.mode === "email" ? "Email" : S.mode === "messenger" ? "Messenger" : "SMS") + " is not available yet" : "The inbox is not available yet", "It is not open for this site right now. Nothing is wrong with your account."));
-      else one.appendChild(stateBox(ICON.warn, "The inbox is not open for you", f.message, null, true));
+      one.appendChild(lockedBox(f));
       wrap.appendChild(one); return;
     }
     var thost = h("div", "ib-tabs-host" + (paneOpen() ? " is-hide-phone" : "")); thost.setAttribute("id", "ib-tabs-host"); /* the channel tabs: the top of the page, beside the top-bar icons */
@@ -1394,6 +1402,7 @@
     if (S.state === "empty" && S.mode === "messenger") { body.appendChild(stateBox(ICON.chat, "No messages yet", "When a customer messages your Facebook Page, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "empty" && S.mode === "sms") { body.appendChild(stateBox(ICON.sms, "No messages yet", "When a customer replies to your text, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "empty") { body.appendChild(stateBox(ICON.chat, "No messages yet", "When a customer messages your Facebook Page, writes in your website chat or sends your contact form, the conversation will show up here. Press Refresh to check again.")); return; }
+    if (S.state === "failed" && lockedOut(S.fail)) { body.appendChild(lockedBox(S.fail)); return; } /* a channel of the combined list that closed */
     if (S.state === "failed") {
       body.appendChild(stateBox(ICON.warn, "We couldn't load your conversations",
         "Your messages are safe. The inbox did not answer just now. Wait a moment, then press Refresh.",
@@ -1480,7 +1489,7 @@
      while the rows change. The toolbar goes while a conversation is open on a phone. */
   function syncTools() {
     var host = byId("ib-tools-host"); if (!host || !S) return;
-    var mode = S.state === "ready" || (S.switching && S.state === "loading") ? "full" : S.state === "empty" ? "lite" : "none";
+    var mode = S.state === "ready" || (S.switching && S.state === "loading") ? "full" : S.state === "empty" || (S.state === "failed" && multi()) ? "lite" : "none"; /* lite keeps the channel button: a failed channel must still be left */
     var key = (COMB ? S.mode + "|" : "") + mode + "|" + S.tab + "|" + (S.bulk ? "b" : "") + "|" + (SMS && SMS.util.available(S.chat) ? "s" : "") + (S.mode === "email" && emailAvail(S.emailSt) ? "e" : "");
     if (host.getAttribute("data-mode") === mode && host.getAttribute("data-key") === key) return;
     clear(host); host.setAttribute("data-mode", mode); host.setAttribute("data-key", key); purgeTips();

@@ -459,7 +459,9 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
     log(`the API answered ${response.status} without JSON`);
     return { state: "failed" };
   }
-  if (!PASS.has(response.status)) {
+  /* Django's own 502 (Facebook did not answer) is a plain answer for the combined screens; a gateway's 502 has no such body. */
+  const providerDown = response.status === 502 && a.plan.combined === true && typeof (body as { error?: { code?: unknown } } | null)?.error?.code === "string";
+  if (!PASS.has(response.status) && !providerDown) {
     log(`the API answered ${response.status}`);
     return { state: "failed" };
   }

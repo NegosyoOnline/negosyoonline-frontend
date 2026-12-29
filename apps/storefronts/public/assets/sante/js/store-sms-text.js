@@ -66,10 +66,15 @@
     });
     return out;
   }
+  /* The combined Inbox (ClickUp z8uq9n1kk7) has its own menu for pairing the phone. */
+  function here(text) {
+    var a = document.getElementById("pp-dash-store-inbox");
+    return a && a.getAttribute("data-combined") === "1" ? String(text).replace("Settings → SMS Gateway", "Settings → SMS") : text;
+  }
   /* The words for a compose or reply answer that did not go. res: the call's answer. */
   function refusal(res) {
     var d = res && res.data, f = d && d.fields, first = f ? f[Object.keys(f)[0]] : null;
-    if (d && typeof d.message === "string" && d.message) return d.message;
+    if (d && typeof d.message === "string" && d.message) return here(d.message);
     if (Array.isArray(first) && typeof first[0] === "string" && first[0]) return first[0];
     if (res && res.status === 0) return "We could not confirm it was sent. Press Try again: it will not be sent twice.";
     if (res && res.status === 404) return "This person cannot be texted.";
@@ -339,7 +344,7 @@
         }
         var d = res.data || {};
         /* A send over a limit (or any refusal) is a 200 with state "failed" and the server's own message; the typed text stays for a retry. */
-        if (d.state === "failed") { st.key = null; st.err = typeof d.message === "string" && d.message ? d.message : "The text could not be sent."; readStatus(); return; }
+        if (d.state === "failed") { st.key = null; st.err = typeof d.message === "string" && d.message ? here(d.message) : "The text could not be sent."; readStatus(); return; }
         st.key = null; stop();
         ui.say("Text is being sent.");
         ui.done(typeof d.ref === "string" ? d.ref : "", chosen.name);

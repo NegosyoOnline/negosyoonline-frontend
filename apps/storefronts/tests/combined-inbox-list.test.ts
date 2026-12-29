@@ -135,3 +135,56 @@ test("a backend without channel=all shows the list's load error, never a read wi
   assert.match(p.text(), /We couldn't load your conversations/);
   assert.ok(reads(p).every((q) => q.get("channel") === "all"));
 });
+
+/* One failed or closed channel must not take the channel button with it (SCOPE.md section 5). */
+const listOk = { body: { items: ROWS, stored_next_cursor: null, unread_total: 0 } };
+const still = (p: Awaited<ReturnType<typeof open>>, label: string) => {
+  assert.ok(channel(p), "the channel button is still there");
+  assert.equal(channel(p).getAttribute("aria-label"), label);
+};
+
+test("a channel whose list fails keeps the button, with the focus on it, and a press reaches the next channel", async () => {
+  const p = await open(routes({}, [listOk, listOk, listOk, { status: 500 }, listOk]));
+  for (let i = 0; i < 3; i++) await press(channel(p));
+  assert.match(p.text(), /We couldn't load your conversations/);
+  still(p, "Email only");
+  assert.equal(p.document.activeElement, channel(p));
+  await press(channel(p));
+  still(p, "Showing all channels");
+  assert.deepEqual(rows(p), ["fm_1", "sm_1", "em_1"]);
+});
+
+test("a channel closed at its gate says so and keeps the button", async () => {
+  const r = routes();
+  r["GET inquiries/email/status/"] = [{ body: { available: true } }, { status: 404 }];
+  const p = await open(r, "?tab=email");
+  assert.match(p.text(), /Email is not available yet/);
+  still(p, "Email only");
+  await press(channel(p));
+  still(p, "Showing all channels");
+  assert.deepEqual(rows(p), ["fm_1", "sm_1", "em_1"]);
+});
+
+test("texts closed while the page is open: the SMS view says so, keeps the button, and a press reaches Messenger", async () => {
+  const r = routes();
+  r["GET inquiries/channels/"] = [{ body: { sms_available: true, messenger_available: true } }, { body: { sms_available: true, messenger_available: true } }, { body: { sms_available: false, messenger_available: true } }];
+  const p = await open(r);
+  await press(channel(p));
+  assert.match(p.text(), /SMS is not available yet/);
+  assert.doesNotMatch(p.text(), /Send New SMS/);
+  still(p, "SMS only");
+  assert.equal(p.document.activeElement, channel(p));
+  await press(channel(p));
+  still(p, "Messenger only");
+  assert.equal(reads(p).at(-1)!.get("channel"), "messenger");
+});
+
+test("a list the account may not read keeps the button and shows the server's words", async () => {
+  const p = await open(routes({}, [listOk, { status: 403, body: { error: { code: "billing_only", message: "Your plan needs attention." } } }, listOk]));
+  await press(channel(p));
+  assert.match(p.text(), /The inbox is not open for you[\s\S]*Your plan needs attention\./);
+  still(p, "SMS only");
+  await press(channel(p));
+  still(p, "Messenger only");
+  assert.deepEqual(rows(p), ["fm_1"]);
+});

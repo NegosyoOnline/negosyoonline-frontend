@@ -149,6 +149,7 @@
     if (!allowed(key)) return false;
     leave();
     enter(key, extra);
+    focusOn(S && S.back); /* what was pressed is gone or redrawn: the keyboard goes on from the screen's top */
     return true;
   }
   function close() {
@@ -157,7 +158,17 @@
     leave(); address("");
     S.showList();
     changed();
+    returnFocus(was);
     if (S.returned) S.returned(was);
+  }
+  function focusOn(node) { if (node && node.focus) node.focus(); }
+  /* Back to Inbox: the header icon that leads to the screen, else the channel button (the list draws it later), else the card's heading. */
+  function returnFocus(key) {
+    var icon = null;
+    HEAD.forEach(function (def) { if (def[3].indexOf(key) >= 0) icon = byId("cb-h-" + def[0]); });
+    var title = byId("h-inbox");
+    if (!icon && !byId("ib-b-channel") && title) title.setAttribute("tabindex", "-1");
+    focusOn(icon || byId("ib-b-channel") || title);
   }
   /* The hub calls this once, after it knows the open channels. A Facebook return (js/store-inbox-ticket.js) opens Messenger settings whatever the address says. */
   function start(o) {

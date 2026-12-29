@@ -42,7 +42,7 @@
   /* The small muted line under a status: the server's words, else a plain line for a known reason code. */
   function reasonText(b) {
     if (!b || (b.state !== "ended" && b.state !== "stopped")) return "";
-    if (typeof b.end_message === "string" && b.end_message) return b.end_message;
+    if (typeof b.end_message === "string" && b.end_message) return BU.words(b.end_message);
     return REASONS[b.end_reason] || (typeof b.end_reason === "string" && b.end_reason && b.end_reason.indexOf("_") < 0 ? b.end_reason : "");
   }
   /* Manila (UTC+8, no daylight time) parts of an instant. */
@@ -110,7 +110,7 @@
   /* The words for a refusal: the server's message, else the plain words for its code, else the fallback. */
   function say(res, fallback) {
     var d = res && res.data;
-    if (d && typeof d.message === "string" && d.message) return d.message;
+    if (d && typeof d.message === "string" && d.message) return BU.words(d.message);
     var f = d && d.fields, first = f ? f[Object.keys(f)[0]] : null;
     if (typeof first === "string" && first) return first;
     if (d && FALLBACK[d.code]) return FALLBACK[d.code];

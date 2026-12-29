@@ -441,3 +441,4 @@ input[type=datetime-local]{-webkit-appearance:none;appearance:none}
 .welcome>a.button{flex:none;white-space:nowrap}
 @media(max-width:700px){.tabs{gap:5px;margin-bottom:14px}.tab{padding:8px 10px;font-size:12px;text-align:center;justify-content:center}}
 html{-webkit-tap-highlight-color:rgba(38,120,77,.14)}
+@media(max-width:700px){.listrow{position:relative}.listrow>.chip{position:absolute;top:12px;right:0;margin:0}.listrow .who h3,.listrow .who h3+p{padding-right:78px}.listrow .who p:has(a){display:inline-block;margin-right:20px;vertical-align:top}}

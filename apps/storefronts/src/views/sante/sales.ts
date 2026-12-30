@@ -9,7 +9,7 @@ export { SALES_PATH };
 export const SALES_API = "/dashboard/sales/api";
 export const SALES_STYLES = OWNER_STYLES;
 /** The shim first, the screen last. */
-export const SALES_SCRIPTS = ["js/owner-dash.js", "js/pack-address.js", "js/order-address.js", "js/order-contact.js", "js/member-sales.js"];
+export const SALES_SCRIPTS = ["js/owner-dash.js", "js/pack-address.js", "js/order-address.js", "js/contact-editor.js", "js/order-contact.js", "js/member-sales.js"];
 
 /** The empty .sms-app host: the pop-ups' sheet is scoped to it, and it carries the proxy address and the address picker's data. */
 export function salesHost(): Markup {

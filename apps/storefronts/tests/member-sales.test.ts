@@ -145,6 +145,9 @@ test("a link order's Details hold the actions: Add shipping details only with no
   assert.match(body, /js\/member-sales\.js\?v=[0-9a-f]{8}/);
   assert.ok(body.indexOf("js/owner-dash.js") < body.indexOf("js/member-sales.js"));
   for (const f of ["js/pack-address.js", "js/order-address.js", "js/order-contact.js"]) assert.match(body, new RegExp(f.replace(".", "\\.")));
+  /* ORDER-CONTACT-COUNTRY (z8uq9n2dy1): the form's country picker is contact-editor.js's: loaded before the form, with its sheet ahead of the Orders sheet */
+  assert.ok(body.indexOf("js/contact-editor.js") > 0 && body.indexOf("js/contact-editor.js") < body.indexOf("js/order-contact.js"));
+  assert.ok(body.indexOf("css/contact-editor.css") > 0 && body.indexOf("css/contact-editor.css") < body.indexOf("css/pack-store-orders.css"));
   assert.match(body, /css\/pack-purchases\.css\?v=[0-9a-f]{8}/);
   assert.doesNotMatch(body, /store-pack-orders\.js|store-registrations\.js|store-recovery\.js/);
   assert.doesNotMatch(body, /<script>[^<]/);
@@ -296,7 +299,7 @@ async function openSales(o: { rows: Record<string, unknown>[]; address?: { statu
     window, document: doc, location: { search: "", pathname: "/dashboard/purchases/", replace() {} }, console, URLSearchParams, Promise, Intl, Date, URL,
     Event: class { type: string; constructor(t: string) { this.type = t; } }, setTimeout, clearTimeout, requestAnimationFrame() {}, fetch, encodeURIComponent,
   });
-  for (const f of ["sante-toast.js", "owner-dash.js", "order-address.js", "order-contact.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["sante-toast.js", "owner-dash.js", "order-address.js", "contact-editor.js", "order-contact.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const openFold = async (i: number) => { const fold = cards[i].querySelector(".mp-fold")!; fold.open = true; fold.fire("toggle"); await settle(); };
   return { cards, calls, settle, openFold, page: () => doc.body.textContent, body: () => doc.body as N };
@@ -421,6 +424,29 @@ test("Update: 422 and 409 field messages show under the fields, and another 409 
   assert.match(closed.page(), /This member's account is closed\./);
 });
 
+test("Update on My Sales: the country picker starts on the Philippines; an overseas number is sent as +CC, survives a refused save, and a short one is refused in the editor's words", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready" })], contact: { status: 422, body: { code: "invalid", message: "Check.", fields: { new_mobile: "That mobile is already used." } } } });
+  await t.openFold(0);
+  t.cards[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await t.settle();
+  const at = (id: string) => t.body().all((n) => n.getAttribute("id") === id)[0];
+  const go = async () => { t.body().all((n) => n.tagName === "BUTTON" && n.textContent === "Continue")[0].fire("click"); await t.settle(); };
+  const num = "ct-new_mobile-o1", cc = "ct-new_mobile-o1-country";
+  const type = (v: string) => { const n = at(num); n.value = v; n.fire("input"); };
+  assert.equal(at(cc).value, "PH +63");
+  assert.equal(t.body().all((n) => n.tagName === "LABEL" && n.textContent === "New mobile")[0].getAttribute("for"), num);
+  type("+65 8123");
+  await go();
+  assert.equal(at(`${num}-err`).textContent, "Enter a complete mobile number.");
+  assert.equal(at(cc).value, "SG +65");
+  type("8123 4567");
+  await go();
+  const post = t.calls.filter((c) => /^POST .*sales\/o1\/contact\/ /.test(c));
+  assert.deepEqual(post.map((c) => JSON.parse(c.replace(/^POST \S+ /, ""))), [{ new_mobile: "+6581234567" }]);
+  assert.equal(at(`${num}-err`).textContent, "That mobile is already used.");
+  assert.equal(at(cc).value, "SG +65");
+  assert.equal(at(num).value, "81234567");
+});
+
 test("Update follows contact_update_allowed from the detail: gone when the backend says no, even before the order ships", async () => {
   const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready", contact_update_allowed: false })] });
   assert.equal(t.cards[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, 1, "the server draws it by status");
@@ -444,6 +470,7 @@ test("the proxy posts the address body to member/sales/<id>/address/ and passes 
 
 
 test("the proxy lets one more write through: sales/<id>/contact with only new_email and new_mobile", () => {
+  assert.deepEqual(planOf("POST", ["sales", "o1", "contact"], {}, { new_mobile: "+6581234567" }), { path: "sales/o1/contact", payload: { new_mobile: "+6581234567" } }, "an overseas number passes as typed");
   assert.deepEqual(planOf("POST", ["sales", "o1", "contact"], {}, { new_email: "a@b.test", new_mobile: "09171234567", state_version: 3, evil: "x", new_mobile2: 1 }), { path: "sales/o1/contact", payload: { new_email: "a@b.test", new_mobile: "09171234567" } });
   assert.equal(planOf("GET", ["sales", "o1", "contact"], {}), null);
   assert.equal(planOf("POST", ["sales", "..", "contact"], {}, {}), null);

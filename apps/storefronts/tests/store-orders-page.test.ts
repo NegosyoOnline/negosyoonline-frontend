@@ -8,7 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { makeDocument } from "./dom.mjs";
 import { OWNER_SCRIPTS, OWNER_STYLES } from "../src/views/sante/owner.ts";
-import { SALES_SCRIPTS } from "../src/views/sante/sales.ts";
+import { SALES_SCRIPTS, SALES_STYLES } from "../src/views/sante/sales.ts";
 
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
 const tick = () => new Promise<void>((r) => setImmediate(r));
@@ -55,7 +55,7 @@ async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Reco
     console, URLSearchParams, Promise, Intl, Uint8Array, Date, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} }, Event: class { type: string; constructor(t: string) { this.type = t; } },
     setTimeout: o.timers?.setTimeout ?? setTimeout, clearTimeout, requestAnimationFrame() {}, fetch, navigator: o.navigator,
   });
-  for (const f of ["sante-toast.js", "owner-dash.js", "store-registrations.js", "order-address.js", "order-contact.js", ...(o.shop ? ["store-shop-orders.js"] : []), "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["sante-toast.js", "owner-dash.js", "store-registrations.js", "order-address.js", "contact-editor.js", "order-contact.js", ...(o.shop ? ["store-shop-orders.js"] : []), "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const $ = (id: string) => doc.getElementById(id)!;
   const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
@@ -345,7 +345,8 @@ test("Needs attention: the contact shows Name, Mobile and the full Email with an
   assert.ok(!txt.includes("+639170000000"), "the mobile is the member's on file, not the one typed on the order");
   assert.equal((txt.match(/\(not yet verified\)/g) ?? []).length, 1, "only the pending email carries the note");
   dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
-  assert.match(dlgText(t), /New email/); assert.match(dlgText(t), /New mobile/); assert.match(dlgText(t), /\+63/);
+  assert.match(dlgText(t), /New email/); assert.match(dlgText(t), /New mobile/);
+  assert.equal(t.doc.getElementById("ct-dlg-new_mobile-a-country")!.value, "PH +63", "the Philippines is the default country");
   dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.match(dlgText(t), /Nothing to change\. Enter a new email or mobile\./, "one of the two is required");
   assert.ok(!t.calls.some((c) => /contact\//.test(c)));
@@ -647,6 +648,9 @@ test("the Orders pages load the house date picker and the contact form: pack-sel
   assert.ok(OWNER_SCRIPTS.indexOf("js/pack-select.js") < OWNER_SCRIPTS.indexOf("js/store-pack-orders.js"));
   assert.ok(OWNER_SCRIPTS.indexOf("js/order-contact.js") < OWNER_SCRIPTS.indexOf("js/store-pack-orders.js"));
   assert.ok(SALES_SCRIPTS.includes("js/order-contact.js") && SALES_SCRIPTS.indexOf("js/order-contact.js") < SALES_SCRIPTS.indexOf("js/member-sales.js"));
+  /* ORDER-CONTACT-COUNTRY (z8uq9n2dy1): the country picker is contact-editor.js's, so both pages load it, before the form, with its sheet ahead of the Orders sheet */
+  for (const list of [OWNER_SCRIPTS, SALES_SCRIPTS]) assert.ok(list.includes("js/contact-editor.js") && list.indexOf("js/contact-editor.js") < list.indexOf("js/order-contact.js"));
+  for (const list of [OWNER_STYLES, SALES_STYLES]) assert.ok(list.includes("css/contact-editor.css") && list.indexOf("css/contact-editor.css") < list.indexOf("css/pack-store-orders.css"));
   const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
   assert.match(css, /\.po-dialog \.pk-date-box\{/);
   assert.match(css, /\.po-dialog \.pk-date-label\{display:none\}/);
@@ -927,7 +931,7 @@ test("Orders buttons and the table header read the Santé tokens, never their ow
   assert.match(css, /\.ol-hero\{[^}]*background:var\(--sante-green-dark\)/);
   assert.ok(!/#217900|#93f814|#1c6600|#2A50D0/i.test(css), "no off-brand green or blue left");
 });
-test("Update contact runs the SHIPPED house +63 mobile box (pack-address.js bindPhone): typed and pasted values group 3-3-4, ten digits at most, +63 dropped, and 0 + 10 digits is submitted", async () => {
+test("Update contact without the picker (NOContactEditor missing, and Payment problems) is the SHIPPED house +63 mobile box (pack-address.js bindPhone): typed and pasted values group 3-3-4, ten digits at most, +63 dropped, and 0 + 10 digits is submitted", async () => {
   const { readFileSync } = await import("node:fs");
   const vm = await import("node:vm");
   const { makeDocument } = await import("./dom.mjs");
@@ -1376,4 +1380,129 @@ test("the Needs attention pop-up shows them with the buyer's contact", async () 
   const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false })], detail: SPONSORED });
   slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
   assert.deepEqual(sponsorPairs(t.$("po-dlg-slot")).map(([k]) => k), ["Sponsor", "Sponsor mobile", "Sponsor email", "Source"]);
+});
+
+/* ORDER-CONTACT-COUNTRY (ClickUp z8uq9n2dy1): the New mobile box of the order's Update contact has the contact editor's country picker. */
+const NUM = "ct-dlg-new_mobile-a", CC = `${NUM}-country`;
+async function openUpdate(extra: Partial<Parameters<typeof openPage>[0]> = {}) {
+  const t = await openPage({ orders: [ATTN()], detail: EMAIL_DETAIL, ...extra });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
+  const at = (id: string) => t.doc.getElementById(id)!;
+  const slot = () => t.$("po-dlg-slot");
+  const type = (id: string, v: string) => { const n = at(id); n.value = v; n.fire("input"); };
+  const go = async () => { dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle(); };
+  const rows = () => slot().all((n) => n.getAttribute("role") === "option");
+  const search = (q: string) => { at(CC).parentNode!.fire("click"); if (q) type(CC, q); };
+  const choose = (q: string, name: string) => { search(q); rows().filter((r) => r.textContent.startsWith(name))[0].fire("click"); };
+  const posts = () => t.calls.filter((c) => /^POST .*pack\/orders\/a\/contact\/ /.test(c)).map((c) => JSON.parse(c.replace(/^POST \S+ /, "")));
+  const doc = t.doc as unknown as { activeElement: unknown };
+  return { t, at, slot, type, go, rows, search, choose, posts, focused: () => doc.activeElement };
+}
+
+test("Update contact mobile: the contact editor's picker with its one country list, Philippines +63 by default, unique ids, the label on the number box, the same body as before", async () => {
+  const u = await openUpdate();
+  assert.equal(u.at(CC).value, "PH +63");
+  assert.equal(u.at(CC).getAttribute("aria-label"), "Country");
+  assert.equal(u.at(NUM).getAttribute("name"), "new_mobile");
+  assert.equal(u.at(NUM).getAttribute("placeholder"), "9XX XXX XXXX");
+  const ids = u.slot().all((n) => n.getAttribute("id") !== null).map((n) => n.getAttribute("id"));
+  assert.equal(new Set(ids).size, ids.length, ids.join(" "));
+  assert.deepEqual(u.slot().all((n) => n.tagName === "LABEL" && n.textContent === "New mobile").map((n) => n.getAttribute("for")), [NUM]);
+  assert.ok(!u.slot().all((n) => n.classList.contains("po-phone-prefix")).length, "no fixed +63");
+  assert.ok(!u.slot().all((n) => n.tagName === "SELECT").length, "the house dropdown, never a native select");
+  u.search("");
+  assert.equal(u.at(CC).value, "", "a blank search box");
+  assert.equal(u.rows().length, (u.t.window as { NOContactEditor: { countries: unknown[] } }).NOContactEditor.countries.length);
+  u.type(CC, "sing");
+  assert.deepEqual(u.rows().map((r) => r.textContent), ["Singapore (+65)"]);
+  u.rows()[0].fire("click");
+  assert.equal(u.at(CC).value, "SG +65");
+  u.choose("phil", "Philippines");
+  u.type(NUM, "09171234567");
+  assert.equal(u.at(NUM).value, "917 123 4567", "one formatter: grouped as before");
+  await u.go();
+  assert.deepEqual(u.posts(), [{ new_mobile: "09171234567" }]);
+});
+
+test("Update contact mobile: another country is sent as +CC and the digits; a pasted +CC number picks the country itself", async () => {
+  const u = await openUpdate();
+  u.choose("sing", "Singapore");
+  u.type(NUM, "8123 4567");
+  await u.go();
+  assert.deepEqual(u.posts(), [{ new_mobile: "+6581234567" }]);
+  const p = await openUpdate();
+  p.type(NUM, "+971 50 123 4567");
+  assert.equal(p.at(CC).value, "AE +971");
+  assert.equal(p.at(NUM).value, "501234567");
+  await p.go();
+  assert.deepEqual(p.posts(), [{ new_mobile: "+971501234567" }]);
+});
+
+test("Update contact mobile: an overseas number that is too short is refused with the editor's words and gets the focus; an empty box is left out whatever the country", async () => {
+  const u = await openUpdate();
+  u.choose("sing", "Singapore");
+  u.type(NUM, "8123");
+  await u.go();
+  assert.equal(u.posts().length, 0);
+  assert.equal(u.at(`${NUM}-err`).textContent, "Enter a complete mobile number.");
+  assert.equal(u.at(NUM).getAttribute("aria-invalid"), "true");
+  assert.equal(u.at(NUM).getAttribute("aria-describedby"), `${NUM}-err`);
+  assert.equal(u.focused(), u.at(NUM), "the first bad field is the number box, not the country");
+  assert.equal(u.at(CC).value, "SG +65", "the country survives the repaint");
+  assert.equal(u.at(NUM).value, "8123", "and so does the number");
+  u.type(NUM, "");
+  u.type("ct-dlg-new_email-a", "new@example.test");
+  await u.go();
+  assert.deepEqual(u.posts(), [{ new_email: "new@example.test" }]);
+  const n = await openUpdate();
+  n.choose("sing", "Singapore");
+  await n.go();
+  assert.match(dlgText(n.t), /Nothing to change\. Enter a new email or mobile\./);
+});
+
+test("Update contact mobile: the chosen country survives a repaint, with no number yet, and Canada stays Canada beside a refused email", async () => {
+  const u = await openUpdate();
+  u.choose("canada", "Canada");
+  await u.go();
+  assert.equal(u.at(CC).value, "CA +1", "country chosen, nothing typed");
+  u.type(NUM, "416 555 0100");
+  u.type("ct-dlg-new_email-a", "bad");
+  await u.go();
+  assert.equal(u.at(CC).value, "CA +1");
+  assert.equal(u.at(NUM).value, "4165550100");
+  assert.equal(u.at(NUM).getAttribute("aria-invalid"), null, "the good number is not marked");
+  assert.equal(u.focused(), u.at("ct-dlg-new_email-a"));
+  u.type("ct-dlg-new_email-a", "new@example.test");
+  await u.go();
+  assert.deepEqual(u.posts(), [{ new_email: "new@example.test", new_mobile: "+14165550100" }]);
+});
+
+test("Update contact mobile: a refused save shows the server's answer under the number box, keeps the country, and the fixed number drops the red mark", async () => {
+  const u = await openUpdate({ contact: { status: 422, body: { error: { code: "invalid", message: "Check.", fields: { new_mobile: ["That mobile is already used."] } } } } });
+  u.choose("sing", "Singapore");
+  u.type(NUM, "81234567");
+  await u.go();
+  assert.equal(u.at(`${NUM}-err`).textContent, "That mobile is already used.");
+  assert.equal(u.at(NUM).getAttribute("aria-invalid"), "true");
+  assert.equal(u.focused(), u.at(NUM));
+  assert.equal(u.at(CC).value, "SG +65");
+  assert.equal(u.at(NUM).value, "81234567");
+  u.type(NUM, "");
+  u.type("ct-dlg-new_email-a", "bad");
+  await u.go();
+  assert.equal(u.at(NUM).getAttribute("aria-invalid"), null, "the repaint without a mobile message is clean");
+  assert.equal(u.at(NUM).getAttribute("aria-describedby"), null);
+});
+
+test("Update contact mobile: Escape closes only the open country list, and the number box keeps its value", async () => {
+  const u = await openUpdate();
+  u.type(NUM, "9171234567");
+  u.search("");
+  let stopped = false;
+  u.at(CC).fire("keydown", { key: "Escape", stopPropagation: () => { stopped = true; } });
+  assert.ok(stopped, "the popup's own Escape handler never hears it");
+  assert.equal(u.at(`${CC}-list`).hidden, true);
+  assert.equal(u.at(CC).value, "PH +63");
+  assert.equal(u.at(NUM).value, "917 123 4567");
 });

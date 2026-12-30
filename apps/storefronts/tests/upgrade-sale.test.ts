@@ -332,7 +332,8 @@ test("the completed page of a sale order shows its package; without the fields i
 
 test("light redesign: the badge, the countdown inside the hero, Ed's hero photograph, the aligned package cards", () => {
   const page = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value.replace(/&#0?39;|&#x27;/g, "'");
-  assert.ok(page.includes("FOR TWC AFFILIATES &middot; <span class=\"us-nowrap\">DEC 1&ndash;15 ONLY</span>") && !page.includes("EXCLUSIVE"));
+  assert.ok(page.includes("FOR TWC AFFILIATES &middot; <span class=\"us-nowrap\">DEC 1&ndash;31 ONLY</span>") && !page.includes("EXCLUSIVE"));
+  assert.doesNotMatch(page, /dec 1\s*(?:&ndash;|–|-)\s*15\b|\bdec(?:ember|\.)?(?:\s|&nbsp;)+15\b|2026-12-15|2026-12-16T00:00/i, "no December 15 end date is left");
   const heroEnd = page.indexOf("</header>");
   const count = page.indexOf('data-us-ends=');
   assert.ok(count > 0 && count < heroEnd, "the countdown sits inside the hero");

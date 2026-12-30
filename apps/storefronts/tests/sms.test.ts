@@ -8,7 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { smsApi, smsMoved, smsPage } from "../src/lib/sms-flow.ts";
-import { PASS, planOf, queryOf } from "../src/lib/member-sms.ts";
+import { PASS, memberSms, planOf, queryOf } from "../src/lib/member-sms.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex");
@@ -219,6 +219,24 @@ test("the proxy: 401 without a session, 404 off the list, the contract's call ma
   assert.equal((await smsApi(dashOf(g, url, { method: "POST", body: "not json" }), ["inquiries", "sms", "compose"])).status, 400);
   const down = fake({ "member/sms/status": [{ status: 500, body: {} }] });
   assert.equal((await smsApi(dashOf(down, url), ["inquiries", "channels"])).status, 503);
+});
+
+test("a visitor_ip sent by the browser never reaches Django (OWNER-VISITOR-IP, z8uq9n1kvf): the server's address is sent when there is one, else the field is absent", async () => {
+  const own = { host: "demo.negosyotest.com", token: TOKEN };
+  const body = { text: "Hello", visitor_ip: "198.51.100.7" };
+  const p = planOf("POST", ["inquiries", "sms", "compose"], {}, body)!;
+  for (const [server, sent] of [["203.0.113.9", { visitor_ip: "203.0.113.9" }], ["", {}], [undefined, {}]] as const) {
+    const f = fake({ "member/sms/compose": [{ status: 200, body: {} }] });
+    await memberSms({ ...own, visitor_ip: server, plan: p }, { env, fetchImpl: f.fetchImpl, log: () => {} });
+    assert.deepEqual(f.calls[0].body, { text: "Hello", ...own, ...sent }, `function, server address ${server}`);
+  }
+  for (const [server, sent] of [["203.0.113.9", { visitor_ip: "203.0.113.9" }], ["", {}]] as const) {
+    const f = fake({ "member/sms/compose": [{ status: 200, body: {} }] });
+    const d = dashOf(f, "http://www.santetest.com/dashboard/sms/api/inquiries/sms/compose", { method: "POST", body: JSON.stringify(body) });
+    d.call = { ...d.call, visitor_ip: server };
+    assert.equal((await smsApi(d, ["inquiries", "sms", "compose"])).status, 200);
+    assert.deepEqual(f.calls[0].body, { text: "Hello", ...own, ...sent }, `route, server address "${server}"`);
+  }
 });
 
 test("the contract's gates reach the screens as they read them: 404 stays 404, a member-type 403 is a 404, 401 stays 401, 409 and 429 pass", async () => {

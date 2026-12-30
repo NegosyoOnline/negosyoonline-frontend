@@ -13,7 +13,9 @@
    STOREFRONT_MEMBER_SITE_HOST  the public host of the member site itself (prod: twcako.com), for when the member host is a host the API cannot
                              resolve (dash.twcako.com). A request on the member host is looked up as this host, and the member site is found by
                              it (src/lib/site.ts, src/lib/member-host.ts). Same normalisation as the member host. Unset: the member host is
-                             looked up as itself, exactly as before. */
+                             looked up as itself, exactly as before.
+   STOREFRONT_COMBINED_INBOX the combined Inbox of the member site's store owner (ClickUp z8uq9n1kk7): "1" or "true" turns it on. Unset or anything else:
+                             off, and the Inbox, the menu, the old SMS and Email Marketing pages and their redirects are as before. Server only. */
 
 export type StorefrontEnv = {
   apiBase: string;
@@ -47,6 +49,11 @@ export function memberHost(source: Record<string, string | undefined> = process.
     one the API resolves. "" means the member host is looked up as itself. */
 export function memberSiteHost(source: Record<string, string | undefined> = process.env): string {
   return plainHost(source.STOREFRONT_MEMBER_SITE_HOST);
+}
+
+/** STOREFRONT_COMBINED_INBOX: only "1" or "true" is on. */
+export function combinedInboxSwitch(source: Record<string, string | undefined> = process.env): boolean {
+  return /^(1|true)$/i.test((source.STOREFRONT_COMBINED_INBOX || "").trim());
 }
 
 /** STOREFRONT_MOBILE_APP_URL: where the Santé Mobile App can be opened or installed (a store link), shown to a signed-in member in place

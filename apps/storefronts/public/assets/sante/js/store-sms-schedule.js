@@ -42,7 +42,7 @@
   /* The small muted line under a status: the server's words, else a plain line for a known reason code. */
   function reasonText(b) {
     if (!b || (b.state !== "ended" && b.state !== "stopped")) return "";
-    if (typeof b.end_message === "string" && b.end_message) return b.end_message;
+    if (typeof b.end_message === "string" && b.end_message) return BU.words(b.end_message);
     return REASONS[b.end_reason] || (typeof b.end_reason === "string" && b.end_reason && b.end_reason.indexOf("_") < 0 ? b.end_reason : "");
   }
   /* Manila (UTC+8, no daylight time) parts of an instant. */
@@ -110,7 +110,7 @@
   /* The words for a refusal: the server's message, else the plain words for its code, else the fallback. */
   function say(res, fallback) {
     var d = res && res.data;
-    if (d && typeof d.message === "string" && d.message) return d.message;
+    if (d && typeof d.message === "string" && d.message) return BU.words(d.message);
     var f = d && d.fields, first = f ? f[Object.keys(f)[0]] : null;
     if (typeof first === "string" && first) return first;
     if (d && FALLBACK[d.code]) return FALLBACK[d.code];
@@ -128,8 +128,9 @@
       csrun: 0, ctimer: null, stimer: null, aud: null, audLoading: false, arun: 0, text: "", preview: null, prevErr: "", prun: 0, timer: null, date: "", time: "", slotErr: "",
       key: null, errField: "", origDate: "", origTime: "", saving: false, testing: false, testNote: "", err: "", note: "", confirm: null, dead: false,
       hist: { items: [], next: null, loading: false, failed: false } };
+    var lim = root.NOInboxLimit && root.NOInboxLimit.keeper(); /* the combined page's read limit; null for every other store */
 
-    function stop() { st.dead = true; if (st.timer) clearTimeout(st.timer); if (st.ctimer) clearTimeout(st.ctimer); if (st.stimer) clearTimeout(st.stimer); st.timer = st.ctimer = st.stimer = null; }
+    function stop() { st.dead = true; if (lim) lim.stop(); if (st.timer) clearTimeout(st.timer); if (st.ctimer) clearTimeout(st.ctimer); if (st.stimer) clearTimeout(st.stimer); st.timer = st.ctimer = st.stimer = null; }
     function gone() { stop(); ui.gone(); }
     function aliveRes(res) { return !st.dead && !(res && res.status === 401); }
     function el(id) { return document.getElementById(id); }
@@ -141,7 +142,8 @@
       D.call("GET", b0 + "status/", null, true).then(function (res) {
         if (!aliveRes(res)) return;
         if (res.status === 404) { gone(); return; }
-        if (res.ok && res.data && res.data.available === true) { st.status = res.data; if (st.view === "form") draw(); }
+        if (lim && lim.hit(res)) { lim.say(res); lim.later("status", function () { if (!st.dead && !st.status) readStatus(); }); return; }
+        if (res.ok && res.data && res.data.available === true) { if (lim) lim.ok("status"); st.status = res.data; if (st.view === "form") draw(); }
       });
     }
     function readContacts() {
@@ -254,17 +256,29 @@
     }
 
     /* ----- the list ----- */
-    function loadList(cursor, reset) {
-      if (reset) st.hist = { items: [], next: null, loading: true, failed: false };
+    function loadList(cursor, reset, pressed) {
+      var shown = st.hist;
+      /* combined page: the rows shown (with what was just answered) stay while the list is read again */
+      if (reset) st.hist = { items: lim ? shown.items : [], next: lim ? shown.next : null, loading: true, failed: false };
       var h0 = st.hist; h0.loading = true; h0.failed = false;
       D.call("GET", b0 + "scheduled/?limit=20" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), null, true).then(function (res) {
         if (!aliveRes(res) || st.hist !== h0) return;
         if (res.status === 404) { gone(); return; }
         h0.loading = false;
-        if (!res.ok || !res.data) h0.failed = true;
-        else { h0.items = h0.items.concat(Array.isArray(res.data.items) ? res.data.items : []); h0.next = res.data.next_cursor || null; }
+        if (lim && lim.hit(res)) {
+          h0.failed = true; h0.why = lim.words(res); if (h0.items.length) lim.say(res, pressed);
+          lim.later("list", function () { if (!st.dead && st.hist === h0) loadList(cursor, reset); });
+        } else if (!res.ok || !res.data) { h0.failed = true; if (lim && reset) { h0.items = []; h0.next = null; } }
+        else { if (lim) lim.ok("list"); var got = Array.isArray(res.data.items) ? res.data.items : []; h0.items = lim && reset ? got : h0.items.concat(got); h0.next = res.data.next_cursor || null; }
         if (st.view === "list") draw();
       });
+    }
+    /* Combined page only: the answered row is in the list at once, also when the read that follows is refused for the hourly limit. */
+    function answered(old, res, sent) {
+      if (!lim) return;
+      lim.hush();
+      var row = Object.assign({}, old || {}, sent, res.data && (res.data.batch || res.data));
+      if (row.id) st.hist.items = lim.put(st.hist.items, row, function (x) { return String(x.scheduled_at || "") > String(row.scheduled_at || ""); });
     }
     function drawList(body) {
       if (st.note) { var n = h("p", "ib-note ib-note-info"); n.setAttribute("role", "status"); n.appendChild(ui.icon("M4 5h16v11H9l-5 4z")); n.appendChild(h("span", "", st.note)); body.appendChild(n); }
@@ -274,7 +288,7 @@
       sec.appendChild(add(h("div", "ib-bk-dh"), ht, go));
       body.appendChild(sec);
       var hs = st.hist, items = hs.items;
-      if (hs.failed && !items.length) { sec.appendChild(h("p", "pm-meta", "We could not load your scheduled texts just now.")); sec.appendChild(ui.btn("Try again", "primary", function () { loadList(null, true); draw(); })); return; }
+      if (hs.failed && !items.length) { sec.appendChild(h("p", "pm-meta", hs.why || "We could not load your scheduled texts just now.")); sec.appendChild(ui.btn("Try again", "primary", function () { loadList(null, true); draw(); })); return; }
       if (hs.loading && !items.length) { sec.appendChild(h("p", "pm-meta ib-loading", "Loading…")); return; }
       if (!items.length) { sec.appendChild(h("p", "pm-meta", "Nothing is scheduled yet.")); return; }
       var box = h("div", "ib-bk-tbox"), tbl = h("table", "ib-bk-table ib-sc-table"), head = h("tr", "");
@@ -298,7 +312,7 @@
         tr.appendChild(ac); tb.appendChild(tr);
       });
       tbl.appendChild(tb); box.appendChild(tbl); sec.appendChild(box);
-      if (hs.next) sec.appendChild(ui.btn("Show more", "ghost", function (x) { ui.busy(x, true); loadList(hs.next, false); }));
+      if (hs.next) sec.appendChild(ui.btn("Show more", "ghost", function (x) { ui.busy(x, true); loadList(hs.next, false, true); }));
     }
     /* Cancel asks once in a small dialog. */
     function drawConfirm() {
@@ -324,6 +338,7 @@
           draw(); return;
         }
         st.confirm = null; st.note = "The scheduled text was cancelled."; ui.say("Scheduled text cancelled.");
+        answered(b, res, { state: "cancelled" });
         loadList(null, true); draw();
       });
     }
@@ -365,6 +380,7 @@
       ui.busy(x, true);
       D.call("GET", b0 + "scheduled/" + encodeURIComponent(b.id) + "/", null, true).then(function (res) {
         if (!aliveRes(res)) return;
+        if (lim && lim.hit(res)) { ui.busy(x, false); toast(lim.words(res), "", "error"); return; } /* never a form over half of what was saved */
         if (res.status === 404) { /* gone from the server: show the list again, not a dead form */ st.note = "That scheduled text is no longer there."; loadList(null, true); draw(); return; }
         if (res.ok && res.data && res.data.state && res.data.state !== "scheduled") { st.note = FALLBACK.already_started; loadList(null, true); draw(); return; }
         openForm(b, res.ok && res.data ? Object.assign({}, b, res.data) : null);
@@ -538,6 +554,8 @@
         if (res.status === 404) { if (editing) { st.view = "list"; st.note = "That scheduled text is no longer there."; loadList(null, true); draw(); return; } gone(); return; }
         if (!res.ok) { failed(res, x); return; }
         st.view = "list"; st.key = null; st.note = "";
+        var sent = { text: body.text, state: "scheduled" }; if (body.scheduled_at) sent.scheduled_at = body.scheduled_at;
+        answered(editing, res, sent);
         toast(editing ? "Your changes were saved." : "Scheduled for " + when(body.scheduled_at) + " (Manila time).");
         ui.say(editing ? "Changes saved." : "Text scheduled.");
         loadList(null, true); draw();

@@ -2,6 +2,7 @@
    whether it may be changed (`can_change`) and what a change code is for (`pending_email`); this file reads that state, posts send and verify
    (member/email/send with an optional new_email, member/email/verify) and sends the member on to the page they were heading to.
    The page and its two posts are the only member pages the gate (session() in dashboard-flow.ts) lets through. */
+import { awayLocation } from "./member-host.ts";
 import { htmlResponse } from "./html.ts";
 import { redirect } from "./member.ts";
 import { memberEmail, memberEmailSend, memberEmailVerify, type PackRefusal } from "./pack-api.ts";
@@ -21,7 +22,7 @@ export function safeNext(raw: string | null | undefined): string {
 /** The held member's redirect to the step, carrying where they were heading (a read of a page only; a post has nowhere to come back to). */
 export function confirmEmailRedirect(request: Request): Response {
   const next = request.method === "GET" ? safeNext(new URL(request.url).pathname) : "";
-  return redirect(next ? `${CONFIRM_EMAIL_PATH}?next=${encodeURIComponent(next)}` : CONFIRM_EMAIL_PATH);
+  return redirect(awayLocation(request, next ? `${CONFIRM_EMAIL_PATH}?next=${encodeURIComponent(next)}` : CONFIRM_EMAIL_PATH));
 }
 
 type Over = { change?: boolean; next: string; error_message?: string; field_errors?: { code?: string; new_email?: string }; typed?: string; status?: number };

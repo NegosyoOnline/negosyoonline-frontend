@@ -200,6 +200,24 @@ test("the owner proxy passes the call to Django with the secret, host, token and
   assert.deepEqual(f.calls[0].body, { host: "demo.negosyotest.com", token: TOKEN, visitor_ip: "203.0.113.9" });
 });
 
+test("a visitor_ip sent by the browser never reaches Django (OWNER-VISITOR-IP, z8uq9n1kvf): the server's address is sent when there is one, else the field is absent", async () => {
+  const own = { host: "demo.negosyotest.com", token: TOKEN };
+  const body = { state_version: 4, visitor_ip: "198.51.100.7" };
+  const p = planOf("POST", ["pack", "orders", "o1", "approve"], {}, body)!;
+  for (const [server, sent] of [["203.0.113.9", { visitor_ip: "203.0.113.9" }], ["", {}], [undefined, {}]] as const) {
+    const f = fake({ "member/owner/pack/orders/o1/approve": [OK] });
+    await memberOwner({ ...own, visitor_ip: server, plan: p }, { env, fetchImpl: f.fetchImpl, log: () => {} });
+    assert.deepEqual(f.calls[0].body, { state_version: 4, ...own, ...sent }, `function, server address ${server}`);
+  }
+  for (const [server, sent] of [["203.0.113.9", { visitor_ip: "203.0.113.9" }], ["", {}]] as const) {
+    const f = fake({ "member/owner/pack/orders/o1/approve": [OK] });
+    const d = dashOf(f, "http://www.santetest.com/dashboard/store/api/pack/orders/o1/approve", { method: "POST", headers: { origin: "http://www.santetest.com" }, body: JSON.stringify(body) });
+    d.call = { ...d.call, visitor_ip: server };
+    assert.equal((await ownerApi(d, ["pack", "orders", "o1", "approve"])).status, 200);
+    assert.deepEqual(f.calls[0].body, { state_version: 4, ...own, ...sent }, `route, server address "${server}"`);
+  }
+});
+
 test("the owner proxy: a non-owner's ping is the same 404; a path off the list never reaches Django; signed out is a 401; Django down is a 503", async () => {
   const f = fake({ "member/owner/ping": [NOT_FOUND] });
   const res = await ownerApi(dashOf(f, "http://www.santetest.com/dashboard/store/api/ping"), ["ping"]);

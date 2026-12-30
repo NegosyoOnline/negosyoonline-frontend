@@ -13,13 +13,22 @@
   var BULK = null; /* no "Bulk SMS" button */
   var TZ = "Asia/Manila", MAX = 2000;
   var token = 0, tload = 0, closeEditor = null;
+  /* Combined page: the three reads of a conversation can overtake each other; one asked before an answer already landed is older, and dropped. */
+  var asked = 0, landed = 0;
+  function overtaken(n) { return !!COMB && n < landed; }
   var S = null; /* the screen's state; null while the page is not open */
   /* One module, two pages (Coach Ed 2026-11-24, SMS-MENU): "inbox" (/inbox/: website chat, email, FB Messenger, FB Comments) and "sms" (/sms/, "SMS Marketing":
      New SMS, Bulk SMS and the text conversations). The mode is set by show(mode); it picks the channel param, the client-side safety filter and the toolbar. */
   var MODE = "inbox";
+  /* The combined Inbox (ClickUp z8uq9n1kk7; the member site's store owner only): {channels: the open ones in cycle order, onChannel(mode)}, null on every other
+     page. MODE "all" is SMS, email and Messenger in one list; with one channel open the page is that channel's own mode and there is no channel button.
+     KEPT holds the list's filters while another screen is in the card. */
+  var COMB = null, KEPT = null;
   /* EMAIL-MARKETING (ClickUp z8uq9mrxen): a third mode, "email" (Partnership > Email Marketing > Inbox: the stored email conversations only, channel=email). It runs as the SMS mode does
      (no channel tabs, no comments, select and close many) with its own gate, GET inquiries/email/status/ (available), its own unread count and a New email screen. */
-  function isMkt(mode) { return mode === "sms" || mode === "email"; }
+  /* A fourth mode, "messenger" (z8uq9myugw, the Inbox page's Messenger tab, only where the server says messenger_available): the stored Messenger conversations only (channel=messenger). It runs as the email
+     mode does (no channel tabs, no comments) with its own unread count, and with no New message and no select and close many. */
+  function isMkt(mode) { return mode === "sms" || mode === "email" || mode === "messenger" || mode === "all"; }
   function emailAvail(st) { return !!st && st.available === true; }
 
   function byId(id) { return document.getElementById(id); }
@@ -27,7 +36,7 @@
      the store's sms_available on GET inquiries/channels. There is no New SMS or text-chip module here: a text is read and answered like any conversation (reply route). */
   function smsAvail(ch) { return !!ch && ch.sms_available === true; }
   /* The page root (.sms-app): the classes that were on the dash body, the tooltips and the toasts live here, inside the member page. */
-  function APP() { return document.querySelector(".sms-app") || document.body; }
+  function APP() { return byId("pp-dash-store-inbox") || document.querySelector(".sms-app") || document.body; } /* by id first: the combined Inbox's header icons wear .sms-app too */
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
   function add(parent) { for (var i = 1; i < arguments.length; i++) { if (arguments[i]) parent.appendChild(arguments[i]); } return parent; }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
@@ -171,11 +180,64 @@
   /* The Inbox has no Text (SMS) tab any more: texts live on the SMS Marketing page (SMS-MENU). */
   function tabsFor() { return TABS; }
   /* Which page a conversation belongs on. The server is asked with ?channel=sms or ?channel=nosms; this is the safety net for a server that ignores it. */
-  function chanParam(mode) { return mode === "sms" ? "sms" : mode === "email" ? "email" : "nosms"; }
-  function inMode(item, mode) { return mode === "sms" ? channelOf(item) === "sms" : mode === "email" ? channelOf(item) === "email" : channelOf(item) !== "sms"; }
+  function chanParam(mode) { return isMkt(mode) ? mode : "nosms"; }
+  function inMode(item, mode) { if (mode === "all") return /^(sms|email|messenger)$/.test(channelOf(item)); return isMkt(mode) ? channelOf(item) === mode : channelOf(item) !== "sms"; }
   function modeItems(items, mode) { return Array.isArray(items) ? items.filter(function (i) { return i && inMode(i, mode); }) : []; }
   /* Texts and emails are both read in the owner's one Inbox (EMAIL-MARKETING-DECISIONS), so every mode's page is "Inbox". */
   function pageName() { return "Inbox"; }
+  /* The combined Inbox's channel shapes: the same on the channel button, the row badges, the conversation head, New message and New email. */
+  var COMB_ICON = {
+    all: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+    messenger: "M12 3c-5 0-9 3.6-9 8.3 0 2.6 1.2 4.8 3.2 6.4V21l3-1.7c.9.2 1.8.3 2.8.3 5 0 9-3.6 9-8.3S17 3 12 3zM7 14l3.5-4.5 3 3L17 9",
+    email: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.9 7.9"
+  };
+  function chIcon(channel, plain) { return COMB && has(COMB_ICON, channel) ? COMB_ICON[channel] : plain; }
+  var CHANNEL_NAME = { all: "Showing all channels", sms: "SMS only", messenger: "Messenger only", email: "Email only" };
+  function multi() { return !!COMB && COMB.channels.length > 1; }
+  /* All, SMS, Messenger, Email, All: the closed ones are not in the list. */
+  function channelSteps() { return ["all"].concat(COMB.channels); }
+  function channelButton() {
+    var b = h("button", "ib-fbtn" + (S.mode !== "all" ? " cb-on is-on" : "")); b.setAttribute("type", "button"); b.setAttribute("id", "ib-b-channel");
+    b.setAttribute("aria-label", CHANNEL_NAME[S.mode]); b.appendChild(icon(chIcon(S.mode, ICON.sms)));
+    b.addEventListener("click", function () {
+      if (!S || !COMB) return;
+      var steps = channelSteps(), next = steps[(steps.indexOf(S.mode) + 1) % steps.length];
+      COMB.onChannel(next);
+    });
+    return b;
+  }
+  /* Another channel on the same list: the open conversation closes, the rows are read again, and the filters and the search stay. */
+  function setMode(next) {
+    if (!S || !COMB || next === S.mode) return;
+    MODE = next; S.mode = next; tload++;
+    closeCompose(); if (S.sel && window.NOInboxComments) window.NOInboxComments.deselect();
+    S.sel = null; S.thread = null; S.tstate = ""; S.notice = null; S.key = null; S.pick = null; S.hold = {}; S.settle = [];
+    S.switching = true; S.lsig = "";
+    load(false);
+    var b = byId("ib-b-channel"); if (b && b.focus) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
+    say(CHANNEL_NAME[next] + ".");
+  }
+  /* The line under the filter row: the channel joined with Unread or Read; under SMS only and Email only it carries Select at its right end. */
+  function lineText() {
+    var only = [];
+    if (S.mode !== "all") only.push(CHANNEL_NAME[S.mode]);
+    if (S.unread === "1") only.push(only.length ? "unread only" : "Unread only");
+    if (S.unread === "0") only.push(only.length ? "read only" : "Read only");
+    return only.join(", ");
+  }
+  function paintLine() {
+    var line = byId("cb-only"); if (!line) return;
+    var shown = multi(), text = shown ? lineText() : "";
+    var select = !!text && pickAllowed() && S.state === "ready";
+    var key = text + "|" + (select ? "s" : "") + (S.pick ? "p" : "");
+    line.hidden = !text;
+    if (line.getAttribute("data-key") === key) return;
+    purgeTips("ib-b-select-tip");
+    clear(line); line.setAttribute("data-key", key);
+    if (!text) return;
+    line.appendChild(h("span", "", text));
+    if (select) { var kb = selectButton(); line.appendChild(kb); attachTip(kb, line); }
+  }
   /* The filter buttons of the list (Coach Ed 2026-11-24; Read/Unread before Answered, 2026-11-27): three icon buttons, each cycling one EXISTING filter: all -> first -> second -> all.
      `dim` is the S field it sets (answered, unread, status), `order` its values in turn, `by` the icon and words of each. Nothing new is asked of the API. */
   var CYCLES = [
@@ -312,9 +374,9 @@
     email_failed: "The email could not be sent. Please try again shortly.",
     rate_limited: "Too many emails have been sent from this store. Please wait and try again.",
     window_closed: NOTE_WINDOW,
-    token_invalid: "Reconnect your Facebook Page in Settings > Inbox."
+    token_invalid: "The connection to your Facebook Page stopped working. Connect it again to receive and answer Messenger messages."
   };
-  /* A Facebook Messenger reply that did not go: the existing sentences (the 24-hour note, the Settings > Inbox reconnect line, and the
+  /* A Facebook Messenger reply that did not go: the existing sentences (the 24-hour note, the reconnect line, and the
      wording of inbox-settings.js and inbox-comments.js), never the email texts. Codes are the shared provider outcomes. */
   var M_DOWN = "Facebook did not answer. Try again.", M_LIMIT = "Facebook is limiting replies right now. Try again in a few minutes.";
   var M_FAIL = {
@@ -402,8 +464,12 @@
     return out.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
   }
   /* What a failed read means for the screen, from the API's status and error code. */
+  /* The server's hourly read limit, on the combined page: keep what is shown, say the server's words and come back slowly. */
+  var LIMITED = 60000;
+  function limited(res) { return !!COMB && !!res && res.status === 429; }
   function failure(res) {
     var st = res && res.status;
+    if (limited(res)) return { kind: "busy", message: msgOf(res, "") };
     if (st === 404) return { kind: "gone" };
     if (st === 403) return { kind: "limited", message: msgOf(res, "This part of your account is not open right now.") };
     return { kind: "down" };
@@ -467,7 +533,7 @@
     function onScroll(e) { if (!panel.contains || !panel.contains(e.target)) shut(); }
     function onDoc(e) { if (!wrap.contains || !wrap.contains(e.target)) shut(); }
     function show() {
-      if (isOpen()) return;
+      if (isOpen() || select.disabled) return;
       wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true");
       draw(""); place();
       window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
@@ -481,7 +547,7 @@
     select.addEventListener("change", function () { input.value = chosen(); });
     /* the placeholder follows the select's blank option (it changes with the state: "Choose who gets it", then "Add a group or contact") */
     function ph() { if (o.blankEmpty && select.firstChild && select.firstChild.value === "") input.setAttribute("placeholder", select.firstChild.textContent); }
-    select.ibSync = function () { ph(); input.value = chosen(); };
+    select.ibSync = function () { ph(); input.value = chosen(); input.disabled = !!select.disabled; };
     select.ibRedraw = function () { ph(); if (isOpen()) { draw(lastQ); place(); } else input.value = chosen(); };
     select.ibFocus = function () { input.focus(); };
     /* The text is never highlighted: focus puts the caret at the end. The first printable key typed while the box still shows the chosen label
@@ -560,6 +626,10 @@
     n = Math.floor(n); NB.email = n;
     var p = PU(); if (p) p.set("email", n);
   }
+  function setMessengerBadge(n) {
+    if (typeof n !== "number" || !isFinite(n) || n < 0) return;
+    var p = PU(); if (p) p.set("messenger", Math.floor(n));
+  }
   function smsStop() { NB.sseq++; if (NB.st !== null) { clearTimeout(NB.st); NB.st = null; } }
   function smsOnNow() { return false; }
   function smsArm() { if (NB.st !== null) { clearTimeout(NB.st); NB.st = null; } } /* the 60 s read is pack-partnership.js's (window.NOPartnerUnread), the same for the menu and the tabs */
@@ -593,8 +663,9 @@
   /* The comments list's unread_total is the site's whole count and is never filtered, so every comments read may feed the badge. */
   /* On the SMS Marketing page its list's unread_total feeds the SMS count, under the same conditions as takeUnread. */
   function takeSmsUnread(data) {
-    if (!S || !isMkt(S.mode) || S.q || S.status === "closed" || S.unread || !data || typeof data.unread_total !== "number") return;
-    if (S.mode === "email") setEmailBadge(Math.max(0, Math.floor(data.unread_total))); else setSmsBadge(Math.max(0, Math.floor(data.unread_total)));
+    if (!S || !isMkt(S.mode) || S.mode === "all" || S.q || S.status === "closed" || S.unread || !data || typeof data.unread_total !== "number") return; /* All's total is the three together: the menu keeps its own per channel */
+    var n = Math.max(0, Math.floor(data.unread_total));
+    if (S.mode === "email") setEmailBadge(n); else if (S.mode === "messenger") setMessengerBadge(n); else setSmsBadge(n);
   }
   function takeCmUnread(data) { if (data && typeof data.unread_total === "number") { NB.cm = Math.max(0, Math.floor(data.unread_total)); badgeSum(); } }
 
@@ -645,9 +716,11 @@
   function pageTabs(mode) {
     return TABS; /* the channel tabs only: Inbox Settings stay on the dash */
   }
-  function show(mode, tab) {
-    MODE = mode === "sms" ? "sms" : mode === "email" ? "email" : "inbox"; /* "sms": SMS Marketing > Inbox (texts only); "email": Email Marketing > Inbox (emails only); anything else the Store Inbox */
+  function show(mode, tab, comb) {
+    COMB = comb || null;
+    MODE = isMkt(mode) ? mode : "inbox"; /* "sms": SMS Marketing > Inbox (texts only); "email": Email Marketing > Inbox (emails only); anything else the Store Inbox */
     S = fresh(); S.mode = MODE; S.tab = normTab(MODE, tab); token++; tload++;
+    if (COMB && KEPT) { S.q = KEPT.q; S.qText = KEPT.qText; S.status = KEPT.status; S.unread = KEPT.unread; S.answered = KEPT.answered; S.sOpen = KEPT.sOpen; }
     if (!isMkt(MODE)) badgeStop();
     var hh = byId("h-inbox"); if (hh) hh.textContent = pageName(MODE);
     fixedSync();
@@ -700,6 +773,7 @@
     if (D.go) D.go(path); else setTab(to);
   }
   function hide() {
+    if (COMB && S) KEPT = { q: S.q, qText: S.qText, status: S.status, unread: S.unread, answered: S.answered, sOpen: !!S.sOpen };
     stopSettings(); stashSettings(); if (S && S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; } if (S && S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
     closeCompose(); streamClose(); pollStop(); if (closeEditor) { closeEditor(false); closeEditor = null; } token++; tload++; S = null; say("");
     if (window.NOInboxComments) window.NOInboxComments.stop();
@@ -768,7 +842,7 @@
   }
   function load(refresh) {
     var mine = ++token;
-    if (!refresh) { S.listTop = 0; S.state = "loading"; S.items = []; S.pool = []; S.stNext = null; S.cmNext = null; redraw(); }
+    if (!refresh) { S.listTop = 0; S.state = "loading"; S.fail = null; S.items = []; S.pool = []; S.stNext = null; S.cmNext = null; redraw(); }
     withSite(function () {
       if (S.tab === "bulk" && !S.bulkTab) mountBulk(); /* a deep link to /sms/bulk/: the site is known now */
       if (S.tab === "schedule" && !S.schedTab) mountSchedule();
@@ -777,15 +851,72 @@
          (same gate as the New SMS button had: sms_available), and no conversation is read. */
       if (S.mode === "sms" && S.chat === null) { smsGate(mine, function () { go(mine); }); return; }
       if (S.mode === "email" && !emailAvail(S.emailSt)) { emailGate(mine, function () { go(mine); }); return; }
+      if (S.mode === "messenger") { connGate(mine, function () { go(mine); }); return; }
+      if (S.mode === "all") { allGate(mine, function () { go(mine); }); return; }
       go(mine);
     }, mine);
+  }
+  /* The Messenger tab's connection notice (z8uq9myugw). GET .../channels/ is read with every load of the list (opening the tab, Refresh, Try again, a reload), so a Page
+     connected on the dashboard clears it. messenger_connection "unset" or "invalid" shows it, with the dashboard's own words; anything else or a missing key
+     shows nothing. A failed read changes nothing: the last known answer stays. The button's address is the server's messenger_connect_url (sent only to a user who may connect), and only an http(s) one. */
+  var CONN = {
+    unset: ["Connect your Facebook Page to receive and answer Messenger messages in your Inbox.", "Connect Facebook Page"],
+    invalid: ["The connection to your Facebook Page stopped working. Connect it again to receive and answer Messenger messages.", "Reconnect"]
+  };
+  function connOf(data) {
+    var s = data ? data.messenger_connection : "";
+    if (s !== "unset" && s !== "invalid") return null;
+    var url = data.messenger_connect_url;
+    return { text: CONN[s][0], label: CONN[s][1], url: typeof url === "string" && /^https?:\/\/\S+$/i.test(url) ? url : "" };
+  }
+  var connSeen = null; /* the last successful answer, kept across tab changes */
+  /* On the combined page the server may say messenger_connect_here instead of an address: the settings screen is in this card. */
+  function connHere(data) { var c = connOf(data); if (c && COMB && data.messenger_connect_here === true) { c.url = ""; c.here = true; } return c; }
+  /* All reads what its parts read, and neither answer can hold the list back: texts and emails show when Messenger does not. */
+  function allGate(mine, done) {
+    var sms = COMB.channels.indexOf("sms") >= 0, msgr = COMB.channels.indexOf("messenger") >= 0, email = COMB.channels.indexOf("email") >= 0;
+    Promise.all([sms || msgr ? D.call("GET", base() + "channels/", null, true) : null, email ? D.call("GET", base() + "email/status/", null, true) : null]).then(function (r) {
+      if (mine !== token || !S || (r[0] && r[0].status === 401) || (r[1] && r[1].status === 401)) return;
+      if (r[0] && r[0].ok && r[0].data && typeof r[0].data === "object") { S.chat = r[0].data; connSeen = connHere(r[0].data); }
+      S.conn = msgr ? connSeen : null;
+      if (r[1] && r[1].ok && r[1].data && typeof r[1].data === "object") S.emailSt = r[1].data;
+      done();
+    });
+  }
+  function connGate(mine, done) {
+    D.call("GET", base() + "channels/", null, true).then(function (res) {
+      if (mine !== token || !S || res.status === 401) return;
+      if (res.ok && res.data && typeof res.data === "object") connSeen = connHere(res.data);
+      S.conn = connSeen;
+      done();
+    });
+  }
+  /* A Messenger reply refused because the connection is broken: the connection is read once more, so the notice and its button show above the list. Only the list is drawn again. */
+  function connRecheck(code) {
+    if (!S || (S.mode !== "messenger" && S.mode !== "all") || !has(M_FAIL, code) || M_FAIL[code] !== FAIL.token_invalid) return;
+    connGate(token, function () { if (byId("ib-listbody")) drawList(); });
+  }
+  function connLink() {
+    if (S.conn.here) {
+      var b = h("button", "no-btn no-btn-primary", S.conn.label); b.setAttribute("type", "button");
+      b.addEventListener("click", function () { if (window.NOInboxScreens) window.NOInboxScreens.open("messenger-settings"); });
+      return b;
+    }
+    if (!S.conn.url) return null;
+    var a = h("a", "no-btn no-btn-primary", S.conn.label); a.setAttribute("href", S.conn.url);
+    return a;
+  }
+  /* A gate read refused for the hourly limit (combined page): asked again later, like the list itself. */
+  function gateAgain(res, mine) {
+    var st = S;
+    if (limited(res)) setTimeout(function () { if (S === st && mine === token) load(true); }, LIMITED);
   }
   /* Email Marketing: GET .../email/status/ comes first; {available:true} opens the page, a 404 or available false locks it like the 404 page. No conversation is read before. */
   function emailGate(mine, go) {
     D.call("GET", base() + "email/status/", null, true).then(function (res) {
       if (mine !== token || !S || res.status === 401) return;
       if (res.status === 404) { S.emailSt = null; S.state = "failed"; S.fail = { kind: "gone" }; redraw(); return; }
-      if (!res.ok || !res.data || typeof res.data !== "object") { S.state = "failed"; S.fail = failure(res); redraw(); return; }
+      if (!res.ok || !res.data || typeof res.data !== "object") { S.state = "failed"; S.fail = failure(res); redraw(); gateAgain(res, mine); return; }
       S.emailSt = res.data;
       if (!emailAvail(S.emailSt)) { S.state = "failed"; S.fail = { kind: "gone" }; redraw(); return; }
       go();
@@ -794,7 +925,7 @@
   function smsGate(mine, go) {
     D.call("GET", base() + "channels/", null, true).then(function (res) {
       if (mine !== token || !S || res.status === 401) return;
-      if (!res.ok || !res.data || typeof res.data !== "object") { reveal404(res); S.state = "failed"; S.fail = failure(res); redraw(); return; }
+      if (!res.ok || !res.data || typeof res.data !== "object") { reveal404(res); S.state = "failed"; S.fail = failure(res); redraw(); gateAgain(res, mine); return; }
       S.chat = res.data; S.chatFresh = true;
       if (!smsAvail(S.chat)) { revealSms(false); S.state = "failed"; S.fail = { kind: "gone" }; redraw(); return; }
       revealSms(true);
@@ -804,7 +935,20 @@
   function go(mine) {
     readFirst(sourcesFor(S.filter, S.status, MODE)).then(function (r) {
       if (mine !== token || !S || r.unauth) return;
-      if (!r.ok) { reveal404(r.fail); S.state = "failed"; S.fail = failure(r.fail); redraw(); return; }
+      S.switching = false;
+      var before = S.before; S.before = null;
+      if (!r.ok) {
+        if (limited(r.fail)) {
+          var st = S;
+          setTimeout(function () { if (S === st && mine === token) load(true); }, LIMITED);
+          if (before && before.token === mine) { /* Refresh: the rows and the filters they were read with */
+            Object.keys(before.rows).forEach(function (k) { S[k] = before.rows[k]; });
+            rebuild(); S.state = "ready"; S.fail = null; var th = byId("ib-tools-host"); if (th) th.removeAttribute("data-mode"); drawBody(); syncTabs();
+          }
+          if (S.state === "ready" && S.items.length) { D.toast("That did not work", msgOf(r.fail, "Please try again."), "error"); return; }
+        }
+        reveal404(r.fail); S.state = "failed"; S.fail = failure(r.fail); redraw(); return;
+      }
       ingest(r, false); holdFlush(); S.lsig = sigNow();
       S.state = stateFor(S.items); S.fail = null;
       if (r.conv) { takeUnread(r.conv); takeSmsUnread(r.conv); }
@@ -814,18 +958,23 @@
       if (r.src.conv) { if (S.chatFresh) { S.chatFresh = false; probeBulk(mine); } else loadChat(mine); }
     });
   }
+  /* The open conversation or New message screen goes with its channel: on a phone it would hide the channel button. */
+  function closeOpen() {
+    closeCompose(); if (S.sel && window.NOInboxComments) window.NOInboxComments.deselect();
+    S.sel = null; S.thread = null; S.tstate = ""; tload++; resetPane();
+  }
   function reveal404(res) { if (res && res.status === 404) reveal(false); }
   /* The chat's pause and limit, for the two banners. A site without the stored channels answers 404: no banner, nothing wrong. */
   function loadChat(mine) {
-    if (S && S.mode === "email") return; /* the email page has no chat banners and no texting switch */
+    if (S && (S.mode === "email" || S.mode === "messenger" || S.mode === "all")) return; /* email and Messenger have no chat banners and no texting switch; All has just read them (allGate) */
     D.call("GET", base() + "channels/", null, true).then(function (res) {
-      if (mine !== token || !S || res.status === 401) return;
+      if (mine !== token || !S || res.status === 401 || limited(res)) return;
       var was = smsAvail(S.chat);
       S.chat = res.ok && res.data && typeof res.data === "object" ? res.data : null;
       /* the Channel filter and the New text button depend on sms_available: the toolbar is built again when that changed */
       var now = smsAvail(S.chat);
       if (now !== was) { var th = byId("ib-tools-host"); if (th) th.removeAttribute("data-mode"); }
-      if (S.mode === "sms" && res.ok && !now) { revealSms(false); S.state = "failed"; S.fail = { kind: "gone" }; drawBody(); return; } /* the texts went away while the page was open: locked */
+      if (S.mode === "sms" && res.ok && !now) { revealSms(false); S.state = "failed"; S.fail = { kind: "gone" }; if (multi()) closeOpen(); redraw(); return; } /* the texts went away while the page was open: locked */
       if (now) revealSms(true);
       if (byId("ib-listbody")) drawList();
       probeBulk(mine);
@@ -900,16 +1049,19 @@
       return;
     }
     if (!isStored(item)) return;
-    item.unread = false; if (!isMkt(S.mode)) { NB.cn = Math.max(0, NB.cn - 1); badgeSum(); } if (channelOf(item) === "sms") setSmsBadge(Math.max(0, unreadNow("sms") - 1)); if (S.mode === "email") setEmailBadge(Math.max(0, unreadNow("email") - 1)); drawList();
+    item.unread = false; if (!isMkt(S.mode)) { NB.cn = Math.max(0, NB.cn - 1); badgeSum(); } if (channelOf(item) === "sms") setSmsBadge(Math.max(0, unreadNow("sms") - 1)); if (channelOf(item) === "email" && isMkt(S.mode)) setEmailBadge(Math.max(0, unreadNow("email") - 1)); if (channelOf(item) === "messenger" && isMkt(S.mode)) setMessengerBadge(Math.max(0, unreadNow("messenger") - 1)); drawList();
     D.call("POST", base() + "conversations/" + encodeURIComponent(ref) + "/read/", null, true).then(unreadSync, unreadSync); /* the server's own count settles the bubbles */
   }
   function fetchThread(silent) {
-    var mine = ++tload, ref = S.sel;
+    var mine = ++tload, ref = S.sel, n = ++asked;
     D.call("GET", base() + "conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
-      if (mine !== tload || !S || res.status === 401) return;
+      if (mine !== tload || !S || res.status === 401 || overtaken(n)) return;
+      if (res.ok) landed = n;
       if (!res.ok) {
         if (silent && S.thread) { D.toast("That did not work", msgOf(res, "We could not refresh this conversation."), "error"); return; }
-        S.tstate = "failed"; S.tfail = failure(res); drawThread(); return;
+        S.tstate = "failed"; S.tfail = failure(res); drawThread();
+        if (limited(res)) { var st = S; setTimeout(function () { if (S === st && mine === tload && S.tstate === "failed") fetchThread(false); }, LIMITED); }
+        return;
       }
       S.thread = res.data; S.tstate = "ready"; S.tfail = null; S.tsig = sigOf(res.data);
       drawThread();
@@ -943,6 +1095,7 @@
     var p = P[kind]; pollClear(kind);
     if (!pollOn()) return;
     var wait = Math.min(CAP, (L.live ? HEALTHY : EVERY[kind]) * Math.pow(2, p.fails));
+    if (p.slow) wait = Math.max(LIMITED, wait);
     p.t = setTimeout(function () { p.t = null; pollRun(kind); }, wait);
   }
   function pollStart() { P.epoch++; ["thread", "list"].forEach(function (k) { pollClear(k); P[k].fails = 0; P[k].busy = false; pollArm(k); }); }
@@ -960,7 +1113,10 @@
     function done(result) {
       if (epoch !== P.epoch) return; /* the view was left or opened again meanwhile */
       p.busy = false;
-      if (result === "ok") p.fails = 0; else if (result === "fail") p.fails++;
+      if (result && result.status === 429) { /* the read limit: said once, then asked slowly */
+        if (!P.thread.slow && !P.list.slow) D.toast("That did not work", msgOf(result, "Please try again."), "error");
+        p.slow = true; p.again = false;
+      } else if (result === "ok") { p.fails = 0; p.slow = false; } else if (result === "fail") p.fails++;
       if (p.again) { p.again = false; pollClear(kind); pollRun(kind); return; } /* a push came while this read ran: read once more */
       pollArm(kind);
     }
@@ -971,10 +1127,11 @@
   /* The open conversation. Returns false when there is nothing to read. */
   function pollThread(done) {
     if (!S.sel || S.tstate !== "ready" || !S.thread || S.sending) return false;
-    var st = S, ref = S.sel, seq = tload;
+    var st = S, ref = S.sel, seq = tload, n = ++asked;
     D.call("GET", base() + "conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
-      if (S !== st || seq !== tload || S.sel !== ref || res.status === 401) { done("skip"); return; }
-      if (!res.ok) { done("fail"); return; }
+      if (S !== st || seq !== tload || S.sel !== ref || res.status === 401 || overtaken(n)) { done("skip"); return; }
+      if (!res.ok) { done(limited(res) ? res : "fail"); return; }
+      landed = n;
       var sig = sigOf(res.data);
       if (sig !== S.tsig) {
         S.thread = res.data; S.tfail = null; S.tsig = sig;
@@ -990,7 +1147,7 @@
     var st = S, mine = token;
     readFirst(sourcesFor(S.filter, S.status, MODE)).then(function (r) {
       if (S !== st || mine !== token || r.unauth) { done("skip"); return; }
-      if (!r.ok) { done("fail"); return; }
+      if (!r.ok) { done(limited(r.fail) ? r.fail : "fail"); return; }
       if (r.conv) { takeUnread(r.conv); takeSmsUnread(r.conv); }
       var wasPool = S.pool, wasSt = S.stNext, wasCm = S.cmNext;
       ingest(r, true);
@@ -1094,6 +1251,9 @@
   function refreshAll(b) {
     busy(b, true);
     var st = S;
+    /* Combined page: what is shown now comes back if the read limit refuses the new read. */
+    if (COMB && st.state === "ready" && st.items.length) st.before = { rows: { pool: st.pool, stNext: st.stNext, cmNext: st.cmNext, ex: st.ex, q: st.q, qText: st.qText, sOpen: st.sOpen,
+      status: st.status, unread: st.unread, answered: st.answered, filter: st.filter } };
     st.pick = null; /* SMS-BULK-CLOSE (ClickUp z8uq9mrkhp): Refresh leaves select mode */
     if (st.qTimer !== null) { clearTimeout(st.qTimer); st.qTimer = null; }
     closeCompose();
@@ -1101,7 +1261,9 @@
     st.q = ""; st.qText = ""; st.sOpen = false; st.status = cycleDefault("status"); st.unread = cycleDefault("unread"); st.answered = cycleDefault("answered"); st.filter = "all"; st.listTop = 0;
     resetPane();
     var th = byId("ib-tools-host"); if (th) th.removeAttribute("data-mode"); /* the filter row is built again, with the search closed */
+    if (st.state !== "ready" && st.state !== "loading") st.before = null; /* a failed screen has nothing to put back */
     load(false);
+    if (st.before) st.before.token = token; /* only for the read this Refresh asked */
     syncTabs();
     setTimeout(function () { busy(b, false); }, 600);
   }
@@ -1147,7 +1309,7 @@
         S.notice = res.status === 0
           ? "We could not confirm it was sent. Press Try again: it will not be sent twice."
           : bad === "window_closed" || bad === "token_invalid" ? failTextOf(bad, channelOf(S.thread || { ref: ref })) : msgOf(res, "The reply could not be sent.");
-        drawThread(true); return;
+        drawThread(true); connRecheck(bad); return;
       }
       S.key = null;
       var state = res.data && res.data.state;
@@ -1164,11 +1326,42 @@
       }
       if (state === "sent") { S.drafts[ref] = ""; S.notice = null; say("Reply sent."); }
       else if (state === "sending") { S.notice = "Your reply is still being sent. Refresh in a moment to see it."; }
-      else { S.notice = failTextOf(code, channelOf(S.thread || { ref: ref })); S.drafts[ref] = text; }
+      else { S.notice = failTextOf(code, channelOf(S.thread || { ref: ref })); S.drafts[ref] = text; connRecheck(code); }
       drawThread(true);
       fetchThread(true);
     });
   }
+
+  /* What the combined Inbox's Messenger reply box (js/store-inbox-reply.js) asks of this page. Every answer is taken for the conversation it was sent on. */
+  var replyHooks = {
+    base: base, icon: function (name) { return icon(ICON[name]); }, note: NOTE_WINDOW, coarse: coarse, say: say, clock: clock, photo: function () { return bubbleText({ attachments: ["image"] }); },
+    failText: function (code) { return failTextOf(code, "messenger"); },
+    current: function () { return S ? S.sel : null; },
+    thread: function () { return S ? S.thread : null; },
+    draft: function (ref) { return S && has(S.drafts, ref) ? S.drafts[ref] : ""; },
+    setDraft: function (ref, v) { if (S) S.drafts[ref] = v; },
+    redraw: function () { if (S && S.sel) drawThread(false, true); },
+    pressed: function () { if (S && S.sel) drawThread(!coarse()); },
+    answered: function (ref, text) { if (S) markAnswered(ref, text); },
+    recheck: function (code) { if (S) connRecheck(code); },
+    closed: function (ref) {
+      if (!S) return;
+      S.items.forEach(function (i) { if (i.ref === ref) i.status = "closed"; });
+      if (S.thread && S.thread.ref === ref) { S.thread.status = "closed"; S.thread.reply = { open: false, reason: "closed" }; }
+      drawList();
+    },
+    /* the conversation is read again without taking the box, its text or the focus away */
+    reload: function (ref) {
+      var st = S, seq = tload, n = ++asked;
+      if (!st || st.sel !== ref) return;
+      D.call("GET", base() + "conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
+        if (S !== st || seq !== tload || S.sel !== ref || !res.ok || overtaken(n)) return;
+        landed = n;
+        S.thread = res.data; S.tstate = "ready"; S.tfail = null; S.tsig = sigOf(res.data);
+        drawThread(false, true);
+      });
+    }
+  };
 
   /* ---------- draw ---------- */
 
@@ -1180,8 +1373,12 @@
     drawBody();
   }
   function singlePane() {
-    var f = S.fail;
-    return S.state === "failed" && !!f && (f.kind === "gone" || f.kind === "limited");
+    return !multi() && S.state === "failed" && lockedOut(S.fail); /* with a channel button the card stays as it is, so another channel can be chosen */
+  }
+  function lockedOut(f) { return !!f && (f.kind === "gone" || f.kind === "limited"); }
+  function lockedBox(f) {
+    if (f.kind === "limited") return stateBox(ICON.warn, "The inbox is not open for you", f.message, null, true);
+    return stateBox(S.mode === "sms" ? ICON.sms : S.mode === "email" ? ICON.mail : ICON.chat, isMkt(S.mode) && S.mode !== "all" ? (S.mode === "email" ? "Email" : S.mode === "messenger" ? "Messenger" : "SMS") + " is not available yet" : "The inbox is not available yet", "It is not open for this site right now. Nothing is wrong with your account.");
   }
   /* After a list read: redraw only the list when the two panes are up, the whole body when the layout changes. */
   function redraw() { if (byId("ib-listbody") && !singlePane()) drawList(); else drawBody(); }
@@ -1204,8 +1401,7 @@
     if (singlePane()) {
       var one = pane(pageName(S.mode), ""), pb = h("div", "ib-pane-head"); pb.appendChild(h("h2", "ib-h", "Conversations"));
       add(one, pb);
-      if (f.kind === "gone") one.appendChild(stateBox(S.mode === "sms" ? ICON.sms : S.mode === "email" ? ICON.mail : ICON.chat, isMkt(S.mode) ? (S.mode === "email" ? "Email" : "SMS") + " is not available yet" : "The inbox is not available yet", "It is not open for this site right now. Nothing is wrong with your account."));
-      else one.appendChild(stateBox(ICON.warn, "The inbox is not open for you", f.message, null, true));
+      one.appendChild(lockedBox(f));
       wrap.appendChild(one); return;
     }
     var thost = h("div", "ib-tabs-host" + (paneOpen() ? " is-hide-phone" : "")); thost.setAttribute("id", "ib-tabs-host"); /* the channel tabs: the top of the page, beside the top-bar icons */
@@ -1219,7 +1415,7 @@
     var sn = settingsNode(); if (sn) wrap.appendChild(sn);
     syncPanels();
     syncTools();
-    if (S.sel) { drawContact(); drawThread(); } else if (S.composing) { if (S.mode === "email") emailCompose(true); else smsCompose(true); }
+    if (S.sel) { drawContact(); drawThread(); } else if (S.composing) { if (S.mode === "email" || (S.mode === "all" && S.composeKind === "email")) emailCompose(true); else smsCompose(true); }
     if (S.tab === "settings") startSettings(); else if (S.tab === "bulk" && S.site) mountBulk(); else if (S.tab === "schedule" && S.site) mountSchedule();
   }
   /* Only the panel of the chosen tab is visible: the list and thread (main), the Bulk SMS sends, or the settings card. */
@@ -1254,6 +1450,7 @@
     var p = pane("Conversations", "ib-listpane" + (paneOpen() ? " is-hide-phone" : "")); p.setAttribute("id", "ib-listpane");
     p.appendChild(h("h2", "sr-only", "Conversations"));
     var head = h("div", "ib-lhead"); head.setAttribute("id", "ib-lhead"); p.appendChild(head);
+    if (multi()) { var line = h("p", "cb-only"); line.setAttribute("id", "cb-only"); line.hidden = true; p.appendChild(line); }
     var body = h("div", "ib-listbody"); body.setAttribute("id", "ib-listbody"); p.appendChild(body);
     fillList(body);
     return p;
@@ -1263,12 +1460,20 @@
     body.classList.toggle("ib-picking", !!S.pick && pickAllowed()); /* SMS-BULK-CLOSE: room under the list for the bar on a phone */
     syncTools();
     if (S.state === "loading") { body.appendChild(h("p", "pm-meta ib-loading", "Loading your conversations…")); return; }
+    paintLine();
+    if (S.state === "empty" && S.mode === "all") {
+      if (S.conn) body.appendChild(banner("", S.conn.text, connLink()));
+      body.appendChild(stateBox(ICON.chat, "No messages yet", "When a customer messages your store, the conversation will show up here. Press Refresh to check again.")); return;
+    }
     if (S.state === "empty" && S.mode === "email") { body.appendChild(stateBox(ICON.mail, "No emails yet", "When a customer emails your store, the conversation will show up here. Press Refresh to check again.")); return; }
+    if (S.state === "empty" && S.mode === "messenger" && S.conn) { var link = connLink(); body.appendChild(stateBox(ICON.chat, "Facebook Messenger", S.conn.text, link ? [link] : null)); return; }
+    if (S.state === "empty" && S.mode === "messenger") { body.appendChild(stateBox(ICON.chat, "No messages yet", "When a customer messages your Facebook Page, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "empty" && S.mode === "sms") { body.appendChild(stateBox(ICON.sms, "No messages yet", "When a customer replies to your text, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "empty") { body.appendChild(stateBox(ICON.chat, "No messages yet", "When a customer messages your Facebook Page, writes in your website chat or sends your contact form, the conversation will show up here. Press Refresh to check again.")); return; }
+    if (S.state === "failed" && lockedOut(S.fail)) { body.appendChild(lockedBox(S.fail)); return; } /* a channel of the combined list that closed */
     if (S.state === "failed") {
       body.appendChild(stateBox(ICON.warn, "We couldn't load your conversations",
-        "Your messages are safe. The inbox did not answer just now. Wait a moment, then press Refresh.",
+        (S.fail && S.fail.kind === "busy" && S.fail.message) || "Your messages are safe. The inbox did not answer just now. Wait a moment, then press Refresh.",
         [btn("Try again", "primary", function (b) { busy(b, true); load(false); }, ICON.refresh)], true));
       return;
     }
@@ -1276,7 +1481,7 @@
     var shown = filterItems(S.items, S.filter), canMore = !!nextSource(S.pool, S.more);
     if (!shown.length) {
       if (S.pick) { S.pick = null; pickPaint(); } /* nothing left to select */
-      var none = h("p", "ib-empty-filter", S.q ? "No conversations match \u201C" + S.q + "\u201D." : S.status === "closed" || S.unread || S.answered ? "No conversations match." : S.filter === "fbcomment" ? "No comments yet." : "No conversations in this channel yet."); none.setAttribute("role", "status");
+      var none = h("p", "ib-empty-filter", S.q ? "No conversations match \u201C" + S.q + "\u201D." : COMB && S.unread === "1" && !S.answered && S.status !== "closed" ? "No unread conversations." : S.status === "closed" || S.unread || S.answered ? "No conversations match." : S.filter === "fbcomment" ? "No comments yet." : "No conversations in this channel yet."); none.setAttribute("role", "status");
       body.appendChild(none);
       if (canMore) { var moreEmpty = btn("Show more conversations", "ghost", loadMore); moreEmpty.classList.add("ib-more"); body.appendChild(moreEmpty); }
       return;
@@ -1334,7 +1539,7 @@
   function channelBadge(channel) {
     var c = CHANNEL[channel]; if (!c) return null;
     var b = h("span", "ib-ch");
-    b.appendChild(icon(ICON[c.icon]));
+    b.appendChild(icon(chIcon(channel, ICON[c.icon])));
     b.appendChild(document.createTextNode(c.label));
     if (c.full) { b.setAttribute("aria-label", c.full); b.setAttribute("title", c.full); } /* the short label is shown; the full name stays for screen readers and the tooltip */
     return b;
@@ -1343,7 +1548,7 @@
   function channelDot(channel) {
     var c = CHANNEL[channel]; if (!c) return null;
     var d = h("span", "ib-cdot ib-cdot-" + channel); d.setAttribute("title", c.full || c.label);
-    d.appendChild(icon(ICON[c.icon])); d.appendChild(h("span", "sr-only", c.label));
+    d.appendChild(icon(chIcon(channel, ICON[c.icon]))); d.appendChild(h("span", "sr-only", c.label));
     return d;
   }
   /* The toolbar above the card (Meta Business Inbox layout, ClickUp z8uq9mj6ch): the channel TABS at the left, New SMS and Bulk SMS at the
@@ -1352,8 +1557,8 @@
      while the rows change. The toolbar goes while a conversation is open on a phone. */
   function syncTools() {
     var host = byId("ib-tools-host"); if (!host || !S) return;
-    var mode = S.state === "ready" ? "full" : S.state === "empty" ? "lite" : "none";
-    var key = mode + "|" + S.tab + "|" + (S.bulk ? "b" : "") + "|" + (SMS && SMS.util.available(S.chat) ? "s" : "") + (S.mode === "email" && emailAvail(S.emailSt) ? "e" : "");
+    var mode = S.state === "ready" || (S.switching && S.state === "loading") ? "full" : S.state === "empty" || (S.state === "failed" && multi()) ? "lite" : "none"; /* lite keeps the channel button: a failed channel must still be left */
+    var key = (COMB ? S.mode + "|" : "") + mode + "|" + S.tab + "|" + (S.bulk ? "b" : "") + "|" + (SMS && SMS.util.available(S.chat) ? "s" : "") + (S.mode === "email" && emailAvail(S.emailSt) ? "e" : "");
     if (host.getAttribute("data-mode") === mode && host.getAttribute("data-key") === key) return;
     clear(host); host.setAttribute("data-mode", mode); host.setAttribute("data-key", key); purgeTips();
     /* SMS Marketing on a phone: the right pane is hidden until something is chosen, so Send New SMS also sits at the top of the list (it hides from 900 px up). */
@@ -1369,7 +1574,11 @@
       }
     }
     var lh = byId("ib-lhead");
-    if (lh) { clear(lh); if (mode === "full") add(lh, filterBar()); else if (mode === "lite") add(lh, liteBar()); }
+    if (lh) {
+      var held = document.activeElement && document.activeElement.id === "ib-b-channel";
+      clear(lh); if (mode === "full") add(lh, filterBar()); else if (mode === "lite") add(lh, liteBar());
+      var cb = held ? byId("ib-b-channel") : null; if (cb && cb.focus) { try { cb.focus({ preventScroll: true }); } catch (e) { cb.focus(); } } /* a press keeps the focus on the button */
+    }
   }
   /* The page's tabs. Inbox page: one tab per channel (tabsFor, the same filter value the Channel dropdown set), then Settings. SMS Marketing page:
      Inbox | Bulk SMS | Settings (Bulk SMS only while the bulk probe says it is there). */
@@ -1432,9 +1641,10 @@
   /* Removes the tips of buttons that were replaced (the toolbar is rebuilt), so none leak onto the body. */
   function purgeTips(id) {
     var b = APP(); if (!b || !b.children) return;
-    Array.prototype.slice.call(b.children).forEach(function (n) { if (n.classList && n.classList.contains("ib-ftip") && (!id || n.id === id)) { if (TIP.close) { var c = TIP.close; TIP.close = null; c(); } b.removeChild(n); } });
+    Array.prototype.slice.call(b.children).forEach(function (n) { if (n.classList && n.classList.contains("ib-ftip") && (id ? n.id === id : String(n.id).indexOf("cb-h-") !== 0)) { if (TIP.close) { var c = TIP.close; TIP.close = null; c(); } b.removeChild(n); } });
   }
-  function attachTip(btnEl, host) {
+  /* opts (the combined Inbox's header icons, ClickUp z8uq9n1kk7): quiet() keeps the tip shut while their menu or a popup is open, and the clamp leaves out a classic scrollbar. */
+  function attachTip(btnEl, host, opts) {
     var tip = h("span", "cm-tip cm-tip-b ib-ftip"), id = (btnEl.getAttribute("id") || "ib-t") + "-tip", timer = null, touchTap = false, wasOpen = false, held = false, heldT = null;
     tip.setAttribute("id", id); tip.setAttribute("role", "tooltip"); btnEl.setAttribute("aria-describedby", id);
     /* The tip lives on the body, never inside the filter row: that row has a transform (so position: fixed would resolve against it) and clips its overflow. */
@@ -1444,7 +1654,7 @@
       if (!btnEl.getBoundingClientRect) return;
       /* Centred on the button, above it with the arrow pointing down; below it with the arrow pointing up when there is no room above. A clamp to
          the viewport moves the bubble, never the arrow: the arrow (--ax) stays over the button's centre. */
-      var r = btnEl.getBoundingClientRect(), w = tip.offsetWidth || 160, hg = tip.offsetHeight || 34, vw = window.innerWidth || 375;
+      var r = btnEl.getBoundingClientRect(), w = tip.offsetWidth || 160, hg = tip.offsetHeight || 34, vw = (opts && document.documentElement && document.documentElement.clientWidth) || window.innerWidth || 375;
       var cx = r.left + (r.width || 0) / 2, left = Math.round(Math.max(8, Math.min(cx - w / 2, vw - w - 8))), above = r.top - hg - 10 >= 8;
       tip.style.top = Math.round(above ? r.top - hg - 10 : r.bottom + 10) + "px"; tip.style.left = left + "px";
       tip.classList.toggle("is-above", above); tip.classList.toggle("is-below", !above);
@@ -1462,6 +1672,7 @@
     function onScroll(e) { var t = e && e.target; if (held || (t && t.id === "ib-listbody")) return; shut(); } /* the list reload resets the list scroll: not a user scroll, the tip stays */
     function open() {
       if (timer) { clearTimeout(timer); timer = null; }
+      if (opts && opts.quiet && opts.quiet()) return;
       if (TIP.close && TIP.close !== shut) TIP.close();
       refresh(); tip.classList.add("is-open"); TIP.close = shut; place();
       if (document.addEventListener) { document.addEventListener("click", outside); document.addEventListener("scroll", onScroll, true); }
@@ -1509,15 +1720,54 @@
   }
   /* "Send New SMS" (SMS Marketing page, Coach Ed 2026-11-24): the call to action of the empty right pane, and on a phone also at the top of the list (the right pane is
      hidden there until something is chosen). Only while the API says the Text (SMS) feature is there. The top-right New SMS and Bulk SMS buttons are gone. */
+  function canSms() { return !!SMS && !!S && SMS.util.available(S.chat) && (!COMB || COMB.channels.indexOf("sms") >= 0); }
+  function canEmail() { return !!EMAIL && !!S && emailAvail(S.emailSt) && (!COMB || COMB.channels.indexOf("email") >= 0); }
+  /* All: "New message" with SMS and Email, or the one of them that is open. Messenger starts no conversation. */
+  function newMessageButton(id) {
+    var wrap = h("span", "ib-combo cb-menu"), b = h("button", "no-btn no-btn-primary ib-nt", "New message"), panel = null;
+    b.setAttribute("type", "button"); b.setAttribute("id", id); b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
+    b.appendChild(icon("M6 9l6 6 6-6")); wrap.appendChild(b);
+    function outside(e) { if (e && e.target && wrap.contains && wrap.contains(e.target)) return; shut(); }
+    function shut(back) {
+      if (!panel) return;
+      wrap.removeChild(panel); panel = null; wrap.classList.remove("is-open"); b.setAttribute("aria-expanded", "false");
+      if (document.removeEventListener) document.removeEventListener("click", outside);
+      if (back && b.focus) b.focus();
+    }
+    b.addEventListener("click", function () {
+      if (panel) { shut(); return; }
+      panel = h("div", "ib-combo-panel"); panel.setAttribute("role", "menu"); panel.setAttribute("id", id + "-menu");
+      var items = [["SMS", ICON.sms, smsCompose], ["Email", COMB_ICON.email, emailCompose]].map(function (r) {
+        var o = h("button", "ib-combo-opt"); o.setAttribute("type", "button"); o.setAttribute("role", "menuitem");
+        o.appendChild(icon(r[1])); o.appendChild(document.createTextNode(r[0]));
+        o.addEventListener("click", function () { shut(); if (S) r[2](false); });
+        panel.appendChild(o); return o;
+      });
+      wrap.appendChild(panel); wrap.classList.add("is-open"); b.setAttribute("aria-expanded", "true");
+      if (document.addEventListener) document.addEventListener("click", outside);
+      items[0].focus();
+    });
+    wrap.addEventListener("keydown", function (e) {
+      if (!panel) return;
+      if (e.key === "Escape") { e.preventDefault(); shut(true); return; }
+      if (e.key === "Tab") { shut(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      var items = Array.prototype.slice.call(panel.children), i = items.indexOf(document.activeElement), n = items.length;
+      items[(i + (e.key === "ArrowDown" ? 1 : n - 1) + n) % n].focus();
+    });
+    return wrap;
+  }
   function newTextButton(id) {
-    if (S && S.mode === "email") {
+    if (S && S.mode === "all" && canSms() && canEmail()) return newMessageButton(id || "ib-newtext-btn");
+    if (S && (S.mode === "email" || (S.mode === "all" && canEmail()))) {
       if (!EMAIL || !emailAvail(S.emailSt)) return null;
       var e = h("button", "no-btn no-btn-primary ib-nt"); e.setAttribute("type", "button"); e.setAttribute("id", id || "ib-newtext-btn");
-      e.appendChild(icon(ICON.mail)); e.appendChild(document.createTextNode("New email"));
+      e.appendChild(icon(chIcon("email", ICON.mail))); e.appendChild(document.createTextNode("New email"));
       e.addEventListener("click", function () { if (!S) return; if (S.tab !== "") goTab(""); if (S) emailCompose(false); });
       return e;
     }
-    if (!SMS || !S || S.mode !== "sms" || !SMS.util.available(S.chat)) return null;
+    if (!SMS || !S || (S.mode !== "sms" && S.mode !== "all") || !SMS.util.available(S.chat) || (S.mode === "all" && !canSms())) return null;
     var b = h("button", "no-btn no-btn-primary ib-nt"); b.setAttribute("type", "button"); b.setAttribute("id", id || "ib-newtext-btn");
     b.appendChild(icon(ICON.sms)); b.appendChild(document.createTextNode("Send New SMS"));
     b.addEventListener("click", function () { if (!S) return; if (S.tab !== "") goTab(""); if (S) smsCompose(false); });
@@ -1525,6 +1775,14 @@
   }
   /* What the right pane shows when nothing is chosen: the SMS page invites a new text, the Inbox says to choose a conversation. */
   function emptyBox() {
+    if (S && S.mode === "all") {
+      var nb = newTextButton("ib-newtext-btn");
+      var start = !S.items.length && S.state === "empty" && canSms() && canEmail();
+      var all = start ? stateBox(ICON.chat, "Start a conversation", "Send a new SMS or email.", [nb])
+        : stateBox(ICON.chat, "Choose a conversation", "Pick a customer on the left to read the messages and reply.", nb ? [nb] : null);
+      all.setAttribute("data-empty", allEmpty());
+      return all;
+    }
     if (S && S.mode === "email") {
       var eb = newTextButton("ib-newtext-btn");
       var ebox = stateBox(ICON.mail, "Email your members", "Pick a conversation on the left to read and reply.", eb ? [eb] : null);
@@ -1541,13 +1799,14 @@
     one.setAttribute("data-empty", "inbox");
     return one;
   }
+  function allEmpty() { return "all-" + (canSms() ? "s" : "") + (canEmail() ? "e" : "") + (!S.items.length && S.state === "empty" ? "0" : ""); }
   /* The empty right pane is drawn before the channels answer; once they say whether texts are there, the call to action is added (or taken away). */
   function syncEmptyPane() {
     var t = byId("ib-threadpane");
     if (!t || !S || S.tab !== "" || paneOpen() || !t.firstChild || !t.firstChild.getAttribute) return;
     var have = t.firstChild.getAttribute("data-empty");
     if (!have) return;
-    var want = S.mode === "email" ? (EMAIL && emailAvail(S.emailSt) ? "email-cta" : "email") : S.mode !== "sms" ? "inbox" : SMS && SMS.util.available(S.chat) ? "sms-cta" : "sms";
+    var want = S.mode === "all" ? allEmpty() : S.mode === "email" ? (EMAIL && emailAvail(S.emailSt) ? "email-cta" : "email") : S.mode !== "sms" ? "inbox" : SMS && SMS.util.available(S.chat) ? "sms-cta" : "sms";
     if (have !== want) resetPane();
   }
   /* The New text screen (inbox-sms.js) in the right pane; closeCompose() puts the pane back. */
@@ -1557,7 +1816,7 @@
     var host = byId("ib-threadpane"); if (!host) return;
     if (again && S.composing && S.composing.stop) S.composing.stop();
     if (!again) { closeCompose(); if (S.sel) { S.sel = null; S.thread = null; S.tstate = ""; tload++; if (window.NOInboxComments) window.NOInboxComments.deselect(); } }
-    S.composing = true;
+    S.composing = true; S.composeKind = "sms";
     var handle = SMS.compose(host, {
       D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, icon: icon, combo: combo, newKey: newKey, site: S.site, say: say, home: pageName(S.mode),
       back: function () { closeCompose(); resetPane(); drawList(); },
@@ -1573,7 +1832,7 @@
     var host = byId("ib-threadpane"); if (!host) return;
     if (again && S.composing && S.composing.stop) S.composing.stop();
     if (!again) { closeCompose(); if (S.sel) { S.sel = null; S.thread = null; S.tstate = ""; tload++; if (window.NOInboxComments) window.NOInboxComments.deselect(); } }
-    S.composing = true;
+    S.composing = true; S.composeKind = "email";
     var handle = EMAIL.compose(host, {
       D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, icon: icon, combo: combo, newKey: newKey, site: S.site, say: say, home: pageName(S.mode),
       back: function () { closeCompose(); resetPane(); drawList(); },
@@ -1600,6 +1859,7 @@
   function liteBar() {
     var wrap = h("div", "ib-fbar"), row = h("div", "ib-frow");
     row.setAttribute("role", "group"); row.setAttribute("aria-label", "Refresh");
+    if (multi()) { var mb = channelButton(); row.appendChild(mb); attachTip(mb, row); } /* an empty channel must still be left */
     var lb = refreshButton(); row.appendChild(lb); attachTip(lb, row); wrap.appendChild(row);
     return wrap;
   }
@@ -1612,8 +1872,9 @@
     row.setAttribute("role", "group"); row.setAttribute("aria-label", "Filters"); row.setAttribute("id", "ib-frow");
     var sb = h("button", "ib-fbtn"); sb.setAttribute("type", "button"); sb.setAttribute("id", "ib-b-search"); sb.setAttribute("aria-expanded", "false"); sb.appendChild(icon(ICON.search));
     paintSearchBtn(sb); row.appendChild(sb); attachTip(sb, row);
+    if (multi()) { var mb = channelButton(); row.appendChild(mb); attachTip(mb, row); }
     CYCLES.forEach(function (c) { var b = cycleButton(c); row.appendChild(b); attachTip(b, row); });
-    if (pickAllowed()) { row.classList.add("ib-has-select"); var kb = selectButton(); row.appendChild(kb); attachTip(kb, row); } /* SMS-BULK-CLOSE */
+    if (!multi() && pickAllowed()) { row.classList.add("ib-has-select"); var kb = selectButton(); row.appendChild(kb); attachTip(kb, row); } /* SMS-BULK-CLOSE */
     var rb = refreshButton(); row.appendChild(rb); attachTip(rb, row);
     var field = h("div", "ib-search"), lab = h("label", "pm-label sr-only", "Search"); lab.setAttribute("for", "ib-q");
     var box = h("div", "ib-sbox ib-qs"), mag = icon(ICON.search, "ib-si"); /* the Products search box: the magnifier inside */
@@ -1681,13 +1942,14 @@
       say(!next.q && next.status !== "closed" && !next.unread && !next.answered && next.filter === "all" ? "Conversations loaded." : S.items.length ? "Search results loaded." : "No conversations match.");
     });
   }
-  /* The banner above the list: at most one chat banner (the daily limit first, else a pause). */
+  /* The banner above the list: at most one chat banner (the daily limit first, else a pause); on the Messenger tab, the connection notice. */
   function bannerBox() {
     var rows = [], cb = chatBanner(S.chat, new Date());
     if (cb && cb.kind === "limit") rows.push(banner(BANNER_LIMIT[0], BANNER_LIMIT[1], null));
     else if (cb) {
       rows.push(banner("Website chat is paused until " + whenText(cb.until, new Date()) + ".", " Visitors see that chat is not available and are pointed to the contact form.", null)); /* resuming is a setting: it stays on the dash */
     }
+    if ((S.mode === "messenger" || S.mode === "all") && S.conn) rows.push(banner("", S.conn.text, connLink()));
     if (!rows.length) return null;
     var wrap = h("div", "ib-banners");
     rows.forEach(function (r) { wrap.appendChild(r); });
@@ -2032,6 +2294,9 @@
     var run = function () {
       var root = byId("ib-root"); if (!root || !root.getBoundingClientRect || typeof window.scrollBy !== "function") return;
       var r = root.getBoundingClientRect();
+      /* combined Inbox: on a phone the card's top, header icons included, goes under the page header */
+      var card = isPhone() && COMB && document.querySelector ? document.querySelector(".phq-store") : null;
+      if (card) { var cy = card.getBoundingClientRect().top - headBottom() - 4; if (Math.abs(cy) > 1) window.scrollBy(0, cy); return; }
       if (isPhone()) { var dy = r.top - headBottom() - 4; if (Math.abs(dy) > 1) window.scrollBy(0, dy); return; }
       var bar = document.querySelector ? document.querySelector(".mbn") : null, vv = window.visualViewport;
       var viewH = (vv && vv.height) || window.innerHeight || 0, barH = bar && bar.getBoundingClientRect ? bar.getBoundingClientRect().height : 0;
@@ -2075,9 +2340,10 @@
     var ord = ordered(Array.isArray(t.messages) ? t.messages : []), seenMsg = null;
     ord.forEach(function (m) { if (m.direction === "out" && m.delivery_state === "seen") seenMsg = m; });
     var list = ord.map(function (m) {
-      return { out: m.direction === "out", text: bubbleText(m), subject: channel === "email" && typeof m.subject === "string" ? m.subject.trim().slice(0, 300) : "", at: m.at, chip: chipFor(channel, m, codes[m.id], m === seenMsg), tag: channel === "email" && m.direction === "in" && /^Subject: /.test(m.text || "") ? "Contact form" : "" };
+      return { id: m.id, out: m.direction === "out", text: bubbleText(m), subject: channel === "email" && typeof m.subject === "string" ? m.subject.trim().slice(0, 300) : "", at: m.at, chip: chipFor(channel, m, codes[m.id], m === seenMsg), tag: channel === "email" && m.direction === "in" && /^Subject: /.test(m.text || "") ? "Contact form" : "" };
     });
-    var lastDay = "";
+    var lastDay = "", drawn = {};
+    var mr = COMB && channel === "messenger" ? window.NOMessengerReply : null; /* combined Inbox: pictures, states and the reply box of a Messenger conversation */
     list.forEach(function (m, idx) {
       var d = validDate(m.at), key = d ? dayKey(d) : "";
       if (key && key !== lastDay) { lastDay = key; msgs.appendChild(h("div", "ib-day", dayLabel(m.at, now))); }
@@ -2092,8 +2358,10 @@
       bub.appendChild(document.createTextNode(m.text));
       add(row, bub, same && !m.tag && !m.chip ? null : meta);
       msgs.appendChild(row);
+      drawn[m.id] = { row: row, bub: bub };
     });
-    if (!list.length) msgs.appendChild(h("p", "pm-meta", "No messages to show."));
+    if (mr) mr.thread(replyHooks, msgs, drawn, t);
+    if (!msgs.childNodes.length) msgs.appendChild(h("p", "pm-meta", "No messages to show."));
     p.appendChild(msgs);
     var smsInfo = channel === "sms" && SMS ? smsInfoOf(t) : null;
     p.appendChild(replyBox(name, !closed && !(smsInfo && smsInfo.off), focusBox, windowClosed(channel, t), channel === "messenger" ? windowNotice(t, now) : "", smsInfo, channel));
@@ -2138,6 +2406,7 @@
     return n;
   }
   function replyBox(name, open, focusBox, windowOff, winNote, sms, channel) {
+    if (open && COMB && channel === "messenger" && window.NOMessengerReply) return window.NOMessengerReply.box(replyHooks, { name: name, thread: S.thread, windowOff: windowOff, winNote: winNote, focusBox: focusBox });
     var MAXL = sms && sms.max ? sms.max : MAX; /* a text's room is the server's max_length (SMS.util), no prefix */
     var wrap = h("div", "ib-reply" + (open ? "" : " is-closed"));
     var lab = h("label", "pm-label sr-only", open ? "Reply to " + name : "Reply"); lab.setAttribute("for", "ib-rb");
@@ -2210,7 +2479,7 @@
     if (window.addEventListener) window.addEventListener("focus", function () { pollKick(); if (S) streamOpen(); });
   })();
 
-  window.NOStoreInbox = { show: show, hide: hide, probe: probe, setTab: setTab,
+  window.NOStoreInbox = { show: show, hide: hide, probe: probe, setTab: setTab, setMode: setMode, tip: attachTip,
     util: { dayKey: dayKey, listTime: listTime, dayLabel: dayLabel, whenText: whenText, initialsOf: initialsOf, ordered: ordered, bubbleText: bubbleText,
       newKey: newKey, failure: failure, channelOf: channelOf, filterItems: filterItems, withoutHeld: withoutHeld, leavesList: leavesList, chipFor: chipFor,
       failCodes: failCodes, failTextOf: failTextOf, chatBanner: chatBanner, windowClosed: windowClosed,

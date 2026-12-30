@@ -174,6 +174,14 @@
     if (!S) return;
     if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; }
     if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
+    if (S.lim) S.lim.stop();
+  }
+  /* The combined page's read limit (null for every other store): the server's words with Try again, and `again` by itself a minute later. */
+  function limitKeeper() { return window.NOInboxLimit ? window.NOInboxLimit.keeper() : null; }
+  function limitedBox(root, words, again) {
+    var one = h("section", "ib-pane"), box = h("div", "ib-state ib-err"); box.setAttribute("role", "alert");
+    add(box, h("p", "", words));
+    var ac = h("div", "ib-actions"); ac.appendChild(btn("Try again", "primary", again)); add(one, box, ac); wrapIn(root).appendChild(one);
   }
   function ui(host) {
     return { D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, icon: icon, combo: combo, newKey: newKey, site: SITE, say: say, schedulePath: tabPath("schedule"),
@@ -230,6 +238,7 @@
     if (S.tab === "settings") { drawSettings(root); return; }
     /* Bulk SMS and Schedule SMS ask the bulk probe first (GET inquiries/sms/bulk/status/: a 404 is "not open") */
     if (S.probe === undefined) { wrapIn(root).appendChild(h("p", "sms-boot", "Loading…")); probe(); return; }
+    if (S.probe === "limited") { var st = S, again = function () { if (S !== st || st.probe !== "limited") return; st.probe = undefined; draw(); }; limitedBox(root, st.why, again); if (st.lim) st.lim.later("screen", again); return; }
     if (S.probe === "down") { failed(root, labelOf(S.tab), function () { S.probe = undefined; draw(); }); return; }
     if (S.probe === false) { unavailable(root, labelOf(S.tab)); return; }
     var w = wrapIn(root);
@@ -238,7 +247,11 @@
   }
   function probe() {
     var st = S;
-    BULK.probe(D, SITE).then(function (r) { if (S !== st) return; st.probe = !!r; draw(); }, function () { if (S !== st) return; st.probe = "down"; draw(); });
+    BULK.probe(D, SITE, st.lim && st.lim.hit).then(function (r) {
+      if (S !== st) return;
+      if (r && r.limited) { st.probe = "limited"; st.why = st.lim.words(r.limited); } else st.probe = !!r;
+      draw();
+    }, function () { if (S !== st) return; st.probe = "down"; draw(); });
   }
 
   /* Settings: the store's text switch (GET inquiries/channels: sms_available, sms_enabled; PATCH it -> inquiries/channels/update). 404 or sms_available false: not open for this store. */
@@ -249,6 +262,10 @@
       if (S !== st || st.tab !== "settings") return;
       clear(root);
       if (res.status === 404) { unavailable(root, "SMS Marketing"); return; }
+      if (st.lim && st.lim.hit(res)) {
+        var again = function () { if (S === st && st.tab === "settings") draw(); };
+        limitedBox(root, st.lim.words(res), again); st.lim.later("screen", again); return;
+      }
       if (!res.ok || !res.data || typeof res.data !== "object") { failed(root, "Settings", function () { draw(); }); return; }
       if (res.data.sms_available !== true) { unavailable(root, "SMS Marketing"); return; }
       settingsCard(root, res.data.sms_enabled === true);
@@ -413,11 +430,20 @@
   }
   function phoneCard() {
     var t = sCard("Your store’s phone", ["neutral", "Loading"]), card = t.card, body = h("div", "ss-phone-body");
+    var mine = S, shown = false;
     card.appendChild(body);
     function setChip(c, text) { if (t.chip) { t.chip.className = "chip chip-" + c; t.chip.textContent = text; } }
-    function load() {
-      clear(body); setChip("neutral", "Loading"); body.appendChild(h("p", "ss-meta", "Loading your store’s phone…"));
+    function load(pressed) {
+      /* on the combined page a phone already shown stays until the new read answers */
+      if (!(mine.lim && shown)) { clear(body); setChip("neutral", "Loading"); body.appendChild(h("p", "ss-meta", "Loading your store’s phone…")); }
       D.call("GET", "/sites/" + SITE + "/sms-gateway/", null, true).then(function (res) {
+        if (mine.lim && mine.lim.hit(res)) {
+          mine.lim.later("phone", function () { if (S === mine && mine.tab === "settings") load(pressed); });
+          if (shown) { busy(pressed, false); mine.lim.say(res); return; }
+          clear(body); body.appendChild(h("p", "ss-meta", mine.lim.words(res))); body.appendChild(btn("Try again", "ghost", load)); return;
+        }
+        if (mine.lim) mine.lim.ok("phone");
+        shown = false;
         clear(body);
         if (res.status === 404) { setChip("neutral", "Not available"); body.appendChild(h("p", "ss-meta", "Your store’s phone is not open for your store right now. Nothing is wrong with your account.")); return; }
         if (res.status === 403 || !res.ok || !res.data || typeof res.data !== "object") {
@@ -426,6 +452,7 @@
           if (res.status !== 403) body.appendChild(btn("Try again", "ghost", load));
           return;
         }
+        shown = true;
         var d = res.data, device = d.device && typeof d.device === "object" ? d.device : null, key = gwState(device), st = GW_STATES[key], when = device ? gwAgo(device.last_poll_at) : "";
         setChip(st[0], st[1]);
         body.appendChild(h("p", "ss-lead", "Your store’s texts go out from your own Android phone and SIM, through your own carrier. Install the NegosyoOnline SMS Gateway app (the steps are below), pair it here, and keep it on and online."));
@@ -441,7 +468,7 @@
         var acts = h("div", "ss-actions");
         if (key === "no_phone" || key === "disabled") { var pair = btn("Pair my phone", "primary", function () { gwPair(load); }); pair.setAttribute("id", "ss-pair"); acts.appendChild(pair); }
         else { var rot = btn("Rotate token", "ghost", function () { gwRotate(d.step_up, load); }); rot.setAttribute("id", "ss-rotate"); var dis = btn("Disable phone", "ghost", function () { gwDisable(load); }); dis.setAttribute("id", "ss-disable"); add(acts, rot, dis); }
-        acts.appendChild(btn("Refresh", "ghost", function (b) { busy(b, true); load(); }));
+        acts.appendChild(btn("Refresh", "ghost", function (b) { busy(b, true); load(b); }));
         body.appendChild(acts);
       });
     }
@@ -490,7 +517,7 @@
   }
   function show(tab) {
     if (!BULK || !SCHED) return;
-    S = { tab: normTab(tab), probe: undefined, bulkTab: null, schedTab: null, btns: [] };
+    S = { tab: normTab(tab), probe: undefined, bulkTab: null, schedTab: null, btns: [], lim: limitKeeper() };
     draw();
   }
   function hide() { stopScreens(); S = null; var root = byId("ib-root"); if (root) clear(root); var th = byId("ss-tabs"); if (th) clear(th); say(""); }

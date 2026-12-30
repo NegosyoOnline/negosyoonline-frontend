@@ -1171,6 +1171,45 @@ test("latest post: read after connecting a Page from the picker", async () => {
   assert.match(lp(d).textContent, /Fresh stocks/);
 });
 
+/* Page A, then Page B, in one session. The card offers no such path (after Disconnect, Connect leaves for Facebook and the page
+   starts afresh), so the first picker's own Connect button is kept and pressed again: it runs the same connectPage. */
+async function onPageA() {
+  const d = boot({ channels: CH_OFF, messenger: M_UNSET, pages: PAGES, latest: post({ text: "Post of page A" }), locSearch: "?messenger=pick" });
+  await d.openSettings();
+  const pick = d.$("ibs-m-page-sel"), go = d.$("ibs-m-go");
+  const connect = async (id) => { pick.value = id; pick.fire("change"); await d.click(go); };
+  return { d, connect };
+}
+const disconnectPage = async (d) => { await d.click(d.$("ibs-m-disconnect")); await d.click(d.$("ibs-m-yes")); };
+const postB = () => post({ text: "Post of page B" });
+
+test("latest post: another Page connected after a disconnect is read again and shows its own post", async () => {
+  const { d, connect } = await onPageA();
+  await connect(PAGES[0].id);
+  assert.match(lp(d).textContent, /Post of page A/);
+  await disconnectPage(d);
+  d.s.latest = postB();
+  await connect(PAGES[1].id);
+  assert.equal(d.$("ibs-m-page").textContent, PAGES[1].name);
+  assert.equal(d.calls.filter((c) => c.path === LATEST).length, 2);
+  assert.match(lp(d).textContent, /Post of page B/);
+  assert.doesNotMatch(d.text("ibs-root"), /Post of page A/);
+});
+
+test("latest post: the first Page's answer, arriving after another Page is connected, never shows", async () => {
+  const { d, connect } = await onPageA();
+  const release = held(d); /* holds the first latest-post read only */
+  await connect(PAGES[0].id);
+  assert.ok(hiddenBlock(d));
+  await disconnectPage(d);
+  d.s.latest = postB();
+  await connect(PAGES[1].id);
+  assert.match(lp(d).textContent, /Post of page B/);
+  await release();
+  assert.match(lp(d).textContent, /Post of page B/);
+  assert.doesNotMatch(d.text("ibs-root"), /Post of page A/);
+});
+
 test("latest post: script-like text is shown as text", async () => {
   const evil = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
   const d = active({ latest: post({ text: evil }) });
@@ -1180,7 +1219,7 @@ test("latest post: script-like text is shown as text", async () => {
 });
 
 test("latest post: the link is set only for an https facebook.com address", async () => {
-  const bad = ["http://www.facebook.com/p", "https://facebook.com.evil.test/p", "https://evilfacebook.com/p", "https://user@facebook.com/p",
+  const bad = ["http://www.facebook.com/p", "https://facebook.com.evil.test/p", "https://www.facebook.com.evil.test/p", "https://evilfacebook.com/p", "https://user@facebook.com/p",
     "https://:pw@facebook.com/p", "https://facebook.com:8443/p", "javascript:alert(1)", "data:text/html,x", "//facebook.com/p", "/p", "not a link", "", 7, { href: LINK }];
   for (const permalink of bad) {
     const d = active({ latest: post({ permalink }) });

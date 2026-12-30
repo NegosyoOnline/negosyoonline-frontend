@@ -60,7 +60,7 @@ async function openPage(o: { cards: Record<string, unknown>[]; answers?: Record<
     console, URLSearchParams, Promise, Intl, Uint8Array, Date, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} }, Event: class { type: string; constructor(t: string) { this.type = t; } },
     setTimeout, clearTimeout, requestAnimationFrame() {}, fetch,
   });
-  for (const f of ["owner-dash.js", "store-registrations.js", "order-address.js", "order-contact.js", "store-payment-problems.js", "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-registrations.js", "order-address.js", "contact-editor.js", "order-contact.js", "store-payment-problems.js", "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const $ = (id: string) => doc.getElementById(id)!;
   const btn = (root: N, label: string) => root.all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
@@ -190,6 +190,10 @@ test("Fix buyer contact: a member's released contact needs both; without a membe
   t.type(t.field("pp-new_email"), "new@example.test");
   t.btn(t.dlg(), "Continue").fire("click"); await t.settle();
   assert.match(t.dlg().textContent, /Enter the buyer's new mobile\./);
+  /* ORDER-CONTACT-COUNTRY (z8uq9n2dy1) is for the order's Update contact only: here the box stays the fixed +63, although contact-editor.js is on the page */
+  assert.equal(t.dlg().all((n) => n.classList.contains("po-phone-prefix"))[0].textContent, "+63");
+  assert.equal(t.doc.getElementById("pp-new_mobile-country"), null);
+  assert.ok(!t.dlg().all((n) => n.classList.contains("ce-phone")).length);
   t.type(t.field("pp-new_mobile"), "9171234567");
   t.btn(t.dlg(), "Continue").fire("click"); await t.settle();
   assert.match(t.dlg().textContent, /New mobile\+63 9171234567/);

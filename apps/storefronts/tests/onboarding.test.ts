@@ -114,6 +114,14 @@ test("the address page carries the cascade, the data files and its words; no inl
   assert.doesNotMatch(body, /<script(?![^>]*\bsrc=)(?![^>]*application\/json)[^>]*>/);
 });
 
+test("the receiver mobile is pre-filled only from the address: a blank one stays blank when the member's number is overseas", async () => {
+  const at = (receiver_mobile: string, mobile: string) => ok(state({ mobile: { pending: true, mobile, code_sent_to: "", resend_in: 0, attempts_left: 5 }, address: { country: "Philippines", receiver_name: "Juan Dela Cruz", receiver_mobile } }));
+  const f = fake({ "onboarding/state": [at("", "+6591234567890"), at("+639171234567", "+639171234567")] });
+  const box = async () => (await text((await onboardingPage(flowOf(f), "address"))!)).match(/name="receiver_mobile"[^>]*value="([^"]*)"/)?.[1];
+  assert.equal(await box(), "");
+  assert.equal(await box(), "917 123 4567");
+});
+
 test("an address post sends the names the service takes, the mobile as 09...; a refusal shows where", async () => {
   const f = fake({
     "onboarding/state": [ok(state({ step: "address" })), ok(state({ step: "address" }))],

@@ -10,7 +10,7 @@ import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi, storeEmailPage, storeSmsPage } from "../src/lib/owner-flow.ts";
 import { planOf, type Plan } from "../src/lib/member-owner.ts";
-import { EMAIL_SCRIPTS, EMAIL_STYLES } from "../src/views/sante/owner.ts";
+import { EMAIL_SCRIPTS, EMAIL_STYLES, storeInboxContent } from "../src/views/sante/owner.ts";
 import { makeDocument } from "./dom.mjs";
 import { SITE } from "./site.ts";
 
@@ -376,15 +376,16 @@ test("Setting: the server's field error is shown under the form; and a ready sen
 
 /* ---------- the Inbox: platform tabs and the email mode of store-inbox.js ---------- */
 
-function inboxApi(opts: { sms?: boolean; email?: boolean; items?: unknown[]; thread?: unknown }) {
+function inboxApi(opts: { sms?: boolean; email?: boolean; messenger?: boolean; conn?: Record<string, unknown>; items?: unknown[]; thread?: unknown; reply?: () => Answer }) {
   const s: Script = {
     calls: [], bodies: [],
     answers(method, url, body) {
       const u = url.replace(API, "");
-      if (u === "inquiries/channels/") return opts.sms ? { status: 200, body: { sms_available: true, sms_enabled: true } } : { status: 200, body: { sms_available: false } };
+      if (u === "inquiries/channels/") { if (opts.conn?.fail) return { status: 500, body: { error: {} } }; const m = opts.messenger ? { messenger_available: true, ...opts.conn } : { ...opts.conn }; return opts.sms ? { status: 200, body: { sms_available: true, sms_enabled: true, ...m } } : { status: 200, body: { sms_available: false, ...m } }; }
       if (u === "inquiries/email/status/") return opts.email ? { status: 200, body: { available: true } } : NF;
       if (u === "inquiries/conversations/") return { status: 200, body: { items: opts.items ?? [], stored_next_cursor: null, unread_total: 2 } };
-      if (u === `inquiries/conversations/${EM}/` && method === "GET") return { status: 200, body: opts.thread };
+      if ((u === `inquiries/conversations/${EM}/` || u === `inquiries/conversations/${FM_REF}/`) && method === "GET") return { status: 200, body: opts.thread };
+      if (u.startsWith("inquiries/conversations/") && u.endsWith("/reply/") && opts.reply) return opts.reply();
       if (u === "inquiries/bulk-close/") return { status: 200, body: { closed: (body.refs as string[]).length, skipped: 0 } };
       if (u.startsWith("inquiries/conversations/") && u.endsWith("/read/")) return { status: 200, body: {} };
       return undefined;
@@ -392,10 +393,10 @@ function inboxApi(opts: { sms?: boolean; email?: boolean; items?: unknown[]; thr
   };
   return s;
 }
-async function openInbox(search: string, opts: Parameters<typeof inboxApi>[0], pre: (w: Record<string, unknown>) => void = () => {}) {
+async function openInbox(search: string, opts: Parameters<typeof inboxApi>[0], pre: (w: Record<string, unknown>, doc: { querySelector: unknown }) => void = () => {}) {
   const s = inboxApi(opts);
   const b = browser(["h-inbox", "ss-tabs", "ib-root", "ib-live"], "sms-app so-inbox", search, s);
-  pre(b.window);
+  pre(b.window, b.doc);
   b.run(["owner-dash.js", "store-sms-text.js", "store-email-compose.js", "store-inbox.js", "store-inbox-hub.js", "store-inbox-boot.js"]);
   (b.window.NOStoreInboxHub as { show(t: string): void }).show(new URLSearchParams(search).get("tab") || "");
   await settle();
@@ -725,4 +726,255 @@ test("the email thread head is two lines: the name, then the address and the sta
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-inbox.css"), "utf8");
   assert.match(css, /\.ib-chrow\.ib-chrow-em \{ flex-wrap: nowrap;/, "one row, the address gives way, the chip stays");
   assert.match(readFileSync(path.join(PUBLIC, "css", "pack-sms.css"), "utf8"), /\.ib-hmobile \{ min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;/);
+});
+
+/* ---------- the Messenger tab (z8uq9myugw): only where the channels answer says messenger_available ---------- */
+
+const FM_REF = "fm_bbbbbbbbbbbbbbbbbbbbbbbb";
+const FM_ROW = { ref: FM_REF, display_name: "Jose Reyes", snippet: "Hi po", updated_at: "2026-12-11T00:00:00Z", channel: "messenger", source: "stored", status: "open", unread: true };
+
+test("Messenger is the third tab, reads channel=messenger only, and offers no New message and no select and close many", async () => {
+  const sets: string[] = []; const enabled: string[] = [];
+  const t = await openInbox("?tab=messenger", { sms: true, email: true, messenger: true, items: [FM_ROW, { ...EMAIL_ROW }] }, (w) => {
+    w.NOPartnerUnread = { get: () => ({ sms: 0, email: 0, messenger: 1 }), set: (c: string, n: number) => sets.push(`${c}=${n}`), enable: (c: string) => enabled.push(c), refresh: () => Promise.resolve() };
+  });
+  assert.deepEqual(t.tabs().map((n) => n.textContent.replace(/[0-9]+$/, "")), ["SMS", "Email", "Messenger"]);
+  assert.equal(t.tabs()[2].getAttribute("aria-label"), "Messenger, 1 unread");
+  assert.deepEqual(enabled, ["messenger"]);
+  assert.ok(sets.includes("messenger=2"), "the list's unread_total");
+  const lists = t.s.calls.filter((c) => /conversations\/\?/.test(c));
+  assert.ok(lists.length && lists.every((c) => /channel=messenger/.test(c)));
+  assert.match(t.root().textContent, /Jose Reyes/);
+  for (const tab of ["sms", "email"]) { /* the other two tabs never list a Messenger row, even from a server that sends one */
+    const other = await openInbox(`?tab=${tab}`, { sms: true, email: true, messenger: true, items: [FM_ROW] });
+    assert.doesNotMatch(other.root().textContent, /Jose Reyes/, tab);
+    assert.ok(other.s.calls.filter((c) => /conversations\/\?/.test(c)).every((c) => c.includes(`channel=${tab}`)), tab);
+  }
+  assert.doesNotMatch(t.root().textContent, /Maria Santos/, "another channel's row is never shown");
+  assert.equal(t.doc.getElementById("ib-b-select"), null);
+  assert.equal(t.doc.getElementById("ib-newtext-btn"), null);
+  assert.equal(t.doc.getElementById("ib-newtext-phone"), null);
+  assert.ok(!t.s.calls.some((c) => /comments|sms\/status/.test(c)));
+});
+
+test("Messenger as the only platform still draws the strip with its one tab; SMS or Email alone stays without one", async () => {
+  const only = await openInbox("", { sms: false, email: false, messenger: true });
+  assert.deepEqual(only.tabs().map((n) => n.textContent), ["Messenger"]);
+  assert.match(only.root().textContent, /No messages yet/);
+  assert.equal((await openInbox("", { sms: true, email: false })).tabs().length, 0);
+  assert.equal((await openInbox("", { sms: false, email: true })).tabs().length, 0);
+});
+
+test("a store without the Messenger tab: no third tab, nothing enabled, not one request names messenger", async () => {
+  const enabled: string[] = [];
+  const t = await openInbox("?tab=messenger", { sms: true, email: true }, (w) => { w.NOPartnerUnread = { get: () => ({ sms: 0, email: 0 }), set() {}, enable: (c: string) => enabled.push(c), refresh: () => Promise.resolve() }; });
+  assert.deepEqual(t.tabs().map((n) => n.textContent), ["SMS", "Email"]);
+  assert.deepEqual(enabled, []);
+  assert.ok(!t.s.calls.some((c) => /messenger/.test(c)));
+});
+
+/* pack-partnership.js's bubble part alone on one Partnership page: `inbox` is the Inbox page (aria-current, the 60 s re-read), `flag` the key in the unread answers */
+function bubblePage(inbox: boolean, flag: boolean, held?: ((count: number) => void)[]) {
+  const urls: string[] = []; const timers = new Map<number, () => void>(); let next = 0;
+  const attrs: Record<string, string> = { "data-phq": "store-inbox-tab", ...(inbox ? { "aria-current": "page" } : {}) };
+  let bubble: { textContent: string; hidden: boolean; className: string } | null = null;
+  const anchor = {
+    getAttribute: (k: string) => attrs[k] ?? null, setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; },
+    querySelector: () => bubble, appendChild: (n: unknown) => { if (n && typeof n === "object" && "className" in n) bubble = n as typeof bubble; },
+  };
+  const document = {
+    hidden: false, querySelectorAll: (sel: string) => (sel === 'a[data-phq="store-inbox-tab"]' ? [anchor] : []), querySelector: () => null, getElementById: () => null,
+    createElement: () => ({ textContent: "", hidden: false, className: "" }), createTextNode: () => "", addEventListener() {}, dispatchEvent() {},
+  };
+  const window: Record<string, unknown> = { addEventListener() {} };
+  const context = vm.createContext({
+    window, document, location: { search: "", hash: "", pathname: "/" }, console, Promise, CustomEvent: class {},
+    setTimeout: (fn: () => void) => { timers.set(++next, fn); return next; }, clearTimeout: (id: number) => { timers.delete(id); },
+    fetch: (url: string) => { urls.push(url); if (held && /messenger/.test(url) && !held.length) return new Promise((done) => held.push((n) => done({ ok: true, status: 200, json: () => Promise.resolve({ count: n }) }))); const count = /messenger/.test(url) ? 4 : /sms/.test(url) ? 1 : 2; return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(flag ? { count, messenger_available: true } : { count }) }); },
+  });
+  const src = readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8");
+  vm.runInContext(src.slice(src.indexOf("/* The unread count bubbles of the Partnership menu")), context);
+  const channels = () => urls.map((u) => u.split("channel=")[1]).sort();
+  return { urls, timers, channels, total: () => bubble!.textContent, api: () => window.NOPartnerUnread as { get(): Record<string, number>; enable(c: string): void; set(c: string, n: number): void } };
+}
+
+test("a non-Inbox page: the unread answers' messenger_available adds the Messenger count once; without the key the requests and total are as before", async () => {
+  const on = bubblePage(false, true);
+  await settle();
+  assert.deepEqual(on.channels(), ["email", "messenger", "sms"], "one read each");
+  assert.deepEqual({ ...on.api().get() }, { sms: 1, email: 2, messenger: 4 });
+  assert.equal(on.total(), "7");
+  assert.equal(on.timers.size, 0, "no polling off the Inbox page");
+  const off = bubblePage(false, false);
+  await settle();
+  assert.deepEqual(off.channels(), ["email", "sms"]);
+  assert.deepEqual({ ...off.api().get() }, { sms: 1, email: 2 });
+  assert.equal(off.total(), "3");
+});
+
+test("the Inbox page with both sources (the unread answer and the tab's own enable): one Messenger read, counted once, one timer", async () => {
+  const t = bubblePage(true, true);
+  t.api().enable("messenger"); /* the tab's enable before the first answers are in */
+  await settle();
+  t.api().enable("messenger"); await settle(); /* and again after them */
+  assert.deepEqual(t.channels(), ["email", "messenger", "sms"]);
+  assert.equal(t.total(), "7");
+  assert.equal(t.timers.size, 1);
+  t.urls.length = 0;
+  [...t.timers.values()][0](); await settle(); /* the 60 s re-read */
+  assert.deepEqual(t.channels(), ["email", "messenger", "sms"]);
+  assert.equal(t.total(), "7");
+});
+
+test("the menu bubble and the tabs share one count: Messenger is read and added only after enable", async () => {
+  const page = bubblePage(true, false);
+  await settle();
+  const counts = page.api();
+  assert.ok(!page.urls.some((u) => /messenger/.test(u)), "no extra request");
+  assert.deepEqual({ ...counts.get() }, { sms: 1, email: 2 });
+  counts.set("messenger", 9);
+  assert.equal(page.total(), "3");
+  counts.enable("messenger"); await settle();
+  assert.deepEqual({ ...counts.get() }, { sms: 1, email: 2, messenger: 4 });
+  assert.equal(page.total(), "7");
+  counts.set("messenger", 0);
+  assert.equal(page.total(), "3");
+});
+
+test("the card's subtitle names Messenger only where its tab is open; every other store keeps the page's own words", async () => {
+  const OWN = "Texts and emails from your members, in one place";
+  assert.match(String(storeInboxContent()), new RegExp(`class="phq-card phq-store">[\\s\\S]*?<div class="card-sub">${OWN}</div>`), "the element the script looks for");
+  const subtitle = async (opts: { sms: boolean; email: boolean; messenger?: boolean }) => {
+    const node = { textContent: OWN };
+    await openInbox("", opts, (_w, doc) => { doc.querySelector = (sel: string) => (sel === ".phq-store .card-sub" ? node : null); });
+    return node.textContent;
+  };
+  assert.equal(await subtitle({ sms: false, email: false, messenger: true }), "Messenger messages from your customers, in one place");
+  assert.equal(await subtitle({ sms: true, email: false, messenger: true }), "Texts, emails and Messenger messages, in one place");
+  assert.equal(await subtitle({ sms: true, email: true, messenger: true }), "Texts, emails and Messenger messages, in one place");
+  for (const opts of [{ sms: true, email: true }, { sms: true, email: false }, { sms: false, email: true }, { sms: false, email: false }]) assert.equal(await subtitle(opts), OWN);
+});
+
+const CONNECT = "https://dash.negosyotest.com/inbox/settings/";
+const NOTICE = {
+  unset: ["Connect your Facebook Page to receive and answer Messenger messages in your Inbox.", "Connect Facebook Page"],
+  invalid: ["The connection to your Facebook Page stopped working. Connect it again to receive and answer Messenger messages.", "Reconnect"],
+} as const;
+const links = (root: N) => root.all((n) => n.tagName === "A");
+const openMessenger = (conn: Record<string, unknown> | undefined, items: unknown[] = []) => openInbox("?tab=messenger", { sms: true, messenger: true, conn, items });
+
+test("Messenger tab, not connected or stopped working: the dashboard's words, the button only with an http(s) address; above the list when there are rows", async () => {
+  for (const state of ["unset", "invalid"] as const) {
+    const [text, label] = NOTICE[state];
+    for (const url of [CONNECT, CONNECT + "?site=ab%20c-1&x=%2F", "http://dash.negosyotest.com:3000/inbox/settings/", undefined, "", "javascript:alert(1)", "//dash.negosyotest.com/", "/inbox/settings/", 5]) {
+      const good = typeof url === "string" && url.startsWith("http");
+      for (const items of [[], [FM_ROW]]) {
+        const t = await openMessenger({ messenger_connection: state, ...(url === undefined ? {} : { messenger_connect_url: url }) }, items);
+        const why = `${state} ${String(url)} ${items.length}`;
+        assert.equal(t.root().textContent.split(text).length, 2, why + ": the words, once");
+        assert.deepEqual(links(t.root()).map((a) => [a.textContent, a.getAttribute("href")]), good ? [[label, url]] : [], why);
+        assert.doesNotMatch(t.root().textContent, /No messages yet/, why);
+        if (items.length) assert.match(t.root().textContent, new RegExp(`${state === "unset" ? "your Inbox" : "Messenger messages"}\\.[\\s\\S]*Jose Reyes`), why + ": above the list, the rows stay");
+      }
+    }
+  }
+});
+
+test("Messenger tab, active, no key or an unknown value, and the SMS tab: no notice, the page as before", async () => {
+  for (const conn of [{ messenger_connection: "active", messenger_connect_url: CONNECT }, {}, { messenger_connection: "other", messenger_connect_url: CONNECT }]) {
+    for (const items of [[], [FM_ROW]]) {
+      const t = await openMessenger(conn, items);
+      assert.equal(links(t.root()).length, 0);
+      assert.doesNotMatch(t.root().textContent, /Connect your Facebook Page|stopped working/);
+      assert.match(t.root().textContent, items.length ? /Jose Reyes/ : /No messages yet/);
+    }
+  }
+  const sms = await openInbox("?tab=sms", { sms: true, email: true, messenger: true, conn: { messenger_connection: "unset", messenger_connect_url: CONNECT } });
+  assert.doesNotMatch(sms.root().textContent, /Connect your Facebook Page/);
+  const email = await openInbox("?tab=email", { sms: true, email: true, messenger: true, conn: { messenger_connection: "invalid", messenger_connect_url: CONNECT } });
+  assert.doesNotMatch(email.root().textContent, /stopped working/);
+  const off = await openInbox("?tab=messenger", { sms: true, email: true, conn: { messenger_connection: "unset", messenger_connect_url: CONNECT } }); /* switch off: no tab, so never shown */
+  assert.doesNotMatch(off.root().textContent, /Connect your Facebook Page/);
+  assert.equal(links(off.root()).length, 0);
+});
+
+test("Refresh reads the connection again and clears the notice once the Page is connected", async () => {
+  const conn: Record<string, unknown> = { messenger_connection: "unset", messenger_connect_url: CONNECT };
+  const t = await openMessenger(conn);
+  assert.match(t.root().textContent, /Connect your Facebook Page/);
+  conn.messenger_connection = "active";
+  const before = t.s.calls.filter((c) => c.endsWith("inquiries/channels/")).length;
+  t.doc.getElementById("ib-refresh-btn")!.fire("click"); await settle();
+  assert.equal(t.s.calls.filter((c) => c.endsWith("inquiries/channels/")).length, before + 1);
+  assert.doesNotMatch(t.root().textContent, /Connect your Facebook Page/);
+  assert.match(t.root().textContent, /No messages yet/);
+});
+
+test("a failed channels read keeps the last known notice; the next successful one changes it", async () => {
+  const conn: Record<string, unknown> = { messenger_connection: "invalid", messenger_connect_url: CONNECT };
+  const t = await openMessenger(conn);
+  const refresh = async () => { t.doc.getElementById("ib-refresh-btn")!.fire("click"); await settle(); };
+  conn.fail = true; await refresh();
+  assert.match(t.root().textContent, /stopped working/);
+  assert.deepEqual(links(t.root()).map((a) => a.getAttribute("href")), [CONNECT]);
+  conn.fail = false; conn.messenger_connection = "active"; await refresh();
+  assert.doesNotMatch(t.root().textContent, /stopped working/);
+  conn.fail = true; await refresh();
+  assert.doesNotMatch(t.root().textContent, /stopped working/, "a cleared notice stays cleared");
+});
+
+test("opening an unread Messenger conversation lowers the Messenger count at once", async () => {
+  const sets: string[] = [];
+  const thread = { ...THREAD, ref: FM_REF, channel: "messenger", display_name: "Jose Reyes" };
+  const t = await openInbox("?tab=messenger", { messenger: true, items: [FM_ROW], thread }, (w) => {
+    w.NOPartnerUnread = { get: () => ({ sms: 0, email: 0, messenger: 5 }), set: (c: string, n: number) => sets.push(`${c}=${n}`), enable() {}, refresh: () => Promise.resolve() };
+  });
+  sets.length = 0;
+  t.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0].fire("click"); await settle();
+  assert.deepEqual(sets, ["messenger=4"]);
+});
+
+test("an older Messenger read still on its way does not overwrite a newer count (a set, or a re-read)", async () => {
+  for (const newer of ["set", "refresh"] as const) {
+    const held: ((count: number) => void)[] = [];
+    const page = bubblePage(false, false, held);
+    await settle();
+    page.api().enable("messenger"); /* its read waits */
+    if (newer === "set") page.api().set("messenger", 2);
+    else await (page.api() as unknown as { refresh(): Promise<void> }).refresh(); /* reads 4 */
+    held[0](9); await settle();
+    assert.equal(page.api().get().messenger, newer === "set" ? 2 : 4, newer);
+  }
+});
+
+/* a Messenger reply that the server refuses as `answer`, on a connection that reads as broken from then on */
+async function failedReply(answer: Answer) {
+  const conn: Record<string, unknown> = { messenger_connection: "active", messenger_connect_url: CONNECT };
+  const thread = { ...THREAD, ref: FM_REF, channel: "messenger", display_name: "Jose Reyes", messages: [] };
+  const t = await openInbox("?tab=messenger", { messenger: true, conn, items: [FM_ROW], thread, reply: () => { conn.messenger_connection = "invalid"; return answer; } });
+  t.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0].fire("click"); await settle();
+  assert.equal(links(t.root()).length, 0);
+  const box = t.doc.getElementById("ib-rb")!;
+  box.value = "Yes, we have it"; box.fire("input");
+  const reads = () => t.s.calls.filter((c) => c.endsWith("inquiries/channels/")).length;
+  const before = reads();
+  t.root().all((n) => n.tagName === "BUTTON" && n.textContent === "Send")[0].fire("click"); await settle();
+  return { t, extra: reads() - before };
+}
+
+test("a reply refused for a broken connection: the reason in the approved words, the notice and its button above the list, the draft and the thread kept", async () => {
+  for (const answer of [{ status: 200, body: { state: "failed", error_code: "token_invalid" } }, { status: 409, body: { error: { code: "token_invalid", message: "x" } } }]) {
+    const { t, extra } = await failedReply(answer);
+    assert.equal(extra, 1, "one more read of the connection");
+    assert.ok(t.root().textContent.includes(`Your reply was not sent. ${NOTICE.invalid[0]} Your text is still in the box.`));
+    assert.doesNotMatch(t.root().textContent, /Settings > Inbox/);
+    assert.deepEqual(links(t.root()).map((a) => [a.textContent, a.getAttribute("href")]), [["Reconnect", CONNECT]]);
+    assert.equal(t.doc.getElementById("ib-rb")!.value, "Yes, we have it");
+  }
+});
+
+test("any other failed reply reads nothing more and shows no notice", async () => {
+  const { t, extra } = await failedReply({ status: 200, body: { state: "failed", error_code: "provider_down" } });
+  assert.equal(extra, 0);
+  assert.equal(links(t.root()).length, 0);
 });

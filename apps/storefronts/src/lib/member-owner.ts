@@ -16,7 +16,7 @@ const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.
 
 /** One browser call, turned into a contract call. `adapt` turns the contract's answer into the shape the script reads. `file` marks a payment proof:
     Django answers the file's bytes, and the proxy passes the bytes and the content type through (an error is still JSON). */
-export type Plan = { path: string; payload: Obj; adapt: (body: unknown) => unknown; file?: boolean };
+export type Plan = { path: string; payload: Obj; adapt: (body: unknown) => unknown; file?: boolean; combined?: boolean; image?: boolean };
 const same = (b: unknown): unknown => b;
 
 /** The browser's query for the owner routes: plain keys with short values, at most 6; `ids` (a page of order ids, up to 200) may be long, a page `cursor` (the Inbox's, the Contacts') a little. Anything else is dropped. */
@@ -173,8 +173,59 @@ export function planOf(method: string, segments: readonly string[], query: Recor
     if (DELETE && m(`training/live/${ID}/thumbnail`)) return to(T(`live/${segments[2]}/thumbnail/clear`));
     return null;
   }
-  return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body) ?? pimPlan(method, segments, query, body) ?? mediaPlan(method, segments, body); // Store Inbox (S3), Store SMS (S4), Email Marketing, the Command Center's Product Information and its Media Library, each its own block below
+  return messengerPlan(method, segments, query, body) ?? inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body) ?? pimPlan(method, segments, query, body) ?? mediaPlan(method, segments, body); // Store Inbox (S3), Store SMS (S4), Email Marketing, the Command Center's Product Information and its Media Library, each its own block below
 }
+
+/* The combined Inbox (ClickUp z8uq9n1kk7): Messenger settings, pictures, Broadcast and Schedule. The browser calls the dash's methods and paths without the site
+   (contracts: backend API-CONTRACT-SCHEDULE-IMAGE.md and the Messenger settings routes); each becomes the owner's POST. `combined` marks them all: ownerApi
+   answers them only for the member site while STOREFRONT_COMBINED_INBOX is on. The four picture uploads are multipart and are sent by ownerApi (PICTURE_ROUTES),
+   never from the plan's payload. A fixed word is never read as an id. */
+const BID = "(?!(?:latest|audience|picture|scheduled|add|add-picture|list)(?:/|$))[A-Za-z0-9_-]{1,64}";
+export function messengerPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
+  const rest = segments.join("/");
+  const b = obj(body);
+  const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH";
+  const to = (path: string, payload: Obj = {}, extra: Partial<Plan> = {}): Plan => ({ path, payload, adapt: same, combined: true, ...extra });
+  const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
+  if (POST && m(`inquiries/conversations/(?!(?:status|unread|channels|sms)/)${REF}/reply-image`)) return to(rest);
+  if (segments[0] !== "inquiries" || segments[1] !== "messenger") return null;
+  const M = "inquiries/messenger", B = `${M}/broadcasts`, S = `${B}/scheduled`;
+  if (GET && (rest === `${M}/connection` || rest === `${M}/pages`)) return to(rest);
+  if (POST && m(`${M}/(start|disconnect)`)) return to(rest);
+  if (POST && rest === `${M}/finish`) return to(rest, b);
+  if (POST && rest === `${M}/connect`) return to(rest, b);
+  if (GET && m(`${M}/images/${ID}`)) return to(rest, {}, { file: true, image: true });
+  if (GET && (rest === `${B}/audience` || rest === `${B}/latest`)) return to(rest);
+  /* the browser reads a list at its own path; the owner's route for it is a POST .../list/ with the cursor and limit as fields */
+  const paged = (): Obj => {
+    const p: Obj = {};
+    if (query.cursor !== undefined) p.cursor = query.cursor;
+    if (/^[0-9]{1,3}$/.test(query.limit ?? "") && Number(query.limit) > 0) p.limit = Number(query.limit);
+    return p;
+  };
+  if (GET && rest === B) return to(`${B}/list`, paged());
+  if (POST && rest === B) return to(rest, b);
+  if (POST && rest === `${B}/picture`) return to(rest);
+  if (GET && m(`${B}/${BID}`)) return to(rest);
+  if (POST && m(`${B}/${BID}/stop`)) return to(rest);
+  if (GET && rest === S) return to(S, paged());
+  if (POST && rest === S) return to(`${S}/add`, b);
+  if (POST && rest === `${S}/picture`) return to(`${S}/add-picture`);
+  if (PATCH && m(`${S}/${BID}`)) return to(`${rest}/update`, b);
+  if (POST && m(`${S}/${BID}/(picture|cancel)`)) return to(rest);
+  return null;
+}
+
+/** The multipart routes (by contract path) and the fields each takes beside the picture (`image`). */
+const PICTURE_FIELDS: [RegExp, readonly string[]][] = [
+  [/^inquiries\/conversations\/[A-Za-z0-9_-]{3,128}\/reply-image$/, ["idempotency_key"]],
+  [/^inquiries\/messenger\/broadcasts\/picture$/, ["list_id", "request_id", "text", "all_except", "only"]],
+  [/^inquiries\/messenger\/broadcasts\/scheduled\/add-picture$/, ["request_id", "scheduled_at", "text"]],
+  [/^inquiries\/messenger\/broadcasts\/scheduled\/[A-Za-z0-9_-]{1,64}\/picture$/, ["text", "scheduled_at"]],
+];
+export const pictureFields = (path: string): readonly string[] | null => PICTURE_FIELDS.find(([re]) => re.test(path))?.[1] ?? null;
+/** The server's limit for one picture (Django checks it again). */
+export const PICTURE_MAX_BYTES = 4 * 1024 * 1024;
 
 /* Command Center Media Library (ClickUp z8uq9m92fv, step 2c; backend apps/members/api_owner_media.py): the dash's own paths without the site, as POSTs with the query as body fields
    (its PATCH and DELETE are POST .../update/ and .../delete/, its create is media/add/). The image upload (media/<id>/image) is multipart and goes through jntTrackingUpload's way in
@@ -344,7 +395,7 @@ function prospectFilters(query: Record<string, string>): Obj {
 }
 
 /** The statuses Django may answer that the page scripts understand; the body is passed on. Anything else is "failed". */
-export const PASS = new Set([200, 201, 204, 400, 403, 404, 409, 413, 422, 429, 503]);
+export const PASS = new Set([200, 201, 204, 400, 403, 404, 409, 410, 413, 422, 429, 503]);
 
 /** A payment proof: the image types the backend stores, and a PDF. Any other type is sent as an opaque download. */
 export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -356,7 +407,9 @@ const TIMEOUT_MS = 10000;
     10 s; they alone wait up to this long. It must stay under maxDuration of the store api route (60 s). contacts/upload/check stays at TIMEOUT_MS. */
 export const CSV_WRITE_TIMEOUT_MS = 55000;
 const CSV_WRITES = new Set(["members/distributors/import", "contacts/upload/save"]);
-export const timeoutFor = (path: string): number => (CSV_WRITES.has(path) ? CSV_WRITE_TIMEOUT_MS : TIMEOUT_MS);
+/** Connect and disconnect wait on Facebook (up to two 10 s calls of the backend's own), so they get the long wait too; so do the picture uploads (memberOwnerUpload). */
+const PROVIDER_WRITES = new Set(["inquiries/messenger/connect", "inquiries/messenger/disconnect"]);
+export const timeoutFor = (path: string): number => (CSV_WRITES.has(path) || PROVIDER_WRITES.has(path) ? CSV_WRITE_TIMEOUT_MS : TIMEOUT_MS);
 
 export type OwnerArgs = { host: string; token: string; visitor_ip?: string; plan: Plan };
 export type OwnerAnswer = { state: "ok"; status: number; body: unknown } | { state: "file"; type: string; bytes: ArrayBuffer; disposition?: string } | { state: "failed" };
@@ -409,7 +462,9 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
     log(`the API answered ${response.status} without JSON`);
     return { state: "failed" };
   }
-  if (!PASS.has(response.status)) {
+  /* Django's own 502 (Facebook did not answer) is a plain answer for the combined screens; a gateway's 502 has no such body. */
+  const providerDown = response.status === 502 && a.plan.combined === true && typeof (body as { error?: { code?: unknown } } | null)?.error?.code === "string";
+  if (!PASS.has(response.status) && !providerDown) {
     log(`the API answered ${response.status}`);
     return { state: "failed" };
   }
@@ -421,8 +476,8 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
     takes at most 4.5 MB of request body, so the cap sits just under that; Django's own limit is 8 MB. */
 export const UPLOAD_MAX_BYTES = 4_400_000;
 
-/** One multipart call to Django for the browser (the J&T tracking file): host, token, visitor_ip and the file field `file`. Django answers JSON. Never logs a token. */
-export async function memberOwnerUpload(a: { host: string; token: string; visitor_ip?: string; path: string; file: File; apply?: boolean; fields?: Record<string, string> }, c: Calls & { env: Env }): Promise<OwnerAnswer> {
+/** One multipart call to Django for the browser (the J&T tracking file): host, token, visitor_ip and the file field `file` (`field` names another: the Inbox's pictures are `image`). Django answers JSON. Never logs a token. */
+export async function memberOwnerUpload(a: { host: string; token: string; visitor_ip?: string; path: string; file: File; field?: string; apply?: boolean; fields?: Record<string, string> }, c: Calls & { env: Env }): Promise<OwnerAnswer> {
   const log = c.log ?? ((reason: string) => console.error(`storefront: owner call failed: ${reason}`));
   if (c.env.secret.length < SECRET_MIN_LENGTH) {
     log("STOREFRONT_SERVER_SECRET is not set");
@@ -433,7 +488,7 @@ export async function memberOwnerUpload(a: { host: string; token: string; visito
   form.set("token", a.token);
   if (a.visitor_ip) form.set("visitor_ip", a.visitor_ip);
   for (const [k, v] of Object.entries(a.fields ?? {})) form.set(k, v);
-  form.set("file", a.file, a.file.name || "jnt.xls");
+  form.set(a.field ?? "file", a.file, a.file.name || (a.field ? "picture" : "jnt.xls"));
   if (a.apply !== undefined) form.set("apply", a.apply ? "true" : "false");
   let response: Response;
   try {

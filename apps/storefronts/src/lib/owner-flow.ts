@@ -3,11 +3,13 @@
    Anything that is not the verified owner gets the neutral 404, as if the route did not exist: a member whose /me does not say
    capabilities.store_owner, and an owner whose server-side ping (POST /storefront/v1/member/owner/ping/) is not ok. */
 import { appPromptFor } from "./app-prompt.ts";
-import { htmlResponse } from "./html.ts";
+import { html, htmlResponse } from "./html.ts";
+import { asset } from "./assets.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
 import { isPimUpload, pimUpload } from "./owner-pim.ts";
-import { memberOwner, memberOwnerUpload, ownerQuery, planOf, UPLOAD_MAX_BYTES, XLSX } from "./member-owner.ts";
+import { memberOwner, memberOwnerUpload, ownerQuery, pictureFields, planOf, PICTURE_MAX_BYTES, UPLOAD_MAX_BYTES, XLSX } from "./member-owner.ts";
+import { combinedInboxSwitch } from "./env.ts";
 import { isSettingsUpload, settingsUpload } from "./owner-settings.ts";
 import { PARTNERSHIP_SCRIPT, PARTNERSHIP_STYLE, partnershipFrameData } from "./partnership-flow.ts";
 import { redirect } from "./member.ts";
@@ -15,10 +17,14 @@ import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { ccModuleAssets, commandCenterContent } from "../views/sante/command-center.ts";
 import { chrome, COMMAND_CENTER_PATH, memberDocument } from "../views/sante/member.ts";
-import { CONTACTS_STYLES, EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, LEGACY_SCRIPTS, LEGACY_STYLES, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeSmsContent } from "../views/sante/owner.ts";
+import { COMBINED_INBOX_SCRIPTS, COMBINED_INBOX_STYLES, CONTACTS_STYLES, EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, LEGACY_SCRIPTS, LEGACY_STYLES, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeSmsContent } from "../views/sante/owner.ts";
 
 /** The Orders item's scripts: the Orders page's own, without its boot script (store-boot.js started the screen at load; in the Command Center js/pack-partnership.js starts it when the item opens). */
 const ORDERS_SCRIPTS = OWNER_SCRIPTS.filter((s) => s !== "js/store-boot.js");
+
+/** The combined Inbox (ClickUp z8uq9n1kk7) is for the member site only, and only while STOREFRONT_COMBINED_INBOX is on. Decided here, from the site the
+    server looked up: never from the address or anything the browser says. A failed member-site lookup leaves `member_site` unset, so it is off. */
+export const combinedInbox = (d: Dash): boolean => combinedInboxSwitch() && d.site.member_site === true;
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
 async function gate(d: Dash): Promise<{ response: Response } | { name: string; member: Parameters<typeof isStoreOwner>[0] }> {
@@ -67,9 +73,18 @@ export async function storeInboxPage(d: Dash): Promise<Response> {
   if (!STORE_INBOX_ENABLED) return neutralNotFound();
   const g = await gate(d);
   if ("response" in g) return g.response;
+  const combined = combinedInbox(d);
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
-    title: "Inbox", member: g.name, current: "partnership", content: storeInboxContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...INBOX_SCRIPTS], styles: INBOX_STYLES,
+    title: "Inbox", member: g.name, current: "partnership", content: storeInboxContent(await partnershipFrameData(d, g.member), combined), scripts: [PARTNERSHIP_SCRIPT, ...(combined ? COMBINED_INBOX_SCRIPTS : INBOX_SCRIPTS)], styles: combined ? COMBINED_INBOX_STYLES : INBOX_STYLES,
+    ...(combined ? { head: html`<script src="${asset("js/store-inbox-ticket.js")}"></script>` } : {}),
   }));
+}
+
+/** For the combined Inbox the two marketing pages are screens of the Inbox page (ClickUp z8uq9n1kk7): the old address goes to the matching one. Temporary, since the switch can be turned back.
+    A fragment (the old #inbox) is kept by the browser; js/store-inbox-hub.js reads it. */
+function toInboxScreen(d: Dash, channel: "sms" | "email"): Response {
+  const tab = new URL(d.call.request.url).searchParams.get("tab");
+  return redirect(`${STORE_INBOX_PATH}?screen=${channel}-${tab === "schedule" || tab === "settings" ? tab : "bulk"}`, 307);
 }
 
 /** GET /dashboard/partnership/store-sms/: the owner's Store SMS (Bulk SMS, Schedule SMS), a tab of the Partnership page; the screens are drawn by the ported scripts. */
@@ -78,6 +93,7 @@ export async function storeSmsPage(d: Dash): Promise<Response> {
   if (new URL(d.call.request.url).searchParams.get("tab") === "inbox") return redirect(`${STORE_INBOX_PATH}?tab=sms`, 308);
   const g = await gate(d);
   if ("response" in g) return g.response;
+  if (combinedInbox(d)) return toInboxScreen(d, "sms");
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "SMS Marketing", member: g.name, current: "partnership", content: storeSmsContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...SMS_SCRIPTS], styles: SMS_STYLES,
   }));
@@ -88,6 +104,7 @@ export async function storeSmsPage(d: Dash): Promise<Response> {
 export async function storeEmailPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
+  if (combinedInbox(d)) return toInboxScreen(d, "email");
   const frame = await partnershipFrameData(d, g.member);
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "Email Marketing", member: g.name, current: "partnership", content: storeEmailContent(frame), scripts: [PARTNERSHIP_SCRIPT, ...EMAIL_SCRIPTS], styles: EMAIL_STYLES,
@@ -156,13 +173,38 @@ async function mediaImageUpload(d: Dash, path: string): Promise<Response> {
   return json(answer.body, answer.status);
 }
 
+/** A Messenger picture (reply, Broadcast, Schedule): the browser posts `image` and the route's own fields as multipart; nothing else is passed on. A picture over the
+    backend's 4 MB is refused here with the backend's own words (a Vercel function takes at most 4.5 MB of body, so a larger one never gets this far). */
+async function pictureUpload(d: Dash, path: string, names: readonly string[]): Promise<Response> {
+  const invalid = (message: string): Response => json({ error: { code: "invalid", message, fields: { image: [message] } } }, 422);
+  const TOO_LARGE = "The picture is at most 4 MB.";
+  if (Number(d.call.request.headers.get("content-length") ?? "0") > 4_500_000) return invalid(TOO_LARGE);
+  let form: FormData;
+  try {
+    form = await d.call.request.formData();
+  } catch {
+    return refusal(400, "invalid_request", "We could not read that upload.");
+  }
+  const file = form.get("image");
+  if (!(file instanceof File) || file.size === 0) return invalid("Choose a picture.");
+  if (file.size > PICTURE_MAX_BYTES) return invalid(TOO_LARGE);
+  const fields: Record<string, string> = {};
+  for (const name of names) {
+    const value = form.get(name);
+    if (typeof value === "string") fields[name] = value;
+  }
+  const answer = await memberOwnerUpload({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, path, file, field: "image", fields }, d.calls);
+  if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
+  return json(answer.body, answer.status);
+}
+
 /** /dashboard/store/api/<rest>: the owner scripts' calls, passed to Django when the allow-list has them. The cookie is the session; the browser sees
     only Django's own JSON. A signed-out browser is a 401 (the script then goes to the store home). */
 export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Response> {
   const method = d.call.request.method.toUpperCase();
   const query = ownerQuery(new URL(d.call.request.url).searchParams);
   const allowed = planOf(method, segments, query, {});
-  if (allowed === null) return refusal(404, "not_found", "Not found.");
+  if (allowed === null || (allowed.combined && !combinedInbox(d))) return refusal(404, "not_found", "Not found.");
   if (!d.call.member_token) return refusal(401, "signed_out", "Please sign in again.");
   if (method === "POST" && segments.join("/") === "jnt-tracking") return jntTrackingUpload(d);
   if (method === "POST" && isSettingsUpload(allowed.path)) return settingsUpload(d, allowed.path); // Command Center 2d Store Settings: the badge and a payment account's QR (multipart)
@@ -171,12 +213,15 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (isPimUpload(method, segments, d.call.request.headers.get("content-type"))) return pimUpload(d, segments); // Command Center 2f: the Product Information editor's image, PDF and resource-file uploads (src/lib/owner-pim.ts)
   if (method === "POST" && /^media\/[A-Za-z0-9_-]{1,64}\/image$/.test(segments.join("/"))) return mediaImageUpload(d, segments.join("/")); // Command Center Media Library (z8uq9m92fv, 2c)
   if (method === "POST" && segments.join("/") === "overview/sns") return jntTrackingUpload(d, "overview/sns");
+  const picture = method === "POST" && allowed.combined ? pictureFields(allowed.path) : null;
+  if (picture) return pictureUpload(d, allowed.path, picture);
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {
     try {
       const text = await d.call.request.text();
       /* a Contacts CSV (up to 1 MB of text, sent as one field) is the one large body */
-      if (text.length > (/^(contacts\/upload|members\/distributors\/import)\//.test(segments.join("/") + "/") ? 1_300_000 : 100_000)) return refusal(413, "too_large", "That is too large to send.");
+      /* so is a Broadcast's list of the people ticked or unticked */
+      if (text.length > (/^(contacts\/upload|members\/distributors\/import|inquiries\/messenger\/broadcasts)\//.test(segments.join("/") + "/") ? 1_300_000 : 100_000)) return refusal(413, "too_large", "That is too large to send.");
       if (text.trim()) body = JSON.parse(text);
     } catch {
       return refusal(400, "bad_request", "The request could not be read.");
@@ -187,7 +232,9 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (plan === null) return refusal(404, "not_found", "Not found.");
   const answer = await memberOwner({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan }, d.calls);
   if (answer.state === "file") {
-    return new Response(answer.bytes, { status: 200, headers: { "Content-Type": answer.type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Content-Disposition": disposition(answer) } });
+    /* a stored Messenger picture is shown inside the page */
+    const shown = plan.image === true && (answer.type === "image/jpeg" || answer.type === "image/png") ? "inline" : disposition(answer);
+    return new Response(answer.bytes, { status: 200, headers: { "Content-Type": answer.type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Content-Disposition": shown } });
   }
   if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
   return json(answer.body, answer.status);

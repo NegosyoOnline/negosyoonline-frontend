@@ -63,6 +63,7 @@
     if (!S) return;
     if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; }
     if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
+    if (S.lim) S.lim.stop();
   }
   /* The sender, from the settings read: { name, address, ready }. ready is false when the backend says ready false (settings read) or reply_ready false (inbox email status), true when it says true or the address is there,
      null when nothing is known (nothing is blocked then: the server refuses with email_not_set_up if it must). */
@@ -126,12 +127,21 @@
     var hh = byId("h-inbox"); if (hh) hh.textContent = "Email Marketing";
     /* every tab asks the status and the settings first (GET inquiries/email/status/ and .../settings/): a 404 or available false is "not open" */
     if (S.probe === undefined) { wrapIn(root).appendChild(h("p", "sms-boot", "Loading…")); probe(); return; }
+    if (S.probe === "limited") { limitedBox(root); return; }
     if (S.probe === "down") { failed(root, labelOf(S.tab), function () { S.probe = undefined; draw(); }); return; }
     if (S.probe === false) { unavailable(root, "Email Marketing"); return; }
     if (S.tab === "settings") { settingsCard(root); return; }
     var w = wrapIn(root);
     if (S.tab === "bulk") { var bp = pane("Bulk email", "ib-bulkpane", "ib-bulkpane"); w.appendChild(bp); if (BULK) S.bulkTab = BULK.screen(bp, ui()); }
     else { var sp = pane("Schedule email", "ib-bulkpane ib-schedpane", "ib-schedpane"); w.appendChild(sp); if (SCHED) S.schedTab = SCHED.screen(sp, ui()); }
+  }
+  /* The combined page's read limit: the server's words with Try again, never an empty form, and asked again a minute later. */
+  function limitedBox(root) {
+    var st = S, one = h("section", "ib-pane"), box = h("div", "ib-state ib-err"); box.setAttribute("role", "alert");
+    function again() { if (S !== st || st.probe !== "limited") return; st.probe = undefined; draw(); }
+    add(box, h("p", "", st.why));
+    var ac = h("div", "ib-actions"); ac.appendChild(btn("Try again", "primary", again)); add(one, box, ac); wrapIn(root).appendChild(one);
+    st.lim.later("screen", again);
   }
   function probe() {
     var st = S;
@@ -140,6 +150,8 @@
       var a = r[0], b = r[1];
       if (a.status === 401 || b.status === 401) return;
       if (a.status === 404) { st.probe = false; draw(); return; }
+      var full = st.lim && (st.lim.hit(a) ? a : st.lim.hit(b) ? b : null);
+      if (full) { st.probe = "limited"; st.why = st.lim.words(full); draw(); return; }
       if (!a.ok || !a.data || typeof a.data !== "object") { st.probe = "down"; draw(); return; }
       if (a.data.available !== true) { st.probe = false; draw(); return; }
       st.status = a.data; st.settings = b.ok && b.data && typeof b.data === "object" ? b.data : null;
@@ -213,7 +225,8 @@
   }
   function show(tab) {
     if (!BULK || !SCHED) return;
-    S = { tab: normTab(tab), probe: undefined, bulkTab: null, schedTab: null, btns: [], status: null, settings: null, sender: null };
+    S = { tab: normTab(tab), probe: undefined, bulkTab: null, schedTab: null, btns: [], status: null, settings: null, sender: null,
+      lim: window.NOInboxLimit ? window.NOInboxLimit.keeper() : null };
     draw();
   }
   function hide() { stopScreens(); S = null; var root = byId("ib-root"); if (root) clear(root); var th = byId("ss-tabs"); if (th) clear(th); say(""); }

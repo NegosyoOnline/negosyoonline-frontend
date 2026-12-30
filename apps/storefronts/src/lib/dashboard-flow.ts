@@ -13,7 +13,7 @@ import { mobileAppsFor } from "./env.ts";
 import type { AppLinkInput } from "../views/sante/app-links.ts";
 import type { Member } from "./django.ts";
 import { html, htmlResponse } from "./html.ts";
-import { signedOutPath } from "./member-host.ts";
+import { awayLocation, signedOutLocation } from "./member-host.ts";
 import { redirect, type Call } from "./member.ts";
 import {
   PROOF_MAX_BYTES, fetchOwnProof, memberOrders, memberPack, memberPackResubmit, memberRegistration, registrationDetails,
@@ -67,7 +67,7 @@ export function tryAgain(): Response {
 }
 
 export function signedOut(d: Dash): Response {
-  const response = redirect(signedOutPath(d.call.request));
+  const response = redirect(signedOutLocation(d.call.request));
   clearCookie(response, d.call.request, MEMBER);
   return response;
 }
@@ -76,17 +76,17 @@ type Session = { member: Member } | { response: Response };
 
 /** The member of this session, or the answer that ends the request. */
 export async function session(d: Dash, opts: { affiliateOk?: boolean; emailGate?: boolean; formGate?: boolean } = {}): Promise<Session> {
-  if (!d.call.member_token) return { response: redirect(signedOutPath(d.call.request)) };
+  if (!d.call.member_token) return { response: redirect(signedOutLocation(d.call.request)) };
   const me = await memberMe({ host: d.call.host, token: d.call.member_token }, d.calls);
   if (me.state === "ok") {
     d.member = me.member;
     /* A legacy affiliate on a member-only page goes to their own Home with a short line (the backend would answer 403 affiliate_not_allowed): never a broken page.
        Home, the Account pages and the username pass affiliateOk (what an affiliate keeps). */
-    if (!opts.affiliateOk && isAffiliate(me.member)) return { response: redirect(`${HOME_PATH}?notice=not-allowed`) };
+    if (!opts.affiliateOk && isAffiliate(me.member)) return { response: redirect(awayLocation(d.call.request, `${HOME_PATH}?notice=not-allowed`)) };
     /* ClickUp z8uq9mt9yx (SIGNIN-FORM-BEFORE-EMAIL): right after the SMS sign-in a member whose paid Membership Pack order has no finished Santé registration is held at
        /dashboard/membership-form/ from every member page, BEFORE the email gate below. Django says so in /me (registration_required, no extra read); an affiliate is never held.
        The form page and its post pass formGate: false (and emailGate: false, the form comes first); the confirm-email page and its posts keep this gate, so they send the member to the form first. */
-    if (opts.formGate !== false && needsRegistrationForm(me.member)) return { response: redirect(MEMBERSHIP_FORM_PATH) };
+    if (opts.formGate !== false && needsRegistrationForm(me.member)) return { response: redirect(awayLocation(d.call.request, MEMBERSHIP_FORM_PATH)) };
     /* ClickUp z8uq9mt8kh: a member whose email is not verified is held at /dashboard/confirm-email/ from every member page until Django says it is no longer
        `required`. Only a member whose /me says unverified costs the extra read; the confirm page and its posts pass emailGate: false. A failed read does not hold anyone. */
     if (opts.emailGate !== false && me.member.email_verified === false && !isAffiliate(me.member)) {
@@ -141,7 +141,7 @@ export async function homePage(d: Dash): Promise<Response> {
   /* Every read here is independent of the others' answers, so they start together (with the member's cookie only: no cookie, no read).
      They are checked in the same order as before: the session, the pack, then the order update and the notices; an answer that ends the
      request makes the rest unused. The order update is critical (a failure is said plainly), the rest only hide their own section. */
-  if (!d.call.member_token) return redirect(signedOutPath(d.call.request)); // what session() answers with no cookie, before anything is asked
+  if (!d.call.member_token) return redirect(signedOutLocation(d.call.request)); // what session() answers with no cookie, before anything is asked
   const [s, p, o, n, sale] = await Promise.all([
     session(d, { affiliateOk: true }), memberPack(args(d), d.calls), memberOrders(args(d), d.calls),
     memberNotices({ host: d.call.host, token: d.call.member_token }, d.calls),
@@ -275,7 +275,7 @@ export const helpPage = (d: Dash) => plainPage(d, "help", "Help", (url) => helpC
 export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Promise<Response> {
   /* The session, the pack and the order cards are independent reads with the member's token: they start together (no cookie, no read).
      They are checked in the same order as before (the session, the pack, the registration, the orders). */
-  if (!d.call.member_token) return redirect(signedOutPath(d.call.request)); // what session() answers with no cookie, before anything is asked
+  if (!d.call.member_token) return redirect(signedOutLocation(d.call.request)); // what session() answers with no cookie, before anything is asked
   /* ORDERS-MENU (z8uq9mwhfr): a legacy affiliate opens My Purchases too, with only their Affiliate Shop orders. The member-only reads (the order cards and the two sale lists) answer an affiliate 403, so they
      start only once the session says the member is not an affiliate; the pack read (the rejected-upgrade lock, which Home asks of an affiliate too) and the shop read go with the session. */
   const sessionP = session(d, { affiliateOk: true });
@@ -350,7 +350,7 @@ export const affiliatePage = (d: Dash) => plainPage(d, "affiliate", "Affiliate H
 /** Whether the dashboard is locked to My Purchases (the order is rejected): other member pages use this. */
 export async function lockedHome(d: Dash): Promise<Response | null> {
   const p = await memberPack(args(d), d.calls);
-  if (p.state === "ok" && p.pack?.lock) return redirect(PURCHASES_PATH);
+  if (p.state === "ok" && p.pack?.lock) return redirect(awayLocation(d.call.request, PURCHASES_PATH));
   return null;
 }
 

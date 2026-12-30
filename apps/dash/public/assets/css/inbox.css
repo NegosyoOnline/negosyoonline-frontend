@@ -196,6 +196,13 @@ body.dash-app .ib-note-info { background: var(--chip-info-bg); color: var(--chip
 #ib-settings .mk-pause > div { flex: 0 1 260px; min-width: 200px; }
 #ib-settings :is(.pm-hint, .pm-lead, .pm-field) + .mk-pause { margin-top: 12px; }
 #ib-settings .mk-pause .no-btn { flex: 0 0 auto; }
+/* Latest post on your Page (z8uq9n2e65): a small block under the connected Page name; a long post is cut after 4 lines. */
+#ib-settings .mk-latest { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--card-line); border-radius: 12px; }
+#ib-settings .mk-latest-h { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--text); }
+#ib-settings .mk-latest-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; color: var(--text-2); }
+#ib-settings .mk-latest-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+#ib-settings .mk-latest-meta a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 600; }
+@media (max-width: 899.98px) { #ib-settings .mk-latest-meta a { min-height: 44px; } }
 #ib-settings .mk-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 14px 0 0; }
 #ib-settings .chip-danger { background: var(--bl-chip-danger-bg); color: var(--bl-chip-danger); }
 #ib-settings .chip-info { background: var(--chip-info-bg); color: var(--chip-info); }

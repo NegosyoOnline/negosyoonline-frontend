@@ -49,7 +49,7 @@ function list(over = {}) {
 }
 
 /* The stand-in API. `s` holds what each route answers; a route set to a number answers that status with a fixed error body. */
-function boot({ contacts = false, listing = list(), reading = thread(), reply = { state: "sent", error_code: "", created_at: iso(0) }, off = false, search = "", channels = null, messenger = null, pages = null, cmStatus = null, locSearch = "", clock = null, EventSource = null, withComments = false } = {}) {
+function boot({ contacts = false, listing = list(), reading = thread(), reply = { state: "sent", error_code: "", created_at: iso(0) }, off = false, search = "", channels = null, messenger = null, pages = null, latest = null, cmStatus = null, locSearch = "", clock = null, EventSource = null, withComments = false } = {}) {
   const doc = makeDocument(), calls = [], toasts = [], replaced = [];
   const make = doc.createElement;
   doc.createElement = (tag) => { const n = make(tag); n.replaceChild = (fresh, old) => { n.insertBefore(fresh, old); n.removeChild(old); return old; }; n.dispatchEvent = (e) => n.fire(e.type); return n; };
@@ -66,7 +66,7 @@ function boot({ contacts = false, listing = list(), reading = thread(), reply = 
   doc.querySelectorAll = (sel) => (sel === "[data-inbox-nav]" ? nav : sel === "[data-sms-nav]" ? smsNav : sel === '#more-sheet a.sheet-tile[href="/sms/"]' ? [sheetTile] : []);
   const s = { cmStatus, listing, reading, reply, off, listAnswer: null, threadAnswer: null, replyAnswer: null,
     channels: channels === null ? null : { ...channels }, channelsPut: null, statusAnswer: null,
-    messenger: messenger === null ? null : { ...messenger }, pages, pagesAnswer: null, connectAnswer: null, deleteAnswer: null };
+    messenger: messenger === null ? null : { ...messenger }, pages, pagesAnswer: null, connectAnswer: null, deleteAnswer: null, latest };
   const fetch = (url, opts) => {
     const p = url.replace("http://api.test/v1", ""), body = opts.body ? JSON.parse(opts.body) : null;
     calls.push({ method: opts.method, path: p, body });
@@ -79,6 +79,7 @@ function boot({ contacts = false, listing = list(), reading = thread(), reply = 
     else if (/^\/sites\/[^/]+\/contacts\/\?q=/.test(p) && opts.method === "GET") a = { status: 200, body: { results: s.contactRows || [], count: (s.contactRows || []).length, next: null } };
     else if (p === "/sites/" + A + "/contacts/" && opts.method === "POST") a = s.contactPost || { status: 201, body: { id: "c9", first_name: body.first_name, last_name: body.last_name, mobile_masked: "0917 *** 2222", groups: [] } };
     else if (p === BASE + "messenger/connection/" && opts.method === "GET") a = s.messenger ? { status: 200, body: s.messenger } : err(404, "not_found", "Not found.");
+    else if (p === BASE + "messenger/latest-post/" && opts.method === "GET") a = s.latest || a;
     else if (p === BASE + "comments/status/" && opts.method === "GET") a = s.cmStatus ? { status: 200, body: s.cmStatus } : err(404, "not_found", "Not found.");
     else if (p === BASE + "messenger/pages/" && opts.method === "GET") a = s.pagesAnswer || (s.pages ? { status: 200, body: { items: s.pages } } : { status: 410, body: { error: { code: "pick_expired", message: "Gone." } } });
     else if (p === BASE + "messenger/connect/" && opts.method === "POST") a = s.connectAnswer || { status: 200, body: { status: "active", page_id: body.page_id, page_name: (s.pages.find((x) => x.id === body.page_id) || {}).name, connected_at: iso(0), pick_pending: false } };
@@ -119,7 +120,7 @@ function boot({ contacts = false, listing = list(), reading = thread(), reply = 
   const window = { NO_CONFIG: { apiBase: "http://api.test/v1", siteUrl: "http://www.test" }, addEventListener(t, f) { (winListeners[t] = winListeners[t] || []).push(f); }, removeEventListener() {}, innerHeight: 800, history: { replaceState(_a, _b, url) { replaced.push(url); } } };
   const storage = { getItem: () => null, removeItem() {}, setItem() {} };
   const location = { search: locSearch || search, pathname: "/inbox/", replace() {}, assign() {}, href: "" };
-  const context = vm.createContext({ window, document: doc, Event: class { constructor(type) { this.type = type; } }, location, console, URLSearchParams, Promise, Intl, Uint8Array, Date,
+  const context = vm.createContext({ window, document: doc, Event: class { constructor(type) { this.type = type; } }, location, console, URL, URLSearchParams, Promise, Intl, Uint8Array, Date,
     setTimeout: clock ? clock.setTimeout : inert, clearTimeout: clock ? clock.clearTimeout : inertClear, localStorage: storage, sessionStorage: storage, requestAnimationFrame() {}, fetch, ...(EventSource ? { EventSource } : {}) });
   vm.runInContext(read("app.js"), context, { filename: "app.js" });
   vm.runInContext(read("inbox-sms-quick.js"), context, { filename: "inbox-sms-quick.js" });
@@ -848,8 +849,8 @@ test("the page and its two scripts: no inline handler, the combo is the house dr
   assert.doesNotMatch(css.slice(css.indexOf("G3 PR3")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--ov-gold\)/g, ""), /gold|#C9A646|#D9B93F/i); /* the Bulk SMS progress card borrows the Site readiness card edge (INBOX-FIX-7); focus borders stay light blue */
   assert.match(HTML, /inbox\.js\?v=20261229io/);
   assert.match(HTML, /inbox-sms\.js\?v=20261214qg5/);
-  assert.match(HTML, /inbox-settings\.js\?v=20261227mr/);
-  assert.match(HTML, /inbox\.css\?v=20261223qr1/);
+  assert.match(HTML, /inbox-settings\.js\?v=20261231lp/);
+  assert.match(HTML, /inbox\.css\?v=20261231lp/);
   assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/);
   assert.match(HTML, /inbox-comments\.js\?v=20261124ml1/);
 });
@@ -995,6 +996,219 @@ test("connected with permission_missing: Reconnect and Disconnect share one acti
 
 test("messenger: no token is ever in the script", () => {
   assert.ok(!/access_token|page_token|\btoken_value/.test(read("inbox-settings.js")));
+});
+
+/* ---------- Latest post on your Page (z8uq9n2e65) ---------- */
+
+const LATEST = MBASE + "latest-post/";
+const POSTED = "2026-11-14T17:30:00Z"; /* November 15 in Manila */
+const LINK = "https://www.facebook.com/1001/posts/2002";
+const post = (over = {}) => ({ status: 200, body: { status: "ok", post: { text: "Fresh stocks today.\nOrder now.", created_at: POSTED, permalink: LINK, ...over } } });
+const lp = (d) => d.$("ibs-m-latest");
+const lpLinks = (d) => d.links(lp(d));
+const hiddenBlock = (d) => !lp(d) || (lp(d).hidden === true && lp(d).textContent === "");
+/* The connected card as it is without the block: everything usable. */
+function cardComplete(d) {
+  assert.equal(d.$("ibs-m-page").textContent, "Santé Beauty");
+  assert.ok(d.$("ibs-m-disconnect"));
+  assert.ok(d.$("ibs-m-cm-connect"));
+  assert.ok(d.$("ibs-root").textContent.includes("Messages sent to this Page show in your Inbox as Facebook Messenger."));
+}
+const active = (over = {}) => boot({ channels: CH_OFF, messenger: M_ACTIVE, cmStatus: CM_NOT_READY, ...over });
+/* The answer to latest-post/ waits until release(). */
+function held(d) {
+  let release;
+  d.s.hold = { re: /latest-post\/$/, promise: new Promise((r) => { release = r; }) };
+  return async () => { release(); await settle(); };
+}
+function lpClock() {
+  const timers = [];
+  return { timers, setTimeout(fn, ms) { if (ms < 5000) return setTimeout(fn, ms); timers.push({ fn, ms }); return 0; }, clearTimeout(t) { if (t) clearTimeout(t); } };
+}
+
+test("latest post: title, text, the dash's date and View on Facebook, under the Page name", async () => {
+  const d = active({ latest: post() });
+  await d.openSettings();
+  assert.equal(d.calls.filter((c) => c.path === LATEST).length, 1);
+  assert.equal(lp(d).hidden, false);
+  assert.deepEqual(lp(d).all((n) => n.tagName === "H3").map((n) => n.textContent), ["Latest post on your Page"]);
+  assert.equal(d.all(lp(d), "mk-latest-text")[0].textContent, "Fresh stocks today.\nOrder now.");
+  assert.ok(lp(d).textContent.includes(d.window.NODash.date(POSTED)));
+  assert.ok(lp(d).textContent.includes("November 15, 2026"));
+  const a = lpLinks(d);
+  assert.equal(a.length, 1);
+  assert.equal(a[0].textContent, "View on Facebook");
+  assert.equal(a[0].getAttribute("href"), LINK);
+  assert.equal(a[0].getAttribute("target"), "_blank");
+  assert.equal(a[0].getAttribute("rel"), "noopener noreferrer");
+  const card = lp(d).parentNode;
+  assert.equal(card.children[card.children.indexOf(lp(d)) - 1], d.$("ibs-m-page").parentNode);
+  assert.equal(lp(d).all((n) => n.tagName === "IMG").length, 0);
+  cardComplete(d);
+});
+
+test("latest post: a photo-only post shows only the date and the link; no permalink, no link", async () => {
+  const d = active({ latest: post({ text: null }) });
+  await d.openSettings();
+  assert.equal(lp(d).hidden, false);
+  assert.equal(d.all(lp(d), "mk-latest-text").length, 0);
+  assert.ok(lp(d).textContent.includes("November 15, 2026"));
+  assert.equal(lpLinks(d).length, 1);
+  const e = active({ latest: post({ permalink: null }) });
+  await e.openSettings();
+  assert.equal(lp(e).hidden, false);
+  assert.equal(lpLinks(e).length, 0);
+  assert.doesNotMatch(lp(e).textContent, /View on Facebook/);
+});
+
+test("latest post: none says No posts yet on this Page.", async () => {
+  const d = active({ latest: { status: 200, body: { status: "none", post: null } } });
+  await d.openSettings();
+  assert.equal(lp(d).hidden, false);
+  assert.equal(lp(d).textContent, "Latest post on your PageNo posts yet on this Page.");
+});
+
+test("latest post: unavailable, 403, 404, 500, no network and malformed answers hide the block, with no error, toast or redirect", async () => {
+  const fail = (status) => ({ status, body: { error: { code: "x", message: "Do not show this." } } });
+  const ok = (body) => ({ status: 200, body });
+  const good = post().body.post;
+  const answers = [ok({ status: "unavailable", post: null }), fail(403), fail(404), fail(500), { status: 0 }, { status: 201, body: post().body },
+    ok({}), ok([]), ok(null), ok("ok"), ok({ status: "ok", post: null }), ok({ status: "ok" }), ok({ status: "later", post: good }),
+    ok({ status: "ok", post: { ...good, text: 5 } }), ok({ status: "ok", post: { created_at: POSTED, permalink: LINK } }),
+    ok({ status: "ok", post: { ...good, created_at: "soon" } }), ok({ status: "ok", post: { ...good, created_at: null } })];
+  for (const latest of answers) {
+    const d = active({ latest });
+    let left = 0; d.where.replace = () => { left++; };
+    await d.openSettings();
+    const why = JSON.stringify(latest);
+    assert.ok(d.list().includes("GET " + LATEST), why);
+    assert.ok(hiddenBlock(d), why);
+    assert.doesNotMatch(d.text("ibs-root"), /Latest post|Do not show this|could not/, why);
+    assert.deepEqual(d.toasts, [], why);
+    assert.equal(left, 0, why);
+    cardComplete(d);
+  }
+});
+
+test("latest post: a 401 leaves for sign-in, as everywhere", async () => {
+  const d = active({ latest: { status: 401, body: {} } });
+  const left = []; d.where.replace = (u) => left.push(u);
+  await d.openSettings();
+  assert.deepEqual(left, ["http://www.test/?signin=1"]);
+  assert.ok(hiddenBlock(d));
+});
+
+test("latest post: with no answer the card is complete and Disconnect works; an answer after 5 seconds is ignored", async () => {
+  const clock = lpClock(), d = active({ latest: post(), clock });
+  const release = held(d);
+  await d.openSettings();
+  cardComplete(d);
+  assert.ok(hiddenBlock(d));
+  assert.equal(d.$("ibs-root").all((n) => n.getAttribute("aria-busy") !== null).length, 0);
+  const wait = clock.timers.filter((t) => t.ms === 5000);
+  assert.equal(wait.length, 1);
+  wait[0].fn();
+  await release();
+  assert.ok(hiddenBlock(d));
+  await d.click(d.$("ibs-m-disconnect"));
+  assert.ok(hiddenBlock(d));
+  await d.click(d.$("ibs-m-yes"));
+  assert.ok(d.list().includes("DELETE " + MBASE + "connection/"));
+  assert.ok(d.$("ibs-m-connect"));
+});
+
+test("latest post: an answer after a disconnect, a redraw or leaving the page is ignored", async () => {
+  const a = active({ latest: post() });
+  const releaseA = held(a);
+  await a.openSettings();
+  await a.click(a.$("ibs-m-disconnect"));
+  await a.click(a.$("ibs-m-yes"));
+  await releaseA();
+  assert.equal(lp(a), null);
+  assert.doesNotMatch(a.text("ibs-root"), /Latest post|Fresh stocks/);
+
+  const b = active({ latest: post() });
+  const releaseB = held(b);
+  await b.openSettings();
+  b.s.latest = { status: 200, body: { status: "none", post: null } };
+  await b.openSettings();
+  await releaseB();
+  assert.match(lp(b).textContent, /No posts yet/);
+  assert.doesNotMatch(b.text("ibs-root"), /Fresh stocks/);
+
+  const c = active({ latest: post() });
+  const releaseC = held(c);
+  await c.openSettings();
+  const box = lp(c);
+  c.window.NOInboxSettings.hide();
+  await releaseC();
+  assert.equal(c.text("ibs-root"), "");
+  assert.equal(box.textContent, "");
+});
+
+test("latest post: asking to disconnect and keeping the connection keeps the block, without a second read", async () => {
+  const d = active({ latest: post() });
+  await d.openSettings();
+  await d.click(d.$("ibs-m-disconnect"));
+  assert.match(lp(d).textContent, /Fresh stocks/);
+  await d.click(d.$("ibs-m-no"));
+  assert.match(lp(d).textContent, /Fresh stocks/);
+  assert.equal(d.calls.filter((c) => c.path === LATEST).length, 1);
+  const e = active({ latest: post() });
+  const release = held(e);
+  await e.openSettings();
+  await e.click(e.$("ibs-m-disconnect"));
+  await release();
+  assert.match(lp(e).textContent, /Fresh stocks/);
+});
+
+test("latest post: read after connecting a Page from the picker", async () => {
+  const d = boot({ channels: CH_OFF, messenger: M_UNSET, pages: PAGES, latest: post(), locSearch: "?messenger=pick" });
+  await d.openSettings();
+  assert.ok(!d.list().includes("GET " + LATEST));
+  d.$("ibs-m-page-sel").value = "1001"; d.$("ibs-m-page-sel").fire("change");
+  await d.click(d.$("ibs-m-go"));
+  assert.match(lp(d).textContent, /Fresh stocks/);
+});
+
+test("latest post: script-like text is shown as text", async () => {
+  const evil = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
+  const d = active({ latest: post({ text: evil }) });
+  await d.openSettings();
+  assert.equal(d.all(lp(d), "mk-latest-text")[0].textContent, evil);
+  assert.equal(lp(d).all((n) => n.tagName === "IMG" || n.tagName === "SCRIPT").length, 0);
+});
+
+test("latest post: the link is set only for an https facebook.com address", async () => {
+  const bad = ["http://www.facebook.com/p", "https://facebook.com.evil.test/p", "https://evilfacebook.com/p", "https://user@facebook.com/p",
+    "https://:pw@facebook.com/p", "https://facebook.com:8443/p", "javascript:alert(1)", "data:text/html,x", "//facebook.com/p", "/p", "not a link", "", 7, { href: LINK }];
+  for (const permalink of bad) {
+    const d = active({ latest: post({ permalink }) });
+    await d.openSettings();
+    assert.equal(lp(d).hidden, false, String(permalink));
+    assert.equal(lpLinks(d).length, 0, String(permalink));
+  }
+  for (const permalink of ["https://facebook.com/p", "https://m.facebook.com/story.php?story_fbid=1&id=2"]) {
+    const d = active({ latest: post({ permalink }) });
+    await d.openSettings();
+    assert.equal(lpLinks(d)[0].getAttribute("href"), permalink);
+  }
+});
+
+test("latest post: no call while the connection is unset, invalid, hidden or could not be read", async () => {
+  for (const messenger of [M_UNSET, { ...M_ACTIVE, status: "invalid" }, null]) {
+    const d = boot({ channels: CH_OFF, messenger, latest: post() });
+    await d.openSettings();
+    assert.ok(!d.list().includes("GET " + LATEST));
+    assert.equal(lp(d), null);
+  }
+});
+
+test("latest post: a long post stays compact, keeps its line breaks and wraps long words", () => {
+  const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
+  const rule = /#ib-settings \.mk-latest-text \{([^}]*)\}/.exec(css);
+  assert.ok(rule);
+  for (const want of [/white-space: pre-line/, /overflow-wrap: anywhere/, /-webkit-line-clamp: \d/, /overflow: hidden/, /display: -webkit-box/]) assert.match(rule[1], want);
 });
 
 /* ---------- Inbox: Facebook Messenger ---------- */
@@ -2745,7 +2959,7 @@ test("SMS-MENU: the nav item, the More sheet tile and the route are in index.htm
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");
   assert.ok(!/<nav class="tabs[\s\S]*?<\/nav>/.exec(HTML)[0].includes("/sms/"), "not in the bottom bar");
   assert.ok(read("dashboard.js").includes('"/sms/": { view: "inbox", page: "sms"'));
-  assert.match(HTML, /inbox\.js\?v=20261229io/); assert.match(HTML, /inbox-sms\.js\?v=20261214qg5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261223qr1/);
+  assert.match(HTML, /inbox\.js\?v=20261229io/); assert.match(HTML, /inbox-sms\.js\?v=20261214qg5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261231lp/);
 });
 
 test("the reply box says where the reply goes: Messenger, email, website chat, text, per thread", async () => {
@@ -3528,7 +3742,7 @@ test("SMS nav badge: the More-sheet SMS tile gets the same bubble and aria-label
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /body\.dash-app \.sheet-tile \{ position: relative; \}/);
   assert.match(css, /body\.dash-app \.sheet-tile \.ib-nb \{ position: absolute; top: 6px; right: 6px;/);
-  assert.match(HTML, /inbox\.css\?v=20261223qr1/);
+  assert.match(HTML, /inbox\.css\?v=20261231lp/);
 });
 
 /* ---- The Contact panel's full number and "Update contact" / "Save as contact" (CONTACT-PANEL-EDIT, z8uq9mtbwh) ---- */

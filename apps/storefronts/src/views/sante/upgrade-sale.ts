@@ -303,7 +303,7 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
 <div id="us-page" data-us-state="open"><div class="us-wrap">
   <header class="us-hero">
     <div class="us-hero-copy">
-      <p class="us-pre">FOR TWC AFFILIATES &middot; <span class="us-nowrap">DEC 1&ndash;15 ONLY</span></p>
+      <p class="us-pre">FOR TWC AFFILIATES &middot; <span class="us-nowrap">DEC 1&ndash;31 ONLY</span></p>
       <p class="us-campaign">Santé Business Upgrade Sale</p>
       <h1 class="us-h1"><span class="us-h1-top">Same Products. Same Customers.</span> <span class="us-h1-big">DOUBLE YOUR RETAIL PROFIT!<svg class="us-brush" viewBox="0 0 320 24" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M4 15C42 6 96 4 150 8c58 4 112 1 166-3-40 5-88 9-142 11-56 2-110 2-166 6 30-3 72-5 108-6" fill="#ffc400"/></svg></span></h1>
       <p class="us-sub">Why settle for 20% when you can unlock a 40% gross retail margin by becoming a Santé Member?</p>

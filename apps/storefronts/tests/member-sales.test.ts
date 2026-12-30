@@ -302,7 +302,7 @@ async function openSales(o: { rows: Record<string, unknown>[]; address?: { statu
   for (const f of ["sante-toast.js", "owner-dash.js", "order-address.js", "contact-editor.js", "order-contact.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const openFold = async (i: number) => { const fold = cards[i].querySelector(".mp-fold")!; fold.open = true; fold.fire("toggle"); await settle(); };
-  return { cards, calls, settle, openFold, page: () => doc.body.textContent, body: () => doc.body as N };
+  return { cards, calls, settle, openFold, page: () => doc.body.textContent, body: () => doc.body as N, doc };
 }
 const pillOf = (a: N) => a.querySelector(".mp-pill")!;
 const btns = (n: N) => n.all((x) => x.tagName === "BUTTON").map((b) => b.textContent);
@@ -445,6 +445,29 @@ test("Update on My Sales: the country picker starts on the Philippines; an overs
   assert.equal(at(`${num}-err`).textContent, "That mobile is already used.");
   assert.equal(at(cc).value, "SG +65");
   assert.equal(at(num).value, "81234567");
+});
+
+test("Update on My Sales: the country search stays open when its own input or its list scrolls, and closes when the popup or the page scrolls (PICKER-SEARCH-FIX, z8uq9n2dy1)", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready" })] });
+  await t.openFold(0);
+  t.cards[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await t.settle();
+  const at = (id: string) => t.body().all((n) => n.getAttribute("id") === id)[0];
+  const input = at("ct-new_mobile-o1-country"), box = input.parentNode!, wrap = box.parentNode!, list = at("ct-new_mobile-o1-country-list");
+  /* the stand-in nodes have no contains() of their own */
+  const contains = function (this: N, n: N | null) { for (; n; n = n.parentNode) if (n === this) return true; return false; };
+  Object.assign(wrap, { contains }); Object.assign(list, { contains });
+  const scroll = (target: unknown) => (t.doc as unknown as { fire(type: string, e: object): void }).fire("scroll", { target });
+  box.fire("click");
+  assert.equal(list.hidden, false);
+  scroll(input);
+  assert.equal(list.hidden, false, "a long name scrolls the narrow input sideways");
+  scroll(list);
+  assert.equal(list.hidden, false, "the list scrolls");
+  scroll(wrap.parentNode);
+  assert.equal(list.hidden, true, "the popup scrolls");
+  box.fire("click");
+  scroll(t.doc);
+  assert.equal(list.hidden, true, "the page scrolls");
 });
 
 test("Update follows contact_update_allowed from the detail: gone when the backend says no, even before the order ships", async () => {

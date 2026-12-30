@@ -156,7 +156,7 @@
       panel.style.top = up ? "auto" : (r.bottom + 6) + "px";
       panel.style.bottom = up ? (window.innerHeight - r.top + 6) + "px" : "auto";
     }
-    function onScroll(e) { if (!panel.contains || !panel.contains(e.target)) shut(); }
+    function onScroll(e) { if (!wrap.contains || !wrap.contains(e.target)) shut(); }
     function onDoc(e) { if (!wrap.contains || !wrap.contains(e.target)) shut(); }
     function show() {
       if (isOpen()) return;

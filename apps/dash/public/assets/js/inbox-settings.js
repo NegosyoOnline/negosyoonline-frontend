@@ -8,7 +8,9 @@
    GET .../inquiries/messenger/connection/ (a 404 hides the card): unset shows Connect Facebook Page, which NAVIGATES to
    .../messenger/start/ (no fetch); back with ?messenger=pick (or pick_pending) it lists GET .../messenger/pages/ in the house
    dropdown and POST .../messenger/connect/; active shows the Page and Disconnect (with a confirm, DELETE .../connection/);
-   invalid shows Reconnect; ?messenger=error&code=... is one plain line. No token is ever seen or entered here. Plain ES5. NOInboxSettings.util holds the pure helpers
+   invalid shows Reconnect; ?messenger=error&code=... is one plain line. While active, the card also reads GET
+   .../messenger/latest-post/ once (z8uq9n2e65) and adds "Latest post on your Page" under the Page name when it answers ok or
+   none; anything else, or no answer within 5 seconds, leaves it out without a word. No token is ever seen or entered here. Plain ES5. NOInboxSettings.util holds the pure helpers
    (tests/inbox.test.mjs). */
 (function () {
   var D = window.NODash;
@@ -97,7 +99,7 @@
 
   function show(only) {
     ONLY = only === "sms" ? "sms" : "";
-    var mine = ++token, root = clear(byId(rootId())); S = { site: null, ch: null, pause: "", msg: null, back: returnOf(typeof location !== "undefined" ? location.search : ""), pickId: "", asking: false, err: "", cm: null, rulesBox: null };
+    var mine = ++token, root = clear(byId(rootId())); S = { site: null, ch: null, pause: "", msg: null, back: returnOf(typeof location !== "undefined" ? location.search : ""), pickId: "", asking: false, err: "", cm: null, rulesBox: null, latest: null };
     if (!ONLY && window.NOCommentRules) window.NOCommentRules.unmount();
     if (!ONLY) cleanAddress();
     root.setAttribute("aria-busy", "true");
@@ -252,6 +254,51 @@
       next();
     });
   }
+  /* ---------- the latest post of the connected Page (z8uq9n2e65) ---------- */
+
+  /* The permalink, only when it is an https address on facebook.com with no user, password or port; else "". */
+  function fbLink(s) {
+    if (typeof s !== "string") return "";
+    try {
+      var u = new URL(s), host = u.hostname;
+      if (u.protocol !== "https:" || u.username || u.password || u.port) return "";
+      return host === "facebook.com" || /\.facebook\.com$/.test(host) ? u.href : "";
+    } catch (e) { return ""; }
+  }
+  /* Draws an answer into the hidden box; an answer that is not ok or none, or not of the agreed shape, draws nothing. */
+  function fillLatest(box, data) {
+    var post = data && data.post, st = data && data.status;
+    if (st === "ok") {
+      if (!post || (post.text !== null && typeof post.text !== "string") || typeof post.created_at !== "string" || isNaN(new Date(post.created_at).getTime())) return;
+    } else if (st !== "none") return;
+    add(box, h("h3", "mk-latest-h", "Latest post on your Page"));
+    if (st === "none") add(box, h("p", "pm-hint", "No posts yet on this Page."));
+    else {
+      if (post.text) add(box, h("p", "mk-latest-text", post.text));
+      var meta = h("p", "pm-hint mk-latest-meta"), href = fbLink(post.permalink);
+      add(meta, h("span", "", D.date(post.created_at)));
+      if (href) {
+        var a = D.el("a", { href: href, target: "_blank", rel: "noopener noreferrer" }, "View on Facebook");
+        add(meta, a);
+      }
+      add(box, meta);
+    }
+    box.hidden = false;
+  }
+  /* The box for this Page. It is read once and kept across the card's redraws; the card never waits for it. An answer is dropped
+     after 5 seconds, or once the page was shown again or left, or the connection changed (S.latest is then another one or none). */
+  function latestBox(page) {
+    if (S.latest && S.latest.page === page) return S.latest.box;
+    var mine = token, req = S.latest = { page: page, box: h("div", "mk-latest") }, late = false;
+    req.box.setAttribute("id", "ibs-m-latest"); req.box.hidden = true;
+    var timer = setTimeout(function () { late = true; }, 5000);
+    D.call("GET", mBase() + "latest-post/", null, true).then(function (res) {
+      clearTimeout(timer);
+      if (late || mine !== token || !S || S.latest !== req || res.status !== 200) return;
+      fillLatest(req.box, res.data);
+    });
+    return req.box;
+  }
   function errLine() {
     if (!S.err) return null;
     var p = h("p", "pm-hint", S.err); p.setAttribute("role", "alert"); p.setAttribute("id", "ibs-m-err");
@@ -269,7 +316,7 @@
     add(s, errLine());
     if (st === "active") {
       var nm = h("p", "pm-lead", "Connected Page: "); var pn = h("b", "", c.page_name || c.page_id || "Your Facebook Page"); pn.setAttribute("id", "ibs-m-page"); nm.appendChild(pn);
-      add(s, nm, h("p", "pm-hint", "Messages sent to this Page show in your Inbox as Facebook Messenger."));
+      add(s, nm, latestBox(c.page_id || c.page_name || ""), h("p", "pm-hint", "Messages sent to this Page show in your Inbox as Facebook Messenger."));
       var row = h("div", "mk-pause"), cc = null;
       if (S.cm && S.cm.reason === "permission_missing") {
         add(s, (function () { var ch = h("p", "pm-hint", "Turn on comments for your Page to reply."); ch.setAttribute("id", "ibs-m-cm-hint"); return ch; })());
@@ -324,7 +371,7 @@
         if (res.status === 410) { S.back.pick = false; S.msg.pages = null; S.msg.conn = { status: "unset", pick_pending: false }; }
         render(); return;
       }
-      S.err = ""; S.pickId = ""; S.back.pick = false;
+      S.err = ""; S.pickId = ""; S.back.pick = false; S.latest = null;
       S.msg = { conn: res.data, pages: null };
       render(); say("Your Facebook Page is connected.");
       var d = byId("ibs-m-disconnect"); if (d && d.focus) d.focus();
@@ -336,7 +383,7 @@
       if (res.status === 401 || mine !== token || !S) return;
       busy(b, false);
       if (!res.ok && res.status !== 404) { D.toast("That did not work", msgOf(res, "We could not disconnect the Page. Please try again."), "error"); return; }
-      S.asking = false; S.err = "";
+      S.asking = false; S.err = ""; S.latest = null;
       S.msg = res.status === 404 ? null : { conn: { status: "unset", page_id: null, page_name: null, connected_at: null, pick_pending: false }, pages: null };
       render(); say("Your Facebook Page is disconnected.");
       var c = byId("ibs-m-connect"); if (c && c.focus) c.focus();

@@ -8,7 +8,7 @@ const privacy = read("privacy.html"), terms = read("terms.html");
 const has = (text, s) => assert.ok(text.includes(s), `missing: ${s}`);
 
 test("Privacy carries November 26, 2026 and Terms November 26, 2026", () => {
-  has(privacy, "Effective Date: December 15, 2026<br>");
+  has(privacy, "Effective Date: December 31, 2026<br>");
   has(terms, "Effective Date: November 26, 2026<br>");
 });
 
@@ -21,6 +21,8 @@ test("Privacy covers store texts, the paired-phone carrier, retention and STOP",
   has(privacy, "(sign-in codes, order-status texts, and texts a store sends its customers from its Inbox)");
   has(privacy, "a STOP sent to a store stops that store’s texts.");
   has(privacy, "Text-message (SMS) conversations in a store’s or distributor’s Inbox: 180 days after the conversation’s last message, then deleted.");
+  has(privacy, "the store’s replies, and the customer’s name, profile picture and Messenger ID for that Page are received from Meta");
+  has(privacy, "a data deletion request from the person who connected the Page. We also store the Facebook user ID of the person who connected the Page, so that we can carry out such a request.");
 });
 
 test("Privacy covers a distributor's own paired phone (DIST-PRIVACY-MIN, 2026-12-08)", () => {

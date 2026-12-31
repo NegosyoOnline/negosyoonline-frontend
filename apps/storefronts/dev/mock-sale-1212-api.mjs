@@ -8,7 +8,7 @@
      To see it: PHASE=after XMAS_PHASE=after YE_PHASE=after JAN_PHASE=during.
    All campaigns answer orders/ and orders/<id>/ (the last placed order, with GIFT- lines for xmas), so the return page and My Purchases can be looked at.
    The Home's reads (member/me, pack, orders, notices) are answered for any member cookie. Who is asking is the member cookie's value: none = signed out, starting "elig" = eligible, "aff" = affiliate, "nomember" = not a member (16+ characters, as the cookie reader needs).
-   Run time:  GET /__mock/set?phase=before|during|after&soldout=SALE1212-B&earlier=paid|open (January; empty clears it; also EARLIER at start)  and  GET /__mock/last (the last place form). The storefront then runs with STOREFRONT_API_BASE=http://127.0.0.1:8033
+   Run time:  GET /__mock/set?phase=before|during|after&soldout=SALE1212-B&earlier=paid|open (January; empty clears it; also EARLIER at start), &nogift=cart|all (January free gifts run out: "cart" = the cart is quoted without them, with gifts_out; "all" = state/ lists none either; also NOGIFT at start)  and  GET /__mock/last (the last place form). The storefront then runs with STOREFRONT_API_BASE=http://127.0.0.1:8033
    and the same value as STOREFRONT_SERVER_SECRET. */
 import http from "node:http";
 
@@ -20,6 +20,7 @@ let xphase = process.env.XMAS_PHASE || "before";
 let yphase = process.env.YE_PHASE || "during";
 let jphase = process.env.JAN_PHASE || "before";
 let earlier = process.env.EARLIER || ""; /* January: "paid" or "open" makes orders/place answer with the buyer's earlier order instead of a new one */
+let noGift = process.env.NOGIFT || ""; /* January: "cart" or "all" sells without the free gifts */
 let soldOut = new Set();
 let last = {};
 
@@ -67,8 +68,9 @@ http.createServer(async (req, res) => {
     if (url.searchParams.get("ye")) yphase = url.searchParams.get("ye");
     if (url.searchParams.get("jan")) jphase = url.searchParams.get("jan");
     if (url.searchParams.has("earlier")) earlier = url.searchParams.get("earlier");
+    if (url.searchParams.has("nogift")) noGift = url.searchParams.get("nogift");
     soldOut = new Set((url.searchParams.get("soldout") || "").split(",").filter(Boolean));
-    return json(res, 200, { phase, xmas: xphase, ye: yphase, jan: jphase, soldOut: [...soldOut], earlier });
+    return json(res, 200, { phase, xmas: xphase, ye: yphase, jan: jphase, soldOut: [...soldOut], earlier, noGift });
   }
   if (url.pathname === "/__mock/last") return json(res, 200, last);
   if (req.headers.authorization !== `Bearer ${SECRET}`) return json(res, 401, {});
@@ -102,7 +104,7 @@ http.createServer(async (req, res) => {
     return json(res, 200, {
       ...(jan ? { campaign: "january_2027", title: "January Stock-Up Sale" } : ye ? { campaign: "year_end_2026", title: "Year-End Mega Clearance Sale" } : xmas ? { campaign: "xmas_gift_2026", title: "Christmas Wellness Gift Sale" } : {}),
       state: ph, starts_at: jan ? "2027-01-01T00:00:00+08:00" : ye ? "2026-12-26T00:00:00+08:00" : xmas ? "2026-12-16T00:00:00+08:00" : "2026-12-11T00:00:00+08:00", ends_at: ph === "during" && process.env.END_IN_SECONDS ? new Date(Date.now() + Number(process.env.END_IN_SECONDS) * 1000).toISOString() : ends, server_now: now,
-      eligible: reason === null, reason, bundles: BUN.map((b) => ({ ...b, sold_out: soldOut.has(b.id) })), payment_methods: ["xendit"],
+      eligible: reason === null, reason, bundles: BUN.map((b) => ({ ...b, ...(jan && noGift === "all" ? { gifts: [] } : {}), sold_out: soldOut.has(b.id) })), payment_methods: ["xendit"],
     });
   }
   if (route === `${slug}/orders` || route.startsWith(`${slug}/orders/ord_`)) {
@@ -139,10 +141,10 @@ http.createServer(async (req, res) => {
       if (soldOut.has(b.id)) return err(res, 409, "sold_out", `${b.name} is sold out.`, { bundles: [b.id] });
       retail += b.retail_centavos * l.qty; price += b.price_centavos * l.qty;
       for (const c of b.components) req2[c.code] = (req2[c.code] || 0) + c.qty * l.qty;
-      out.push({ id: b.id, name: b.name, description: b.description, qty: l.qty, gifts: b.gifts || [], unit_price_centavos: b.price_centavos, line_retail_centavos: b.retail_centavos * l.qty, line_total_centavos: b.price_centavos * l.qty });
+      out.push({ id: b.id, name: b.name, description: b.description, qty: l.qty, gifts: jan && noGift ? [] : b.gifts || [], unit_price_centavos: b.price_centavos, line_retail_centavos: b.retail_centavos * l.qty, line_total_centavos: b.price_centavos * l.qty });
     }
-    return json(res, 200, { lines: out, retail_total_centavos: retail, discount_centavos: retail - price, subtotal_centavos: price, shipping_centavos: 0, total_centavos: price, components_required: req2, fingerprint: "fp_" + price });
+    return json(res, 200, { lines: out, retail_total_centavos: retail, discount_centavos: retail - price, subtotal_centavos: price, shipping_centavos: 0, total_centavos: price, components_required: req2, fingerprint: "fp_" + price + (jan && noGift ? "_nogift" : ""), ...(jan && noGift ? { gifts_out: [{ code: GIFTS.shaker.code, name: GIFTS.shaker.name }] } : {}) });
   }
-  if (route === `${slug}/orders/place`) { last = body; if (jan && earlier) return json(res, 200, { order_id: orderId, order_number: orderNo, replay: true, invoice_url: null, earlier }); return json(res, 200, { order_id: orderId, order_number: orderNo, replay: false, invoice_url: "https://checkout.xendit.co/web/mock" }); }
+  if (route === `${slug}/orders/place`) { last = body; if (jan && noGift && !String(body.fingerprint).endsWith("_nogift")) return err(res, 409, "prices_changed", "The prices changed."); if (jan && earlier) return json(res, 200, { order_id: orderId, order_number: orderNo, replay: true, invoice_url: null, earlier }); return json(res, 200, { order_id: orderId, order_number: orderNo, replay: false, invoice_url: "https://checkout.xendit.co/web/mock" }); }
   return json(res, 404, {});
 }).listen(PORT, "127.0.0.1", () => console.log(`mock sale-1212 + sale-xmas + sale-year-end + sale-january API on http://127.0.0.1:${PORT} (12.12 ${phase}, xmas ${xphase}, year-end ${yphase}, january ${jphase})`));

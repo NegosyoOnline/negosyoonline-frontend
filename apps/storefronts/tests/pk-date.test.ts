@@ -104,3 +104,52 @@ test("PK Date: an input without min or max is unchanged, nothing is disabled", (
   t.click("day", "28");
   assert.equal(t.input.value, "2026-11-28");
 });
+
+/* PK Select, the dropdown in the same file, on the same stand-in elements. */
+function openSelect() {
+  const input = el("input");
+  input.focus = () => {};
+  input.select = () => {};
+  const select = el("select");
+  select.hasAttribute = () => false;
+  select.parentNode = el();
+  select.options = [];
+  select.selectedIndex = 0;
+  select.children = [];
+  const made: Record<string, Any>[] = [];
+  const scrollers = new Set<Listener>();
+  const document = {
+    createElement: (t: string) => { const e = el(t); e.querySelector = () => input; e.removeAttribute = () => {}; made.push(e); return e; },
+    querySelectorAll: () => ({ forEach: (f: (s: unknown) => void) => f(select) }),
+    addEventListener: (t: string, f: Listener) => { if (t === "scroll") scrollers.add(f); },
+    removeEventListener: (t: string, f: Listener) => { if (t === "scroll") scrollers.delete(f); },
+  };
+  const window: Record<string, unknown> = { addEventListener: () => {}, removeEventListener: () => {}, innerHeight: 800 };
+  class MutationObserver { observe() {} }
+  const src = readFileSync(path.join(process.cwd(), "public/assets/sante/js/pack-select.js"), "utf8");
+  new Function("document", "window", "Event", "MutationObserver", src)(document, window, class {}, MutationObserver);
+  (window.PKSelect as { init: () => void }).init();
+  const [wrap, box, panel] = ["pk-select", "pk-select-box", "pk-select-panel"].map((c) => made.find((m) => m.classList.contains(c))!);
+  const row = el();
+  panel.contains = (n: unknown) => n === panel || n === row;
+  const open = () => { box._fire("click", {}); };
+  const isOpen = () => wrap.classList.contains("is-open") as boolean;
+  const scroll = (target: unknown) => { for (const f of [...scrollers]) f({ target }); };
+  return { input, wrap, panel, row, document, open, isOpen, scroll };
+}
+
+test("PK Select: the list stays open when its own search box or its panel scrolls, and closes when the page or a container scrolls (z8uq9n2hza)", () => {
+  const t = openSelect();
+  t.open();
+  assert.equal(t.isOpen(), true);
+  t.scroll(t.input);
+  assert.equal(t.isOpen(), true, "a long name scrolls the narrow search box sideways");
+  t.scroll(t.panel);
+  t.scroll(t.row);
+  assert.equal(t.isOpen(), true, "the list scrolls");
+  t.scroll(t.wrap.parentNode);
+  assert.equal(t.isOpen(), false, "a container around it scrolls");
+  t.open();
+  t.scroll(t.document);
+  assert.equal(t.isOpen(), false, "the page scrolls");
+});

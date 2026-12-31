@@ -260,7 +260,7 @@
     }
 
     function onAncestorScroll(e) {
-      if (e.target === panel || panel.contains(e.target)) return;
+      if (e.target === input || e.target === panel || panel.contains(e.target)) return; // input: a long typed name scrolls the narrow search box sideways
       close();
     }
 

@@ -9,13 +9,15 @@ import type { Dash } from "./dashboard-flow.ts";
 
 /* A sale campaign is a config, not a fork (ClickUp z8uq9mu87d, XMAS-FE): the 12.12 Mega Sale and the Christmas Wellness Gift Sale share this file, the view, the page script and the sheet.
    `slug` is the backend's path segment (/storefront/v1/<slug>/...), `api` the same-origin proxy, `returnPath` and `ordersPath` the dashboard pages. Copy and art are in the view (src/views/sante/sale-1212.ts). */
-export type SaleCampaign = { key: "1212" | "xmas" | "yearend"; slug: string; api: string; returnPath: string; ordersPath: string };
+export type SaleCampaign = { key: "1212" | "xmas" | "yearend" | "january"; slug: string; api: string; returnPath: string; ordersPath: string };
 export const CAMPAIGN_1212: SaleCampaign = { key: "1212", slug: "sale-1212", api: "/dashboard/sale-1212/api", returnPath: "/dashboard/sale-1212/return/", ordersPath: "/dashboard/sale-1212/orders/" };
 export const CAMPAIGN_XMAS: SaleCampaign = { key: "xmas", slug: "sale-xmas", api: "/dashboard/sale-xmas/api", returnPath: "/dashboard/sale-xmas/return/", ordersPath: "/dashboard/sale-xmas/orders/" };
 /** The Year-End Mega Clearance Sale (ClickUp z8uq9mykg1; backend campaign year_end_2026). */
 export const CAMPAIGN_YEAR_END: SaleCampaign = { key: "yearend", slug: "sale-year-end", api: "/dashboard/sale-year-end/api", returnPath: "/dashboard/sale-year-end/return/", ordersPath: "/dashboard/sale-year-end/orders/" };
+/** The January Stock-Up Sale (parent task z8uq9mywgt; backend campaign january_2027). */
+export const CAMPAIGN_JANUARY: SaleCampaign = { key: "january", slug: "sale-january", api: "/dashboard/sale-january/api", returnPath: "/dashboard/sale-january/return/", ordersPath: "/dashboard/sale-january/orders/" };
 /** Newest first: the order a tie between two campaigns in the same phase is settled in. */
-export const CAMPAIGNS: readonly SaleCampaign[] = [CAMPAIGN_YEAR_END, CAMPAIGN_XMAS, CAMPAIGN_1212];
+export const CAMPAIGNS: readonly SaleCampaign[] = [CAMPAIGN_JANUARY, CAMPAIGN_YEAR_END, CAMPAIGN_XMAS, CAMPAIGN_1212];
 export const SALE_API = CAMPAIGN_1212.api;
 export const SALE_RETURN_PATH = CAMPAIGN_1212.returnPath;
 export const SALE_ORDERS_PATH = CAMPAIGN_1212.ordersPath;
@@ -90,6 +92,12 @@ export function cartTotals(bundles: readonly SaleBundle[], lines: readonly CartL
     for (const c of b.components) required[c.code] = (required[c.code] ?? 0) + c.qty * l.qty;
   }
   return { retail, discount: retail - price, subtotal: price, shipping: 0, total: price, required, count };
+}
+
+/** The whole-number percent off that every bundle shares, from the server's own SRP and savings; 0 when there is none or they differ. */
+export function salePercent(bundles: readonly SaleBundle[]): number {
+  const all = bundles.map((b) => (b.retail_centavos > 0 ? Math.round((b.savings_centavos / b.retail_centavos) * 100) : 0));
+  return all.length && all.every((p) => p === all[0]) ? all[0]! : 0;
 }
 
 /* ---- the countdown ---- */

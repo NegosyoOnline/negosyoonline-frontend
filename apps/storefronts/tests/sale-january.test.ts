@@ -76,10 +76,10 @@ test("another price from the server is another percent, with nothing typed in th
   assert.match(mixed, /data-s12-hero-pct hidden/); assert.match(mixed, /data-s12-live="discount">January Discount</);
 });
 
-test("gifts show when the server sends them and are gone when it does not; no shaker is typed anywhere", () => {
+test("gifts show when the server sends them and are gone when it does not; the gift words are never typed in the page", () => {
   for (const id of ["JAN-A", "JAN-B", "JAN-C"]) assert.match(cardOf(section(), id), /<p class="s12-gift" data-s12-gift="JAN-.">[^]*FREE Shaker/);
   const none = section({ bundles: offer(NOW, []) });
-  assert.doesNotMatch(none, /shaker/i);
+  assert.doesNotMatch(none, /FREE Shaker|FREE gifts? shaker/i);
   assert.equal((none.match(/<p class="s12-gift" data-s12-gift="JAN-." hidden>/g) ?? []).length, 3);
   for (const f of ["public/assets/sante/js/sale-1212.js", "public/assets/sante/css/sale-1212.css"]) assert.doesNotMatch(read(f), /shaker/i, f);
   assert.doesNotMatch(JSON.stringify(VIEW_JANUARY), /shaker/i);
@@ -100,6 +100,44 @@ test("phases are the server's: before (buttons off), the last second (on sale), 
   const after = section({ state: "after", server_now: "2027-02-01T00:00:00+08:00" });
   assert.match(after, /January Stock-Up Sale Has Ended\./); assert.doesNotMatch(after, /₱|s12-card|<button|<img|shaker/i);
 });
+
+const PIC = /<img class="s12-gift-pic" data-s12-gift-pic="JAN-." src="\/assets\/sante\/img\/sale-january\/shaker\.webp\?v=[0-9a-f]{8}" alt="" width="405" height="700" loading="lazy" draggable="false"( hidden)?>/;
+const picOf = (out: string, id: string) => cardOf(out, id).match(PIC);
+
+test("the shaker's picture: in all three cards while the shaker is a gift, before the gift icon it replaces", () => {
+  const out = section();
+  for (const id of ["JAN-A", "JAN-B", "JAN-C"]) {
+    assert.ok(picOf(out, id), id); assert.equal(picOf(out, id)![1], undefined, id);
+    assert.match(cardOf(out, id), /draggable="false"><svg class="s12-ico s12-ico-gift"/);
+  }
+  const css = read("public/assets/sante/css/sale-1212.css");
+  assert.match(css, /\.s12-january \.s12-gift-pic\[hidden\], \.s12-january \.s12-gift-pic:not\(\[hidden\]\) \+ \.s12-ico-gift \{ display: none; \}/);
+});
+
+test("the shaker's picture: none visible without gifts, and another gift keeps the gift icon", () => {
+  for (const bundles of [offer(LATER, []), offer(NOW, [{ code: "GIFT-MIXER", name: "Electric Mixer", qty: 1 }])]) {
+    const out = section({ bundles });
+    for (const id of ["JAN-A", "JAN-B", "JAN-C"]) { assert.equal(picOf(out, id)![1], " hidden", id); assert.match(cardOf(out, id), /s12-ico-gift/); }
+  }
+});
+
+test("the shaker's picture: the other campaigns have none", () => {
+  for (const v of [VIEW_1212, VIEW_XMAS, VIEW_YEAR_END]) assert.doesNotMatch(section({}, v), /s12-gift-pic|shaker\.webp|giftPic/, v.title);
+});
+
+for (const [title, later, hidden] of [
+  ["the server stops sending gifts", offer(NOW, []), true],
+  ["the server sends another gift", offer(NOW, [{ code: "GIFT-MIXER", name: "Electric Mixer", qty: 1 }]), true],
+] as const) {
+  test(`a page left open, ${title}: the picture goes, and comes back with the shaker`, async () => {
+    const p = page({ quote: [quoteOf(later), quoteOf(later), quoteOf(FIRST, { "JAN-A": 2 }), quoteOf(FIRST, { "JAN-A": 2 })], state: [{ status: 200, body: BODY({ bundles: later }) }, { status: 200, body: BODY() }] });
+    await p.settle();
+    const pic = p.get('[data-s12-gift-pic="JAN-A"]');
+    assert.equal(pic.hidden, hidden);
+    p.adds[0]!.fire("click"); await p.settle();
+    assert.equal(pic.hidden, false);
+  });
+}
 
 /* ---- the Home, the proxy and My Purchases ---- */
 type Reply = { status: number; body: unknown; wait?: Promise<void> };

@@ -15,6 +15,8 @@ export const SALE_STYLES = ["css/pack-picker.css", "css/sale-1212.css"];
 export const SALE_SCRIPTS = ["js/pack-address.js", "js/sale-1212.js"];
 export const CANISTER = "SPHN01005";
 export const BOX = "SPHN01001";
+/** The free gift that has a picture on the January cards (the server's gift code), and that picture's own size. */
+const PICTURED_GIFT = { code: "GIFT-SHAKER", file: "img/sale-january/shaker.webp", width: 405, height: 700 };
 export const ENDED_TEXT = "PROMOTION HAS ENDED";
 export const INELIGIBLE_TEXT = "This promotion is exclusive to eligible Santé members and distributors.";
 
@@ -229,7 +231,10 @@ const BADGE = safe((() => {
 function card(b: SaleBundle, s: SaleState, v: CampaignView): Markup {
   /* A live view's figures carry the bundle's id, so the page script can redraw them. */
   const mark = (part: string): Markup => (v.live ? html` data-s12-${safe(part)}="${b.id}"` : html``);
-  const gift = (hidden: boolean): Markup => html`<p class="s12-gift"${mark("gift")}${hidden ? safe(" hidden") : ""}>${icon("gift", "s12-ico s12-ico-gift")}<span${mark("gift-text")}>${giftText(b.gifts)}</span></p>`;
+  const picture = (): Markup | string => v.campaign === CAMPAIGN_JANUARY
+    ? html`<img class="s12-gift-pic"${mark("gift-pic")} src="${asset(PICTURED_GIFT.file)}" alt="" width="${String(PICTURED_GIFT.width)}" height="${String(PICTURED_GIFT.height)}" loading="lazy" draggable="false"${b.gifts.some((g) => g.code === PICTURED_GIFT.code) ? "" : safe(" hidden")}>`
+    : "";
+  const gift = (hidden: boolean): Markup => html`<p class="s12-gift"${mark("gift")}${hidden ? safe(" hidden") : ""}>${picture()}${icon("gift", "s12-ico s12-ico-gift")}<span${mark("gift-text")}>${giftText(b.gifts)}</span></p>`;
   const dates = bestBeforeLines(b, v.bestBefore);
   const pct = b.retail_centavos > 0 ? Math.round((b.savings_centavos / b.retail_centavos) * 100) : 0;
   return html`<article class="s12-card${v.cardHeader ? "" : " s12-card-bare"}${b.sold_out ? " is-out" : ""}" data-s12-card="${b.id}" aria-labelledby="s12-n-${b.id}">
@@ -349,7 +354,7 @@ export function saleSection(state: SaleState, now: Date, idem: string, campaignV
   /* The percent over the banner (its picture has none). Decoration only: the image's alt says the same. */
   const over = v.live ? html`<p class="s12-hero-pct" aria-hidden="true" data-s12-hero-pct${pct > 0 ? "" : safe(" hidden")}><b data-s12-live="pct">${pct > 0 ? `${String(pct)}%` : ""}</b><span>OFF</span></p>` : html``;
   if (s.state === "after") return html`<section class="s12 s12-over${v.theme}" id="s12" aria-label="${v.title}"><p role="status">${v.overText ?? ENDED_TEXT}</p></section>`;
-  const data = { phase: s.state, starts_at: s.starts_at, ends_at: s.ends_at, server_now: s.server_now, eligible: s.eligible, reason: s.reason, bundles: s.bundles.map((b) => ({ ...b, packshot: Object.hasOwn(BUNDLE_PACKSHOTS, b.id) ? asset(BUNDLE_PACKSHOTS[b.id].file) : "" })), api: v.campaign.api, max: MAX_QTY, orders: v.campaign.ordersPath, key: v.storageKey, ended: v.endedLine, ...(v.live ? { live: v.live } : {}), ...(v.bestBefore ? { bestBefore: v.bestBefore } : {}) };
+  const data = { phase: s.state, starts_at: s.starts_at, ends_at: s.ends_at, server_now: s.server_now, eligible: s.eligible, reason: s.reason, bundles: s.bundles.map((b) => ({ ...b, packshot: Object.hasOwn(BUNDLE_PACKSHOTS, b.id) ? asset(BUNDLE_PACKSHOTS[b.id].file) : "" })), api: v.campaign.api, max: MAX_QTY, orders: v.campaign.ordersPath, key: v.storageKey, ended: v.endedLine, ...(v.live ? { live: v.live } : {}), ...(v.bestBefore ? { bestBefore: v.bestBefore } : {}), ...(v.campaign === CAMPAIGN_JANUARY ? { giftPic: PICTURED_GIFT.code } : {}) };
   return html`<section class="s12${v.theme}" id="s12" aria-labelledby="s12-h">
 ${hero(v.hero, campaignView === VIEW_1212 ? HERO_PHONE : null, { alt: v.heroAlt, heading: v.heroHeading, id: "s12-h" }, over)}
 ${countdown(s, now, v)}

@@ -309,6 +309,8 @@
       var words = giftText(b.gifts);
       n = at("gift"); if (n) n.hidden = !words;
       n = at("gift-text"); if (n) n.textContent = words;
+      /* the gift with a picture: shown only while the server sends that very gift; otherwise the gift icon stands (css) */
+      n = at("gift-pic"); if (n) n.hidden = !(b.gifts || []).some(function (g) { return g.code === D.giftPic; });
     });
     var p = salePercent(D.bundles);
     function live(t) { return p ? t[0].split("{p}").join(String(p)) : t[1]; }

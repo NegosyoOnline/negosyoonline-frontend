@@ -39,6 +39,7 @@ const LATER: [number, number, number] = [133200, 150600, 168000];
 const FIRST = offer(NOW, [SHAKER]);
 const CANDATE = "Canister: Best before July 2027";
 const BOXDATE = "SB 10's: Best before September 2027";
+const NO_SHAKER = "Not enough free shakers are left for this order, so it comes without one. The bundle price is the same.";
 
 const BODY = (over: Record<string, unknown> = {}) => ({
   campaign: "january_2027", title: "January Stock-Up Sale", state: "during", starts_at: "2027-01-01T00:00:00+08:00", ends_at: "2027-02-01T00:00:00+08:00", server_now: "2027-01-05T10:00:00+08:00",
@@ -81,7 +82,8 @@ test("gifts show when the server sends them and are gone when it does not; the g
   const none = section({ bundles: offer(NOW, []) });
   assert.doesNotMatch(none, /FREE Shaker|FREE gifts? shaker/i);
   assert.equal((none.match(/<p class="s12-gift" data-s12-gift="JAN-." hidden>/g) ?? []).length, 3);
-  for (const f of ["public/assets/sante/js/sale-1212.js", "public/assets/sante/css/sale-1212.css"]) assert.doesNotMatch(read(f), /shaker/i, f);
+  /* the script's one typed sentence is Coach Ed's shaker rule; every gift name still comes from the server */
+  for (const f of ["public/assets/sante/js/sale-1212.js", "public/assets/sante/css/sale-1212.css"]) assert.doesNotMatch(read(f).replace(NO_SHAKER, ""), /shaker/i, f);
   assert.doesNotMatch(JSON.stringify(VIEW_JANUARY), /shaker/i);
 });
 
@@ -559,6 +561,102 @@ for (const view of [VIEW_1212, VIEW_XMAS, VIEW_YEAR_END]) {
     assert.deepEqual([...new Set(touched)], [view.storageKey]); assert.equal(store.get(slot), "not-for-this-campaign");
   });
 }
+
+/* ---- free shakers run out (January only): the quote's "gifts_out" ---- */
+/** The backend's answer when the whole cart cannot get its shakers: no gifts on any line, "gifts_out", the fingerprint of the offer without them. */
+const quoteOut = (bundles: Bundle[], lines: Record<string, number> = { "JAN-A": 1 }): Reply => {
+  const q = quoteOf(bundles.map((b) => ({ ...b, gifts: [] })), lines);
+  const body = q.body as { total_centavos: number };
+  return { status: 200, body: { ...body, fingerprint: `fp_ns_${body.total_centavos}`, gifts_out: [{ code: SHAKER.code, name: SHAKER.name }] } };
+};
+const notice = (p: ReturnType<typeof page>) => { const n = p.get("[data-s12-nogift]"); return n.hidden ? "" : n.textContent; };
+const STATE = (bundles: Bundle[]): Reply => ({ status: 200, body: BODY({ bundles }) });
+
+test("the cart's line for it stands above the total, only in January", () => {
+  const out = section();
+  assert.ok(out.indexOf("data-s12-nogift") > 0 && out.indexOf("data-s12-nogift") < out.indexOf('class="s12-drawer-total"'));
+  assert.match(out, /<p class="s12-line-desc" data-s12-nogift role="status" hidden><\/p>/);
+  for (const v of [VIEW_1212, VIEW_XMAS, VIEW_YEAR_END]) assert.doesNotMatch(section({}, v), /data-s12-nogift/, v.title);
+});
+
+test("gifts_out: no shaker on any line, the one sentence in cart and checkout above the total, no re-read, and the order goes with that fingerprint", async () => {
+  const all = { "JAN-A": 1, "JAN-B": 2 };
+  const p = page({ quote: [quoteOut(FIRST, all)], place: [OK] }, all);
+  await p.settle();
+  assert.deepEqual(p.calls, ["quote"]); assert.equal(p.said(), ""); assert.equal(p.proceed.disabled, false);
+  assert.equal(notice(p), NO_SHAKER);
+  for (const text of [p.lines(), p.review()]) { assert.doesNotMatch(text, /FREE/); assert.ok(text.includes(BOXDATE)); }
+  const review = p.review();
+  assert.equal(review.split(NO_SHAKER).length - 1, 1); assert.ok(review.indexOf(NO_SHAKER) < review.indexOf("Total to pay"));
+  p.fill(); p.proceed.fire("click"); p.form.fire("submit"); await p.settle();
+  assert.equal(p.placed[0]!.get("fingerprint"), "fp_ns_579200"); assert.deepEqual(p.assigned, [PLACED.invoice_url]);
+  assert.equal(notice(p), "", "the emptied cart says nothing");
+});
+
+test("a later quote without gifts_out: the sentence goes and the shaker returns", async () => {
+  const p = page({ quote: [quoteOut(FIRST), quoteOf(FIRST, { "JAN-A": 2 })] });
+  await p.settle();
+  assert.equal(notice(p), NO_SHAKER);
+  p.adds[0]!.fire("click"); await p.settle();
+  assert.equal(notice(p), ""); assert.match(p.lines(), /FREE Shaker/); assert.match(p.review(), /FREE 2 x Shaker/); assert.ok(!p.review().includes(NO_SHAKER));
+  assert.deepEqual(p.calls, ["quote", "quote"]); assert.equal(p.said(), "");
+});
+
+for (const [title, left] of [["some shakers left", FIRST], ["none left", offer(NOW, [])]] as const) {
+  test(`prices_changed only because of the shakers (${title}): back in the cart with the sentence, no "changed" text, and the order can be placed at once`, async () => {
+    const p = await order({ quote: [ONE, quoteOut(FIRST)], place: [PRICES_CHANGED, OK], state: [STATE(left)] });
+    await p.send();
+    assert.deepEqual(p.calls, ["quote", "place", "state", "quote"]);
+    assert.equal(p.form.hidden, true); assert.equal(p.said(), ""); assert.equal(notice(p), NO_SHAKER); assert.doesNotMatch(p.lines(), /FREE/);
+    assert.equal(p.box.textContent, ""); assert.equal(p.proceed.disabled, false);
+    assert.equal(p.get('[data-s12-gift="JAN-A"]').hidden, left[0]!.gifts.length === 0);
+    p.proceed.fire("click"); await p.send();
+    assert.equal(p.placed[1]!.get("fingerprint"), "fp_ns_177600"); assert.deepEqual(p.assigned, [PLACED.invoice_url]);
+  });
+}
+
+test("prices_changed with a real price difference and no shakers left: the price line as today, with the sentence", async () => {
+  const p = await order({ quote: [ONE, quoteOut(offer(LATER, []))], place: [PRICES_CHANGED], state: [STATE(offer(LATER, [SHAKER]))] });
+  await p.send();
+  assert.equal(p.said(), PRICE_LINE); assert.equal(notice(p), NO_SHAKER); assert.equal(p.get("[data-s12-total]").textContent, "₱1,332");
+});
+
+test("prices_changed on an order already without a shaker, the figures unchanged: the line as today", async () => {
+  const p = await order({ quote: [quoteOut(FIRST), quoteOut(FIRST)], place: [PRICES_CHANGED], state: [STATE(FIRST)] });
+  await p.send();
+  assert.equal(p.said(), PRICE_LINE); assert.equal(notice(p), NO_SHAKER);
+});
+
+test("prices_changed with the shakers still there, or gone without gifts_out: as today", async () => {
+  const same = await order({ quote: [ONE, ONE], place: [PRICES_CHANGED], state: [STATE(FIRST)] });
+  await same.send();
+  assert.equal(same.said(), PRICE_LINE); assert.equal(notice(same), "");
+  const bare = offer(NOW, []);
+  const gone = await order({ quote: [ONE, quoteOf(bare)], place: [PRICES_CHANGED], state: [STATE(bare)] });
+  await gone.send();
+  assert.equal(gone.said(), BUNDLE_LINE); assert.equal(notice(gone), "");
+});
+
+test("a changed price on a quote with gifts_out is still a difference: read state/ and ask for a review", async () => {
+  const later = offer(LATER, []);
+  const p = page({ quote: [quoteOut(later), quoteOut(later)], state: [STATE(later)] });
+  await p.settle();
+  assert.deepEqual(p.calls, ["quote", "state", "quote"]); assert.equal(p.said(), BUNDLE_LINE); assert.equal(notice(p), NO_SHAKER);
+});
+
+test("a card whose bundle has no gifts is on sale, not sold out, and names no shaker", () => {
+  const out = section({ bundles: offer(NOW, []) });
+  assert.equal((out.match(/<span>Buy Now<\/span>/g) ?? []).length, 3);
+  assert.doesNotMatch(out, /Sold Out|shaker/i);
+});
+
+test("other campaigns ignore gifts_out", async () => {
+  const p = page({ quote: [quoteOf(FIRST)] }, { "JAN-A": 1 }, VIEW_YEAR_END);
+  await p.settle();
+  const q = page({ quote: [quoteOut(FIRST)] }, { "JAN-A": 1 }, VIEW_YEAR_END);
+  await q.settle();
+  assert.equal(q.lines(), p.lines()); assert.equal(notice(q), ""); assert.equal(q.said(), ""); assert.deepEqual(q.calls, ["quote"]);
+});
 
 /* ---- nothing served says what comes later ---- */
 function files(dir: string): string[] {

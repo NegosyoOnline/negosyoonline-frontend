@@ -1034,7 +1034,7 @@ const num = (n: N) => n.all((x) => x.classList.contains("n"))[0].textContent;
 
 test("shop orders and package orders are one table: merged by date, counted by the same cards, no separate shop section", async () => {
   const shop = [shopOrder("s1", "SHP1", { lines: [{ name: "Barley Green", quantity: 2 }, { name: "Moringa", quantity: 1 }] }), shopOrder("s2", "SHP2", { status: "placed", payment_status: "pending_review", created_at: "2026-12-05T02:00:00Z" }), shopOrder("s3", "SHP3", { status: "placed", payment_method: "xendit", created_at: "2026-12-03T02:00:00Z" }),
-    shopOrder("s4", "SHP4", { status: "shipped", tracking_no: "TRK777", courier_label: "LBC", shipped_on: "2026-12-07" }), shopOrder("s5", "SHP5", { status: "delivered", delivered_on: new Date().toISOString().slice(0, 10) }), shopOrder("s6", "SHP6", { status: "returned" }), shopOrder("s7", "SHP7", { status: "cancelled", payment_status: "cancelled" })];
+    shopOrder("s4", "SHP4", { status: "shipped", tracking_no: "TRK777", courier_label: "LBC", shipped_on: "2026-12-07" }), shopOrder("s5", "SHP5", { status: "delivered", delivered_on: new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10) /* a Manila calendar date, as the server sends */ }), shopOrder("s6", "SHP6", { status: "returned" }), shopOrder("s7", "SHP7", { status: "cancelled", payment_status: "cancelled" })];
   const t = await openPage({ orders: [order("o1", "SMP0001", { created_at: "2026-12-07T02:00:00Z" }), order("o2", "SMP0002", { payment_status: "pending_review", created_at: "2026-12-02T02:00:00Z" })], shop, shopDetail: { s1: shopDetail("s1", "SHP1") } });
   assert.equal(t.doc.getElementById("view-shop-orders"), null);
   assert.equal(t.doc.getElementById("so-settings-body"), null);

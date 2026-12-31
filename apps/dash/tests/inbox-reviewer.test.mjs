@@ -62,6 +62,7 @@ function boot(flag) {
     else if (bare === `${BASE}conversations/${REF}/read/`) a = ok({});
     else if (bare === `${BASE}conversations/${REF}/reply/`) a = ok({ state: "sent" });
     else if (bare === BASE + "messenger/connection/") a = ok({ status: "active", page_name: "Test Page" });
+    else if (bare === BASE + "messenger/latest-post/") a = ok({ status: "ok", post: { text: "Reviewer post", created_at: at, permalink: "https://www.facebook.com/1/posts/2" } });
     return Promise.resolve({ ok: a.status < 300, status: a.status, json: () => Promise.resolve(a.body) });
   };
   class EventSource {
@@ -72,7 +73,7 @@ function boot(flag) {
   }
   const window = { NO_CONFIG: { apiBase: "http://api.test/v1" }, addEventListener() {}, removeEventListener() {}, innerHeight: 800, history: { replaceState() {} } };
   const storage = { getItem: () => null, removeItem() {}, setItem() {} };
-  const context = vm.createContext({ window, document: doc, EventSource, Event: class { constructor(type) { this.type = type; } }, location: { search: "", pathname: "/inbox/", replace() {}, assign() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date,
+  const context = vm.createContext({ window, document: doc, EventSource, Event: class { constructor(type) { this.type = type; } }, location: { search: "", pathname: "/inbox/", replace() {}, assign() {} }, console, URL, URLSearchParams, Promise, Intl, Uint8Array, Date,
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, localStorage: storage, sessionStorage: storage, requestAnimationFrame() {}, fetch });
   for (const f of ["app.js", "inbox-moved.js", "inbox-sms.js", "inbox-comments.js", "inbox.js", "inbox-settings.js"]) vm.runInContext(read(f), context, { filename: f });
   const $ = (id) => doc.getElementById(id);
@@ -127,6 +128,9 @@ test("Inbox Settings for that session is the Messenger card alone", async () => 
   const text = t.$("ibs-root").textContent;
   assert.match(text, /Facebook Messenger/);
   assert.match(text, /Test Page/);
+  assert.match(text, /Latest post on your Page/);
+  assert.match(text, /Reviewer post/);
+  assert.match(text, /View on Facebook/);
   assert.doesNotMatch(text, /Inbox channels|Website chat|Email|cannot do that/);
   assert.deepEqual(t.calls.filter((c) => REFUSED.test(c)), []);
 });

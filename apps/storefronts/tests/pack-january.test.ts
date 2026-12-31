@@ -62,11 +62,12 @@ test("the pack read keeps `contents`; anything else reads as an older API", asyn
   assert.equal((await read({ ...BASE, contents: "canister_shaker" }))!.contents, "canister_shaker", "kept without the sale fields");
 });
 
-test("with \"boxes\" every page's words are today's, byte for byte, as with an older API", () => {
+test("with \"boxes\" every page's words are today's, byte for byte, as with an older API, but for the checkout's phone line from January", () => {
   assert.equal(landing(BOXES), landing(OLD));
-  /* The only difference on the checkout is the two hidden fields that go back with the order. */
+  /* The only differences on the checkout are the two hidden fields that go back with the order and, the sale over, the pack in words for phones. */
   const hidden = /<input type="hidden" name="(funnel|contents)" value="[a-z_]+">/g;
-  assert.equal(checkout(BOXES).replace(hidden, ""), checkout(OLD));
+  const line = '<p class="text-sm font-semibold text-ink-700 desk:hidden" data-your-package>Your package: 2 Boxes With Stevia · 20 Sachets</p>';
+  assert.equal(checkout(BOXES).replace(hidden, "").replace(line, ""), checkout(OLD));
   const page = landing(BOXES);
   for (const words of ["Get 2 Boxes &amp; Unlock My Discount", "for a total of 20 sachets.", "Get 2 Boxes. Unlock Your", "<h3 class=\"text-xl leading-tight font-bold text-primary-900\">2 Boxes</h3>"]) assert.ok(page.includes(words), words);
   for (const words of ["2 Boxes With Stevia &middot; 20 Sachets", "10 Individual 3g Sachets per Box"]) assert.ok(checkout(BOXES).includes(words), words);
@@ -236,14 +237,20 @@ test("a proof too large to send also says the pack changed", async () => {
   assert.ok(phone(page).includes(NOTICE.boxes) && phone(page).includes(YOURS.boxes));
 });
 
-test("opening the checkout is not a change; the canister is named on every step, the boxes add nothing", async () => {
+test("opening the checkout is not a change; after December a phone names the pack on every step, the canister or the boxes", async () => {
   for (const state of [[], [STATE], [NEEDS_CODE]]) {
     const token = state.length ? "T".repeat(43) : "";
     const can = await (await checkoutGet({ ...flowOf(fake({ "checkout/state": [...state] }), CANISTER), token })).text();
     assert.ok(phone(can).includes(YOURS.canister_shaker) && !can.includes("Our package offer changed"));
     assert.ok(can.includes('class="text-sm font-semibold text-ink-700 desk:hidden" data-your-package'));
     const boxes = await (await checkoutGet({ ...flowOf(fake({ "checkout/state": [...state] }), BOXES), token })).text();
-    assert.doesNotMatch(boxes, /Your package:|data-your-package|data-offer-changed|Our package offer changed/);
+    assert.ok(phone(boxes).includes(YOURS.boxes));
+    assert.doesNotMatch(boxes, /data-offer-changed|Our package offer changed/);
+    /* In December, and from an older API, a 2-box page adds nothing. */
+    for (const pack of [DECEMBER, OLD]) {
+      const page = await (await checkoutGet({ ...flowOf(fake({ "checkout/state": [...state] }), pack), token })).text();
+      assert.doesNotMatch(page, /Your package:|data-your-package|data-offer-changed/);
+    }
   }
 });
 

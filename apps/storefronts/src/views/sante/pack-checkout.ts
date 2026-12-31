@@ -463,10 +463,10 @@ export function offerChangedLine(contents: PackContents): string {
 }
 
 /** The change notice, then the pack in words for phones and tablets, where the summary aside is hidden: always for the canister,
-    for the 2 boxes only beside the notice (a 2-box page without a change stays as it was). */
+    for the 2 boxes beside the notice or once the December sale is over (a December or older-API 2-box page stays as it was). */
 function offerLines(c: PackCtx, m: CheckoutModel): Markup | "" {
   const notice = m.offer_notice ? html`<div class="pp-co-banner is-warn" role="alert" data-offer-changed>${m.offer_notice}</div>` : "";
-  const words = m.package ? "" : c.canister ? `${CANISTER_SHORT}. ${WHILE_SUPPLIES}. ${BEST_BEFORE}.` : m.offer_notice ? "2 Boxes With Stevia · 20 Sachets" : "";
+  const words = m.package ? "" : c.canister ? `${CANISTER_SHORT}. ${WHILE_SUPPLIES}. ${BEST_BEFORE}.` : m.offer_notice || c.boxes_line ? "2 Boxes With Stevia · 20 Sachets" : "";
   return words ? html`${notice}<p class="text-sm font-semibold text-ink-700 desk:hidden" data-your-package>Your package: ${words}</p>` : notice;
 }
 

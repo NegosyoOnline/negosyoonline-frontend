@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { fetchPack, type Pack } from "../src/lib/django.ts";
-import { checkoutGet, checkoutPost, OFFER_CHANGED_LINE, type Flow } from "../src/lib/checkout-flow.ts";
+import { checkoutGet, checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
 import { parseLinkPage } from "../src/lib/link-orders.ts";
 import { parseOnboardingState } from "../src/lib/pack-api.ts";
 import { returnPost } from "../src/lib/pack-pay-flow.ts";
@@ -171,27 +171,100 @@ test("placing sends what the buyer was shown, not this server's later read; an o
   assert.deepEqual(await sent(OLD, { contents: "boxes", funnel: "pack_page" }), [null, null]);
 });
 
-for (const [shown, now, fresh, words] of [
-  ["canister_shaker", CANISTER, BOXES, "2 Boxes With Stevia"],
-  ["boxes", BOXES, CANISTER, "1 Canister With Stevia"],
-] as const) {
-  test(`409 offer_changed (shown ${shown}): the offer is read again and shown, and nothing is placed again`, async () => {
-    const f = fake({ "checkout/place": [{ status: 409, body: { error: { code: "offer_changed", message: "changed" } } }], pack: [ok(fresh)] });
-    const response = await checkoutPost(flowOf(f, now), { ...PLACE, contents: shown, funnel: "upgrade_sale" }, null);
-    assert.equal(response!.status, 200);
-    const page = await response!.text();
-    assert.ok(page.includes(OFFER_CHANGED_LINE));
-    assert.ok(page.includes(words));
-    assert.ok(page.includes(`name="contents" value="${fresh.contents}"`));
-    assert.ok(page.includes('name="funnel" value="upgrade_sale"'));
-    assert.deepEqual(f.calls.map((c) => c.path), ["checkout/place", "pack"]);
-  });
+/* ---- no silent switch: a buyer is never moved between the canister and the boxes without being told, on any screen size ---- */
+
+type Contents = "boxes" | "canister_shaker";
+const PACKS: Record<Contents, Pack> = { boxes: BOXES, canister_shaker: CANISTER };
+const NOTICE: Record<Contents, string> = {
+  boxes: "Our package offer changed. It is now 2 Boxes With Stevia, at the same price. Please review it before you pay.",
+  canister_shaker: "Our package offer changed. It is now 1 Canister with Stevia (200g) + FREE Shaker, at the same price. Please review it before you pay.",
+};
+const YOURS: Record<Contents, string> = {
+  boxes: "Your package: 2 Boxes With Stevia · 20 Sachets",
+  canister_shaker: "Your package: 1 Canister with Stevia (200g) + FREE Shaker. While supplies last. Best before July 2027.",
+};
+/** The page as a phone or tablet shows it: without the desktop-only summary aside. */
+const phone = (page: string) => page.replace(/<aside[\s\S]*?<\/aside>/g, "");
+const hiddenContents = (page: string) => [...page.matchAll(/name="contents" value="([a-z_]*)"/g)].map((m) => m[1]!);
+const CONTACT = { action: "contact", agree: "1", first_name: "Ana", last_name: "Cruz", mobile: "9171234567", email: "a@b.test", submit_key: "k".repeat(16), pay_method: "direct", account_id: "acct_1" };
+const NEEDS_CODE = ok({ needs_code: true, mobile: "0917 123 4567", verified: false, expires_at: "2027-01-05T12:00:00Z" });
+const refused = (status: number, code: string, fields: Record<string, string> = {}): Reply => ({ status, body: { error: { code, message: "No.", fields } } });
+const CHANGED_409 = () => refused(409, "offer_changed");
+
+/** Every way the checkout is drawn again after a post: what was posted and what Django answers. */
+const REDRAWS: [name: string, post: Record<string, string>, replies: (now: Pack) => Record<string, Reply[]>][] = [
+  ["contact to code", CONTACT, () => ({ "checkout/contact": [ok({ token: "T".repeat(43), expires_at: "x" })], "checkout/state": [NEEDS_CODE], "checkout/code/send": [ok({ status: "sent" })] })],
+  ["wrong code", { action: "verify", code: "000000" }, () => ({ "checkout/code/verify": [refused(422, "invalid_code", { code: "Wrong code." })], "checkout/state": [NEEDS_CODE] })],
+  ["send a new code", { action: "resend" }, () => ({ "checkout/code/send": [ok({ status: "sent" })], "checkout/state": [NEEDS_CODE] })],
+  ["change number", { action: "change_number" }, () => ({ "checkout/state": [NEEDS_CODE] })],
+  ["missing agreement tick", { ...CONTACT, agree: "" }, () => ({})],
+  ["refused contact", CONTACT, () => ({ "checkout/contact": [refused(422, "invalid", { email: "Check it." })] })],
+  ["refused bank proof", PLACE, () => ({ "checkout/place": [refused(422, "invalid_proof", { proof: "Not a receipt." })] })],
+  ["failed place", PLACE, () => ({ "checkout/place": [{ status: 500, body: {} }] })],
+  ["successful verify", { action: "verify", code: "123456" }, () => ({ "checkout/code/verify": [ok({ status: "verified" })], "checkout/state": [STATE] })],
+  ["409 offer_changed", PLACE, (now) => ({ "checkout/place": [CHANGED_409()], pack: [ok(now)] })],
+];
+
+for (const [name, post, replies] of REDRAWS) {
+  for (const [shown, current] of [["canister_shaker", "boxes"], ["boxes", "canister_shaker"]] as const) {
+    test(`${name}, shown ${shown} and now ${current}: the page says so, then carries the new pack, and does not say it again`, async () => {
+      /* On a 409 this server's first read may still be the old pack; the read it makes again is the new one. */
+      const before = name === "409 offer_changed" ? PACKS[shown] : PACKS[current];
+      const f = fake(replies(PACKS[current]));
+      const page = await (await checkoutPost(flowOf(f, before), { ...post, contents: shown, funnel: "upgrade_sale" }, null))!.text();
+      assert.ok(phone(page).includes(NOTICE[current]), "the notice");
+      assert.ok(phone(page).includes(YOURS[current]), "the pack in words outside the desktop summary");
+      assert.ok(!phone(page).includes(YOURS[shown]));
+      const hidden = hiddenContents(page);
+      assert.ok(hidden.length > 0 && hidden.every((v) => v === current), `hidden: ${hidden}`);
+      assert.ok(page.includes('name="funnel" value="upgrade_sale"'));
+      /* Placing from that page sends the pack it showed, and the same redraw says nothing about a change. */
+      const g = fake({ "checkout/place": [PLACED] });
+      await checkoutPost(flowOf(g, PACKS[current]), { ...PLACE, contents: hidden[0]!, funnel: "upgrade_sale" }, null);
+      assert.equal(g.calls[0]!.body.get("contents"), current);
+      const h = fake(replies(PACKS[current]));
+      if (name !== "409 offer_changed") {
+        const again = await (await checkoutPost(flowOf(h, PACKS[current]), { ...post, contents: hidden[0]!, funnel: "upgrade_sale" }, null))!.text();
+        assert.ok(!again.includes("Our package offer changed"));
+      }
+    });
+  }
 }
 
-test("a step redrawn after the offer changed says so", async () => {
-  const f = fake({ "checkout/code/verify": [ok({ status: "verified" })], "checkout/state": [STATE] });
-  const page = await (await checkoutPost(flowOf(f, BOXES), { action: "verify", code: "123456", contents: "canister_shaker" }, null))!.text();
-  assert.ok(page.includes(OFFER_CHANGED_LINE));
+test("a proof too large to send also says the pack changed", async () => {
+  const page = await (await checkoutPost(flowOf(fake({}), BOXES), { ...PLACE, contents: "canister_shaker" }, new File([new Uint8Array(5 * 1024 * 1024)], "r.png")))!.text();
+  assert.ok(phone(page).includes(NOTICE.boxes) && phone(page).includes(YOURS.boxes));
+});
+
+test("opening the checkout is not a change; the canister is named on every step, the boxes add nothing", async () => {
+  for (const state of [[], [STATE], [NEEDS_CODE]]) {
+    const token = state.length ? "T".repeat(43) : "";
+    const can = await (await checkoutGet({ ...flowOf(fake({ "checkout/state": [...state] }), CANISTER), token })).text();
+    assert.ok(phone(can).includes(YOURS.canister_shaker) && !can.includes("Our package offer changed"));
+    assert.ok(can.includes('class="text-sm font-semibold text-ink-700 desk:hidden" data-your-package'));
+    const boxes = await (await checkoutGet({ ...flowOf(fake({ "checkout/state": [...state] }), BOXES), token })).text();
+    assert.doesNotMatch(boxes, /Your package:|data-your-package|data-offer-changed|Our package offer changed/);
+  }
+});
+
+/* ---- a December sale address opened while the canister is on offer ---- */
+
+const GONE = "That package is no longer on offer. Please review the package below.";
+
+test("sale_a and sale_b addresses with the canister on offer: no December line, and the funnel is upgrade_sale", async () => {
+  for (const code of ["sale_a", "sale_b"]) {
+    for (const query of [`?package=${code}`, `?package=${code}&funnel=pack_page`]) {
+      const page = await (await checkoutGet({ ...flowOf(fake({}), CANISTER, query), token: "" })).text();
+      assert.ok(page.includes(GONE) && !page.includes("December 31"), query);
+      assert.ok(page.includes('name="funnel" value="upgrade_sale"'), query);
+      assert.ok(phone(page).includes(YOURS.canister_shaker), query);
+    }
+    const posted = await (await checkoutPost(flowOf(fake({}), CANISTER), { ...CONTACT, package: code }, null))!.text();
+    assert.ok(posted.includes(GONE) && posted.includes('name="funnel" value="upgrade_sale"') && !posted.includes('name="package"'));
+    const boxes = await (await checkoutGet({ ...flowOf(fake({}), BOXES, `?package=${code}`), token: "" })).text();
+    assert.ok(boxes.includes("The Upgrade Sale ended on December 31. The Membership Pack is ₱1,488.00.") && !boxes.includes(GONE));
+    assert.ok(boxes.includes('name="funnel" value="pack_page"'));
+  }
 });
 
 /* ---- "Try again" on the pay-return page keeps the funnel the order came from: the payment-status answer says it ---- */

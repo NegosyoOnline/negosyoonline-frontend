@@ -8,6 +8,8 @@ import { asset } from "../../lib/assets.ts";
 export const BEST_BEFORE = "Best before July 2027";
 export const WHILE_SUPPLIES = "While supplies last";
 export const CANISTER = "1 canister of Santé Barley with Stevia (200g)";
+/** The short form, as the checkout names the pack. */
+export const CANISTER_SHORT = "1 Canister with Stevia (200g) + FREE Shaker";
 export const CANISTER_ALT = "A 200g canister of Santé Barley Powder with Stevia";
 export const CANISTER_PACK = "1 canister of Santé Barley with Stevia and a free shaker";
 export const CANISTER_CTA = "Get My Canister & Unlock My Discount";

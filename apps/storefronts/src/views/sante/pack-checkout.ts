@@ -16,7 +16,7 @@ import type { PackContents, PackPackage } from "../../lib/django.ts";
 import type { Funnel } from "../../lib/pack-api.ts";
 import { icon } from "./icons.ts";
 import { CHECKOUT_PATH, LANDING_PATH, packDocument, type PackCtx } from "./pack-page.ts";
-import { BEST_BEFORE, CANISTER_ALT, WHILE_SUPPLIES, canisterImage } from "./pack-offer.ts";
+import { BEST_BEFORE, CANISTER_ALT, CANISTER_SHORT, WHILE_SUPPLIES, canisterImage } from "./pack-offer.ts";
 import { PACKAGE_COPY, UPGRADE_SALE_PATH, packagePicture, packageHref, pesosWhole } from "./upgrade-sale.ts";
 
 
@@ -81,6 +81,8 @@ export type CheckoutModel = {
   contents: PackContents | "";
   /** The funnel this checkout was opened from, posted back with the order; "" for an older API. */
   funnel: Funnel | "";
+  /** Set when the buyer was last shown another pack than the one on offer now: always shown, beside any other message. */
+  offer_notice: string;
 };
 
 export function checkoutModel(over: Partial<CheckoutModel> & { accounts: CheckoutAccount[] }): CheckoutModel {
@@ -88,7 +90,7 @@ export function checkoutModel(over: Partial<CheckoutModel> & { accounts: Checkou
     step: "contact", locked: null, submit_key: "", error_code: "", error_message: "", field_errors: {}, posted: {},
     first_name: "", last_name: "", email: "", mobile: "",
     enrollment_held: false, methods: { direct: true, xendit: false },
-    package: null, sale_cards: [], sale_ended: "", contents: "", funnel: "",
+    package: null, sale_cards: [], sale_ended: "", contents: "", funnel: "", offer_notice: "",
     ...over,
   };
 }
@@ -454,6 +456,20 @@ function banner(m: CheckoutModel): Markup {
   return html``;
 }
 
+/** The words for a buyer whose page showed the other pack (both directions; the price is the same). */
+export function offerChangedLine(contents: PackContents): string {
+  const now = contents === "canister_shaker" ? CANISTER_SHORT : "2 Boxes With Stevia";
+  return `Our package offer changed. It is now ${now}, at the same price. Please review it before you pay.`;
+}
+
+/** The change notice, then the pack in words for phones and tablets, where the summary aside is hidden: always for the canister,
+    for the 2 boxes only beside the notice (a 2-box page without a change stays as it was). */
+function offerLines(c: PackCtx, m: CheckoutModel): Markup | "" {
+  const notice = m.offer_notice ? html`<div class="pp-co-banner is-warn" role="alert" data-offer-changed>${m.offer_notice}</div>` : "";
+  const words = m.package ? "" : c.canister ? `${CANISTER_SHORT}. ${WHILE_SUPPLIES}. ${BEST_BEFORE}.` : m.offer_notice ? "2 Boxes With Stevia · 20 Sachets" : "";
+  return words ? html`${notice}<p class="text-sm font-semibold text-ink-700 desk:hidden" data-your-package>Your package: ${words}</p>` : notice;
+}
+
 export function checkoutContent(c: PackCtx, m: CheckoutModel): Markup {
   return html`
 <style>
@@ -471,7 +487,7 @@ export function checkoutContent(c: PackCtx, m: CheckoutModel): Markup {
 
     <div class="mt-6 grid gap-6 desk:grid-cols-[minmax(0,1fr)_22rem] desk:items-start desk:gap-8">
       <div class="pp-co-form min-w-0 space-y-5">
-        ${banner(m)}
+        ${banner(m)}${offerLines(c, m)}
         ${m.step === "code" ? "" : packagePick(m)}
 ${m.step === "contact" ? contactStep(c, m) : m.step === "code" ? codeStep(m) : paymentStep(c, m)}
       </div>

@@ -13,7 +13,7 @@
    Every refusal renders the same page with TWCinc's own words, never a status page. A 429 keeps its status. */
 import { randomBytes } from "node:crypto";
 import { CHECKOUT, CHECKOUT_MAX_AGE, MEMBER, clearCookie, readMemberCookie, setCookie } from "./cookies.ts";
-import { fetchPack, isAffiliate, memberMe, packContents, packMethods, salePackage, salePackages, SALE_CODES, type Pack, type PackPackage, type Site } from "./django.ts";
+import { fetchPack, isAffiliate, memberMe, packContents, packMethods, salePackage, salePackages, SALE_CODES, type Pack, type PackContents, type PackPackage, type Site } from "./django.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import { redirect } from "./member.ts";
 import { placeFields } from "./meta.ts";
@@ -22,7 +22,7 @@ import {
   funnelOf, type Calls, type Funnel, type PackRefusal,
 } from "./pack-api.ts";
 import {
-  AGREE_ERROR, MSG_CHECKOUT_EXPIRED, VERIFY_FIRST, checkoutDocument, checkoutModel,
+  AGREE_ERROR, MSG_CHECKOUT_EXPIRED, VERIFY_FIRST, checkoutDocument, checkoutModel, offerChangedLine,
   type CheckoutAccount, type CheckoutModel, type CheckoutStep,
 } from "../views/sante/pack-checkout.ts";
 import { packContext, pesos } from "../views/sante/pack-page.ts";
@@ -40,7 +40,8 @@ export const TRANSFER_FIELDS = [
 const TRANSFER_NAMES = new Set<string>([...TRANSFER_FIELDS, "proof"]);
 export const PROOF_TOO_LARGE = `The file is too large. The limit is ${PROOF_MAX_BYTES / (1024 * 1024)} MB.`;
 const TRY_AGAIN = "Please try again shortly.";
-export const OFFER_CHANGED_LINE = "Our package offer changed while you were on this page. Please review your order below, then place it again.";
+/** A December sale address opened once the canister is on offer: no date and no price to compare. */
+const PACKAGE_GONE_LINE = "That package is no longer on offer. Please review the package below.";
 
 /** A signed-in affiliate opening the checkout (AFF-UPGRADE-SAME-ACCOUNT, Coach Ed, 2026-12-07): the purchase is tied to THEIR account, so the member session
     travels with the contact and place calls and Django upgrades that same account when the payment is confirmed. The contacts are theirs, shown locked. */
@@ -82,6 +83,8 @@ export type Flow = {
   chosen?: PackPackage | null;
   /** Set (by the route, from the member session) for a signed-in affiliate: the checkout is bound to their account. */
   affiliate?: Affiliate | null;
+  /** The pack the buyer's last page showed (the posted "contents"); unset when a page is opened. */
+  shown?: PackContents;
   /** The words shown when the buyer asked for a sale package that is no longer on sale. */
   sale_ended?: string;
   /** The funnel this checkout was opened from ("?funnel=" or the posted "funnel"); the Membership Pack page's own when not said. */
@@ -97,12 +100,13 @@ export function saleEndedLine(pack: Pack): string {
 export function choice(pack: Pack, code: string | null | undefined): { chosen: PackPackage | null; ended: string } {
   const chosen = salePackage(pack, code);
   const asked = (SALE_CODES as readonly string[]).includes(code ?? "");
-  return { chosen, ended: asked && !chosen ? saleEndedLine(pack) : "" };
+  const gone = pack.contents === "canister_shaker" ? PACKAGE_GONE_LINE : saleEndedLine(pack);
+  return { chosen, ended: asked && !chosen ? gone : "" };
 }
 
 function withChoice(flow: Flow, code: string | null | undefined): Flow {
   const { chosen, ended } = choice(flow.pack, code);
-  return { ...flow, chosen, sale_ended: ended };
+  return { ...flow, chosen, sale_ended: ended, ...(ended === PACKAGE_GONE_LINE ? { funnel: "upgrade_sale" as const } : {}) };
 }
 
 /** The box shows 9XX XXX XXXX after a fixed +63; the services take 09XXXXXXXXX (TWCinc _local_mobile). */
@@ -130,10 +134,10 @@ function submitKey(): string {
 
 function model(flow: Flow, step: CheckoutStep, over: Partial<CheckoutModel> = {}): CheckoutModel {
   const posted = over.posted ?? {};
-  /* The buyer's last page showed another pack than the one on offer now (the canisters ran out, or came back): say so. */
-  const shown = packContents(posted.contents);
-  const changed = shown && flow.pack.contents && shown !== flow.pack.contents && !over.error_message
-    ? { error_code: "offer_changed", error_message: OFFER_CHANGED_LINE } : {};
+  /* The buyer's last page showed another pack than the one on offer now (the canisters ran out, or came back): every redraw says so,
+     whatever else it says, and only then carries the new pack. */
+  const now = flow.pack.contents;
+  const changed = !flow.chosen && !!flow.shown && !!now && flow.shown !== now;
   return checkoutModel({
     contents: flow.chosen ? "" : flow.pack.contents ?? "",
     funnel: !flow.pack.contents ? "" : flow.chosen ? "upgrade_sale" : flow.funnel ?? "pack_page",
@@ -142,8 +146,8 @@ function model(flow: Flow, step: CheckoutStep, over: Partial<CheckoutModel> = {}
     package: flow.chosen ?? null, sale_cards: flow.chosen ? salePackages(flow.pack) : [],
     sale_ended: flow.sale_ended ?? "",
     locked: flow.affiliate ? { ...nameBoxes(flow.affiliate.full_name), mobile: flow.affiliate.mobile, email: flow.affiliate.email } : null,
+    offer_notice: changed ? offerChangedLine(now) : "",
     ...over,
-    ...changed,
   });
 }
 
@@ -300,7 +304,7 @@ async function place(
     if (!pack) return slide(page(flow, model(flow, from, { error_code: "unavailable", error_message: TRY_AGAIN, posted: text }), 503), flow, token);
     const fresh: Flow = { ...flow, pack };
     if (!pack.available) return unavailable(fresh);
-    return slide(page(fresh, model(fresh, from, { error_code: placed.code, error_message: OFFER_CHANGED_LINE, posted: text })), flow, token);
+    return slide(page(fresh, model(fresh, from, { offer_notice: offerChangedLine(pack.contents ?? "boxes"), posted: text })), flow, token);
   }
   return refusedPlace(flow, placed, token, text, from);
 }
@@ -338,7 +342,7 @@ async function contactPost(flow: Flow, text: Record<string, string>, proof: File
 }
 
 export async function checkoutPost(asked: Flow, text: Record<string, string>, proof: File | null): Promise<Response | null> {
-  const flow = withChoice({ ...asked, funnel: funnelOf(text.funnel) }, text.package);
+  const flow = withChoice({ ...asked, funnel: funnelOf(text.funnel), shown: packContents(text.contents) }, text.package);
   if (!flow.pack.available) return unavailable(flow);
   const action = text.action ?? "";
   const base = { host: flow.host, visitor_ip: flow.visitor_ip };

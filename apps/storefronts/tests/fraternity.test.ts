@@ -973,7 +973,7 @@ test("account: mobile changes are switched off: the number shows, with no contro
     await withApi(async () => {
       const page = (await ask("account", { token: MEMBER })).text;
       assert.match(page, /\+639170000001/);
-      assert.match(page, verified ? /Verified\./ : /Not confirmed yet\./);
+      assert.match(page, verified ? /Verified\./ : /Only administrators can see this number for now\./);
       assert.doesNotMatch(page, /Confirm this number|confirm-mobile|change-mobile|name="kind" value="mobile"/);
       /* The email keeps its button and its form. */
       assert.match(page, /form="change-email">Change<\/button>/);
@@ -981,6 +981,37 @@ test("account: mobile changes are switched off: the number shows, with no contro
       assert.equal([...page.matchAll(/>Change<\/button>/g)].length, 1);
     }, { override: mobileVerified(verified) });
   }
+});
+
+const ADMINS_ONLY = "Only administrators can see this number for now.";
+const contactHint = (page: string, label: string) => new RegExp(`<span class="label-text">${label}</span>[\\s\\S]*?<p class="hint">([^<]*)</p>`).exec(page)![1];
+
+test("account: with mobile changes off, only an unconfirmed number's hint says who can see it", async (t) => {
+  const stub = createStub() as Stub;
+  const me = (changes: Record<string, unknown>): Override => (name, body) => {
+    if (name !== "me") return undefined;
+    const a = stub(name, body) as { status: number; body: { me: Record<string, unknown> } };
+    return { status: 200, body: { me: { ...a.body.me, ...changes } } };
+  };
+  const hints = (changes: Record<string, unknown>) => withApi(async () => {
+    const page = (await ask("account", { token: MEMBER })).text;
+    return { page, mobile: contactHint(page, "Mobile number"), email: contactHint(page, "Email address") };
+  }, { override: me(changes) });
+
+  const unconfirmed = await hints({ mobile_verified: false });
+  assert.equal(unconfirmed.mobile, ADMINS_ONLY);
+  assert.equal(unconfirmed.email, "Verified. Any new email address is verified first.");
+  assert.equal((await hints({ mobile_verified: true })).mobile, "Verified. Used for account and opted-in announcements.");
+  assert.equal((await hints({ mobile: "", mobile_verified: false })).mobile, " Used for account and opted-in announcements.");
+  assert.equal((await hints({ email_verified: false })).email, "Not yet verified. Any new email address is verified first.");
+
+  SWITCHES.mobileContactChange = true;
+  t.after(() => { SWITCHES.mobileContactChange = false; });
+  const on = await hints({ mobile_verified: false });
+  assert.equal(on.mobile, "Not confirmed yet. Used for account and opted-in announcements.");
+  assert.match(on.page, /form="change-mobile">Change<\/button>/);
+  assert.match(on.page, />Confirm this number</);
+  assert.doesNotMatch(on.page, new RegExp(ADMINS_ONLY));
 });
 
 test("account: a hand-made mobile post is refused before anything is asked, and never becomes an email change", async () => {

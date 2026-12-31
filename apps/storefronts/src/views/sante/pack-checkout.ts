@@ -12,9 +12,11 @@
    - the QR codes and the agreement PDF are this server's own addresses, never a private-media URL. */
 import { html, type Markup } from "../../lib/html.ts";
 import { asset } from "../../lib/assets.ts";
-import type { PackPackage } from "../../lib/django.ts";
+import type { PackContents, PackPackage } from "../../lib/django.ts";
+import type { Funnel } from "../../lib/pack-api.ts";
 import { icon } from "./icons.ts";
 import { CHECKOUT_PATH, LANDING_PATH, packDocument, type PackCtx } from "./pack-page.ts";
+import { BEST_BEFORE, CANISTER_ALT, WHILE_SUPPLIES, canisterImage } from "./pack-offer.ts";
 import { PACKAGE_COPY, UPGRADE_SALE_PATH, packagePicture, packageHref, pesosWhole } from "./upgrade-sale.ts";
 
 
@@ -75,6 +77,10 @@ export type CheckoutModel = {
   sale_cards: PackPackage[];
   /** Set when the buyer asked for a sale package that is no longer on sale: the words to show, with a link to the regular pack. */
   sale_ended: string;
+  /** What the page shows as the pack (the server's `contents`), posted back with the order; "" for a sale package or an older API. */
+  contents: PackContents | "";
+  /** The funnel this checkout was opened from, posted back with the order; "" for an older API. */
+  funnel: Funnel | "";
 };
 
 export function checkoutModel(over: Partial<CheckoutModel> & { accounts: CheckoutAccount[] }): CheckoutModel {
@@ -82,7 +88,7 @@ export function checkoutModel(over: Partial<CheckoutModel> & { accounts: Checkou
     step: "contact", locked: null, submit_key: "", error_code: "", error_message: "", field_errors: {}, posted: {},
     first_name: "", last_name: "", email: "", mobile: "",
     enrollment_held: false, methods: { direct: true, xendit: false },
-    package: null, sale_cards: [], sale_ended: "",
+    package: null, sale_cards: [], sale_ended: "", contents: "", funnel: "",
     ...over,
   };
 }
@@ -150,8 +156,9 @@ function payCards(c: PackCtx, m: CheckoutModel, extra: Markup): Markup {
 
 /** What every form of a sale checkout carries, so the package survives the code step. */
 function saleHidden(m: CheckoutModel): Markup {
-  if (!m.package) return html``;
-  return html`<input type="hidden" name="package" value="${m.package.code}">`;
+  const offer = html`${m.funnel ? html`<input type="hidden" name="funnel" value="${m.funnel}">` : ""}${m.contents ? html`<input type="hidden" name="contents" value="${m.contents}">` : ""}`;
+  if (!m.package) return offer;
+  return html`<input type="hidden" name="package" value="${m.package.code}">${offer}`;
 }
 
 /** The two sale packages as switchable cards (links to ?package=, so every amount on the page is the server's), the chosen one marked. */
@@ -457,7 +464,7 @@ export function checkoutContent(c: PackCtx, m: CheckoutModel): Markup {
 </style>
 <div id="pp-checkout" class="pp-co bg-paper-100 text-ink-700">
   <div class="mx-auto max-w-6xl px-4 pt-5 pb-8 tab:px-8 desk:pt-8 desk:pb-14">
-    <a href="${m.package ? UPGRADE_SALE_PATH : LANDING_PATH}" class="pp-co-back inline-flex items-center gap-1.5 rounded text-sm font-semibold text-primary-700 transition-colors duration-200 hover:text-primary-600">${icon("chevL", "h-4 w-4 shrink-0")}${m.package ? "Back to the Upgrade Sale" : html`Back to the Sant&eacute; Membership Package`}</a>
+    <a href="${m.package || m.funnel === "upgrade_sale" ? UPGRADE_SALE_PATH : LANDING_PATH}" class="pp-co-back inline-flex items-center gap-1.5 rounded text-sm font-semibold text-primary-700 transition-colors duration-200 hover:text-primary-600">${icon("chevL", "h-4 w-4 shrink-0")}${m.package ? "Back to the Upgrade Sale" : m.funnel === "upgrade_sale" ? "Back to the Upgrade page" : html`Back to the Sant&eacute; Membership Package`}</a>
 
     ${steps(m.step)}
     <h1 class="sr-only">Checkout</h1>
@@ -478,14 +485,20 @@ ${m.step === "contact" ? contactStep(c, m) : m.step === "code" ? codeStep(m) : p
             <li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}Santé membership upgrade</li>
             <li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}Free Nationwide Shipping</li>
           </ul>` : html`
-          <img src="${asset("img/order-summary-pack-640.webp")}" srcset="${asset("img/order-summary-pack-640.webp")} 640w, ${asset("img/order-summary-pack-960.webp")} 960w" sizes="19rem" alt="Two boxes and three sachets of Santé Barley Powder with a glass of barley drink, in front of New Zealand mountains." width="640" height="424" loading="lazy" decoding="async" class="mt-3 block h-auto w-full rounded-xl">
+          ${c.canister ? html`
+          ${canisterImage("mx-auto mt-3 block h-auto w-full max-w-[14rem]", "14rem", CANISTER_ALT, html` loading="lazy" decoding="async"`)}
+          <p class="mt-3 text-base font-bold leading-snug text-ink-900">Sant&eacute; Membership Package</p>
+          <ul class="mt-3 space-y-1.5 text-sm text-ink-700">
+            ${["1 Canister With Stevia · 200g", `FREE Shaker · ${WHILE_SUPPLIES}`, BEST_BEFORE, "Free Nationwide Shipping"].map((line) => html`<li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}${line}</li>`)}
+          </ul>
+          ` : html`<img src="${asset("img/order-summary-pack-640.webp")}" srcset="${asset("img/order-summary-pack-640.webp")} 640w, ${asset("img/order-summary-pack-960.webp")} 960w" sizes="19rem" alt="Two boxes and three sachets of Santé Barley Powder with a glass of barley drink, in front of New Zealand mountains." width="640" height="424" loading="lazy" decoding="async" class="mt-3 block h-auto w-full rounded-xl">
           <p class="mt-3 text-base font-bold leading-snug text-ink-900">Sant&eacute; Membership Package</p>
           <ul class="mt-3 space-y-1.5 text-sm text-ink-700">
             <li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}2 Boxes With Stevia &middot; 20 Sachets</li>
             <li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}10 Individual 3g Sachets per Box</li>
             <li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}Free Nationwide Shipping</li>
           </ul>
-          `}
+          `}`}
           <dl class="pp-co-totals mt-4 space-y-1.5 border-t border-paper-300 pt-4 text-sm">
             <div class="flex justify-between gap-3"><dt>Subtotal</dt><dd>${c.price}</dd></div>
             <div class="flex justify-between gap-3"><dt>Shipping</dt><dd class="font-semibold text-primary-700">FREE</dd></div>
@@ -511,7 +524,7 @@ export const CHECKOUT_SCRIPTS = ["js/pack-checkout.js"];
 export function checkoutDocument(c: PackCtx, m: CheckoutModel): Markup {
   return packDocument(c, {
     title: "Checkout",
-    brand_href: m.package ? UPGRADE_SALE_PATH : undefined,
+    brand_href: m.package || m.funnel === "upgrade_sale" ? UPGRADE_SALE_PATH : undefined,
     content: checkoutContent(c, m),
     head: html`<script src="${asset("js/pack-select.js")}" defer></script><link rel="stylesheet" href="${asset("css/upgrade-sale.css")}">`,
     scripts: CHECKOUT_SCRIPTS,

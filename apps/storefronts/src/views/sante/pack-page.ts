@@ -20,6 +20,8 @@ export type PackCtx = Chrome & {
   total: string;
   message: string;
   video_url: string;
+  /** The pack on offer is the canister and free shaker (the server's `contents`); the pages' 2-box words stand otherwise. */
+  canister?: boolean;
   /* The Meta notice, or the Pixel's data block and script, just before </body> (src/lib/meta.ts). Set only for the
      landing and checkout pages. */
   tracking?: Markup;
@@ -58,6 +60,7 @@ export function packContext(site: Site, pack: Pack, now: Date = new Date(), chos
     total: price,
     message: pack.available ? "" : pack.payment_accounts.length === 0 ? MSG_NOT_AVAILABLE : MSG_AGREEMENT_UNAVAILABLE,
     video_url: VIDEO_EMBED_URL,
+    canister: !chosen && pack.contents === "canister_shaker",
   };
 }
 

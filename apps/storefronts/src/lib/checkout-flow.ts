@@ -13,13 +13,13 @@
    Every refusal renders the same page with TWCinc's own words, never a status page. A 429 keeps its status. */
 import { randomBytes } from "node:crypto";
 import { CHECKOUT, CHECKOUT_MAX_AGE, MEMBER, clearCookie, readMemberCookie, setCookie } from "./cookies.ts";
-import { isAffiliate, memberMe, packMethods, salePackage, salePackages, SALE_CODES, type Pack, type PackPackage, type Site } from "./django.ts";
+import { fetchPack, isAffiliate, memberMe, packContents, packMethods, salePackage, salePackages, SALE_CODES, type Pack, type PackPackage, type Site } from "./django.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import { redirect } from "./member.ts";
 import { placeFields } from "./meta.ts";
 import {
   PROOF_MAX_BYTES, checkoutCodeSend, checkoutCodeVerify, checkoutContact, checkoutPlace, checkoutState,
-  type Calls, type PackRefusal,
+  funnelOf, type Calls, type Funnel, type PackRefusal,
 } from "./pack-api.ts";
 import {
   AGREE_ERROR, MSG_CHECKOUT_EXPIRED, VERIFY_FIRST, checkoutDocument, checkoutModel,
@@ -40,6 +40,7 @@ export const TRANSFER_FIELDS = [
 const TRANSFER_NAMES = new Set<string>([...TRANSFER_FIELDS, "proof"]);
 export const PROOF_TOO_LARGE = `The file is too large. The limit is ${PROOF_MAX_BYTES / (1024 * 1024)} MB.`;
 const TRY_AGAIN = "Please try again shortly.";
+export const OFFER_CHANGED_LINE = "Our package offer changed while you were on this page. Please review your order below, then place it again.";
 
 /** A signed-in affiliate opening the checkout (AFF-UPGRADE-SAME-ACCOUNT, Coach Ed, 2026-12-07): the purchase is tied to THEIR account, so the member session
     travels with the contact and place calls and Django upgrades that same account when the payment is confirmed. The contacts are theirs, shown locked. */
@@ -83,6 +84,8 @@ export type Flow = {
   affiliate?: Affiliate | null;
   /** The words shown when the buyer asked for a sale package that is no longer on sale. */
   sale_ended?: string;
+  /** The funnel this checkout was opened from ("?funnel=" or the posted "funnel"); the Membership Pack page's own when not said. */
+  funnel?: Funnel;
 };
 
 /** The Upgrade Sale is over for the buyer: the server's own words from a 409 sale_ended, else this line. */
@@ -127,13 +130,20 @@ function submitKey(): string {
 
 function model(flow: Flow, step: CheckoutStep, over: Partial<CheckoutModel> = {}): CheckoutModel {
   const posted = over.posted ?? {};
+  /* The buyer's last page showed another pack than the one on offer now (the canisters ran out, or came back): say so. */
+  const shown = packContents(posted.contents);
+  const changed = shown && flow.pack.contents && shown !== flow.pack.contents && !over.error_message
+    ? { error_code: "offer_changed", error_message: OFFER_CHANGED_LINE } : {};
   return checkoutModel({
+    contents: flow.chosen ? "" : flow.pack.contents ?? "",
+    funnel: !flow.pack.contents ? "" : flow.chosen ? "upgrade_sale" : flow.funnel ?? "pack_page",
     step, submit_key: submitKey(), accounts: accountsOf(flow.pack), methods: packMethods(flow.pack),
     enrollment_held: posted.enrollment_authorized === "1",
     package: flow.chosen ?? null, sale_cards: flow.chosen ? salePackages(flow.pack) : [],
     sale_ended: flow.sale_ended ?? "",
     locked: flow.affiliate ? { ...nameBoxes(flow.affiliate.full_name), mobile: flow.affiliate.mobile, email: flow.affiliate.email } : null,
     ...over,
+    ...changed,
   });
 }
 
@@ -184,12 +194,15 @@ function statusOf(r: PackRefusal): number {
 
 export async function checkoutGet(asked: Flow): Promise<Response> {
   let code: string | null = null;
+  let from: Funnel | undefined;
   try {
-    code = new URL(asked.request.url).searchParams.get("package");
+    const params = new URL(asked.request.url).searchParams;
+    code = params.get("package");
+    from = funnelOf(params.get("funnel"));
   } catch {
     code = null;
   }
-  const flow = withChoice(asked, code);
+  const flow = withChoice({ ...asked, funnel: from }, code);
   if (!flow.pack.available) return unavailable(flow);
   const base = { host: flow.host, visitor_ip: flow.visitor_ip };
   if (!flow.token) return page(flow, model(flow, "contact"));
@@ -220,6 +233,13 @@ function placeForm(flow: Flow, token: string, text: Record<string, string>, proo
   if (flow.affiliate) form.append("member_token", flow.affiliate.member_token); // the session that binds this order to the affiliate's own account
   /* An Upgrade Sale order carries its package; the regular pack sends none, as before the sale. */
   if (flow.chosen) form.append("package", flow.chosen.code);
+  /* January 2027 pack change: what the buyer was shown (never this server's own later read) and the funnel they came from. An older API
+     sends no `contents` and takes neither. */
+  if (flow.pack.contents) {
+    const shown = packContents(text.contents);
+    if (shown && !flow.chosen) form.append("contents", shown);
+    form.append("funnel", flow.chosen ? "upgrade_sale" : flow.funnel ?? "pack_page");
+  }
   form.append("visitor_ref", (text.visitor_ref ?? "").slice(0, 32)); // the visit this buyer came from (src/app/funnel/membership-pack/visit/route.ts); Django links it to the order
   const method = methodOf(flow, text);
   form.append("pay_method", method);
@@ -274,6 +294,14 @@ async function place(
     const regular: Flow = { ...flow, chosen: null, sale_ended: placed.message || saleEndedLine(flow.pack) };
     return slide(page(regular, model(regular, from, { posted: text })), flow, token);
   }
+  if (placed.state === "refused" && placed.code === "offer_changed") {
+    /* Nothing was stored. Read the offer again, show it, and leave placing to the buyer. */
+    const pack = await fetchPack(flow.host, flow.calls.env, flow.calls.fetchImpl, flow.calls.log);
+    if (!pack) return slide(page(flow, model(flow, from, { error_code: "unavailable", error_message: TRY_AGAIN, posted: text }), 503), flow, token);
+    const fresh: Flow = { ...flow, pack };
+    if (!pack.available) return unavailable(fresh);
+    return slide(page(fresh, model(fresh, from, { error_code: placed.code, error_message: OFFER_CHANGED_LINE, posted: text })), flow, token);
+  }
   return refusedPlace(flow, placed, token, text, from);
 }
 
@@ -310,7 +338,7 @@ async function contactPost(flow: Flow, text: Record<string, string>, proof: File
 }
 
 export async function checkoutPost(asked: Flow, text: Record<string, string>, proof: File | null): Promise<Response | null> {
-  const flow = withChoice(asked, text.package);
+  const flow = withChoice({ ...asked, funnel: funnelOf(text.funnel) }, text.package);
   if (!flow.pack.available) return unavailable(flow);
   const action = text.action ?? "";
   const base = { host: flow.host, visitor_ip: flow.visitor_ip };
@@ -326,7 +354,7 @@ export async function checkoutPost(asked: Flow, text: Record<string, string>, pr
     if (sent.state === "refused" && sent.code === "checkout_expired") return expiredPage(flow);
     const state = await checkoutState({ ...base, token: flow.token }, flow.calls);
     const mobile = state.state === "ok" ? state.mobile : "";
-    const m = model(flow, "code", { mobile, ...(sent.state === "refused" ? { error_code: sent.code, error_message: sent.message, field_errors: sent.fields } : {}) });
+    const m = model(flow, "code", { mobile, posted: text, ...(sent.state === "refused" ? { error_code: sent.code, error_message: sent.message, field_errors: sent.fields } : {}) });
     return slide(page(flow, m, sent.state === "refused" ? statusOf(sent) : 200), flow, flow.token);
   }
   if (action === "verify") {
@@ -334,7 +362,7 @@ export async function checkoutPost(asked: Flow, text: Record<string, string>, pr
     const state = await checkoutState({ ...base, token: flow.token }, flow.calls);
     if (state.state === "refused" && state.code === "checkout_expired") return expiredPage(flow);
     const mobile = state.state === "ok" ? state.mobile : "";
-    if (verified.state === "ok") return slide(page(flow, model(flow, "payment", { mobile })), flow, flow.token);
+    if (verified.state === "ok") return slide(page(flow, model(flow, "payment", { mobile, posted: text })), flow, flow.token); // posted: the pack the last page showed
     const over: Partial<CheckoutModel> =
       verified.state === "refused"
         ? { error_code: verified.code, error_message: verified.message, field_errors: verified.fields }

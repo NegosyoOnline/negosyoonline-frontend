@@ -16,6 +16,7 @@ import { addressPicker, pickerData } from "./address-picker.ts";
 import { icon } from "./icons.ts";
 import { SIGN_IN_PATH } from "./member.ts";
 import { packDocument, pesos, type PackCtx } from "./pack-page.ts";
+import { BEST_BEFORE, canisterImage } from "./pack-offer.ts";
 import { packagePicture } from "./upgrade-sale.ts";
 import { TERMS_ERROR, termsDialog, termsField } from "./pack-terms.ts";
 
@@ -104,9 +105,13 @@ function track(step: "onboarding" | "completed"): Markup {
 }
 
 /** The order's own sale package, from the API's onboarding state, or null for the regular pack (also an older API that sends none). */
+const CANISTER_CODE = "canister_shaker";
+
 export function saleOf(s: Pick<OnboardingState, "package" | "item" | "price_centavos">): { code: string; item: string; price: string } | null {
-  if ((s.package !== "sale_a" && s.package !== "sale_b") || !s.item) return null;
-  return { code: s.package, item: s.item, price: s.price_centavos === null ? "" : pesos(s.price_centavos) };
+  /* A canister order (January 2027) is told by its own item line; a 2-box order stays as it was. */
+  const canister = s.package === "regular" && /\b1 Canister\b.*\bShaker\b/i.test(s.item);
+  if ((s.package !== "sale_a" && s.package !== "sale_b" && !canister) || !s.item) return null;
+  return { code: canister ? CANISTER_CODE : s.package, item: s.item, price: s.price_centavos === null ? "" : pesos(s.price_centavos) };
 }
 
 export function paidSummary(c: PackCtx, paymentLabel: string, sale: { code: string; item: string; price: string } | null = null): Markup {
@@ -115,8 +120,9 @@ export function paidSummary(c: PackCtx, paymentLabel: string, sale: { code: stri
     return html`
 <section class="pp-co-card pp-co-summary" aria-label="Order summary">
   <h2 class="text-lg !leading-snug">Order Summary</h2>
-  <div class="mx-auto max-w-[14rem]">${packagePicture(sale.code, "14rem", "md")}</div>
-  <p class="pp-sum-title mt-3 text-base font-bold leading-snug text-ink-900">${sale.item} &times; 1</p>
+  <div class="mx-auto max-w-[14rem]">${sale.code === CANISTER_CODE ? canisterImage("block h-auto w-full", "14rem") : packagePicture(sale.code, "14rem", "md")}</div>
+  <p class="pp-sum-title mt-3 text-base font-bold leading-snug text-ink-900">${sale.item} &times; 1</p>${sale.code === CANISTER_CODE ? html`
+  <p class="mt-1 text-sm text-ink-700">${BEST_BEFORE}</p>` : html``}
   <dl class="pp-co-totals mt-4 space-y-1.5 border-t border-paper-300 pt-4 text-sm">
     <div class="flex justify-between gap-3"><dt>Subtotal</dt><dd>${price}</dd></div>
     <div class="flex justify-between gap-3"><dt>Shipping</dt><dd class="font-semibold text-primary-700">FREE</dd></div>

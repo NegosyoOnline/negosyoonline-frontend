@@ -72,6 +72,7 @@ const VERSIONS: Record<string, string> = {
   "img/upgrade-package-a-640.webp": "7eabe949", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/upgrade-package-a-960.webp": "8363aebf", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/upgrade-package-b-640.webp": "e5519e39", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "img/sante-canister-share-1200x630.jpg": "cdbee545", // the canister product shot centred on white, the share image while the canister pack is on offer (ClickUp z8uq9mywgt)
   "img/upgrade-package-b-960.webp": "1addaa8b", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "css/pack-home.css": "b9c80a11",
   "css/pack-storefront.css": "808c9f45",
@@ -149,7 +150,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-media.js": "ce1ada92", // ported from apps/dash media.js: window.NOStoreMedia, the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
   "js/store-boot.js": "70fcebfd", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
-  "js/store-pack-orders.js": "08f9ceff", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
+  "js/store-pack-orders.js": "c432b153", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "6425c1d1", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
   "css/pack-store-contacts.css": "0075420e", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
   "js/store-contacts.js": "2e767299", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)

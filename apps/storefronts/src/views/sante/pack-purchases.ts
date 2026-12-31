@@ -249,7 +249,8 @@ const LINK_ITEM: Record<string, [string, string]> = {
 const LINK_NOTE_NO_ADDRESS = "This order has no shipping details yet. Open View Details to add them.";
 /** The order from a member's link as a card of the timeline: only a paid order (ready, shipped, delivered) has the tracker. */
 function linkEvent(r: LinkOrder): Markup {
-  const known = Object.prototype.hasOwnProperty.call(LINK_ITEM, r.package) ? LINK_ITEM[r.package]! : null;
+  const known: [string, string] | null = r.package === "regular" && r.contents === "canister_shaker" ? ["Santé Membership Package, 1 Canister + FREE Shaker", "Canister + Shaker · ₱1,488"]
+    : Object.prototype.hasOwnProperty.call(LINK_ITEM, r.package) ? LINK_ITEM[r.package]! : null;
   const name = known ? known[0] : "Membership order";
   const verified = r.status === "ready" || r.status === "shipped" || r.status === "delivered";
   /* needs_attention on a paid order means the buyer's registration is pending (second line, not the pill); the pill warns only where the member has an action: an order with no shipping details that can still take them. */

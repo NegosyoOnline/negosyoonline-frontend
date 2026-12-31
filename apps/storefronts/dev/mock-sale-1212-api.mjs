@@ -8,7 +8,7 @@
      To see it: PHASE=after XMAS_PHASE=after YE_PHASE=after JAN_PHASE=during.
    All campaigns answer orders/ and orders/<id>/ (the last placed order, with GIFT- lines for xmas), so the return page and My Purchases can be looked at.
    The Home's reads (member/me, pack, orders, notices) are answered for any member cookie. Who is asking is the member cookie's value: none = signed out, starting "elig" = eligible, "aff" = affiliate, "nomember" = not a member (16+ characters, as the cookie reader needs).
-   Run time:  GET /__mock/set?phase=before|during|after&soldout=SALE1212-B  and  GET /__mock/last (the last place form). The storefront then runs with STOREFRONT_API_BASE=http://127.0.0.1:8033
+   Run time:  GET /__mock/set?phase=before|during|after&soldout=SALE1212-B&earlier=paid|open (January; empty clears it; also EARLIER at start)  and  GET /__mock/last (the last place form). The storefront then runs with STOREFRONT_API_BASE=http://127.0.0.1:8033
    and the same value as STOREFRONT_SERVER_SECRET. */
 import http from "node:http";
 
@@ -19,6 +19,7 @@ let phase = process.env.PHASE || "during";
 let xphase = process.env.XMAS_PHASE || "before";
 let yphase = process.env.YE_PHASE || "during";
 let jphase = process.env.JAN_PHASE || "before";
+let earlier = process.env.EARLIER || ""; /* January: "paid" or "open" makes orders/place answer with the buyer's earlier order instead of a new one */
 let soldOut = new Set();
 let last = {};
 
@@ -65,8 +66,9 @@ http.createServer(async (req, res) => {
     if (url.searchParams.get("xmas")) xphase = url.searchParams.get("xmas");
     if (url.searchParams.get("ye")) yphase = url.searchParams.get("ye");
     if (url.searchParams.get("jan")) jphase = url.searchParams.get("jan");
+    if (url.searchParams.has("earlier")) earlier = url.searchParams.get("earlier");
     soldOut = new Set((url.searchParams.get("soldout") || "").split(",").filter(Boolean));
-    return json(res, 200, { phase, xmas: xphase, ye: yphase, jan: jphase, soldOut: [...soldOut] });
+    return json(res, 200, { phase, xmas: xphase, ye: yphase, jan: jphase, soldOut: [...soldOut], earlier });
   }
   if (url.pathname === "/__mock/last") return json(res, 200, last);
   if (req.headers.authorization !== `Bearer ${SECRET}`) return json(res, 401, {});
@@ -141,6 +143,6 @@ http.createServer(async (req, res) => {
     }
     return json(res, 200, { lines: out, retail_total_centavos: retail, discount_centavos: retail - price, subtotal_centavos: price, shipping_centavos: 0, total_centavos: price, components_required: req2, fingerprint: "fp_" + price });
   }
-  if (route === `${slug}/orders/place`) { last = body; return json(res, 200, { order_id: orderId, order_number: orderNo, replay: false, invoice_url: "https://checkout.xendit.co/web/mock" }); }
+  if (route === `${slug}/orders/place`) { last = body; if (jan && earlier) return json(res, 200, { order_id: orderId, order_number: orderNo, replay: true, invoice_url: null, earlier }); return json(res, 200, { order_id: orderId, order_number: orderNo, replay: false, invoice_url: "https://checkout.xendit.co/web/mock" }); }
   return json(res, 404, {});
 }).listen(PORT, "127.0.0.1", () => console.log(`mock sale-1212 + sale-xmas + sale-year-end + sale-january API on http://127.0.0.1:${PORT} (12.12 ${phase}, xmas ${xphase}, year-end ${yphase}, january ${jphase})`));

@@ -96,6 +96,9 @@
     if (lostLine(raw, D.bundles)) updated = "A bundle in your cart has been updated. Please add the new bundle to your cart.";
   } catch (e) { cart = []; }
   var review = "", redrawing = false, misses = 0; /* a live campaign: the line asking to review, whether the page is being redrawn, quotes in a row that still differ */
+  var CHANGED = "This bundle has changed. Please check what is included and your total before paying.";
+  /* The page was loaded again because the offer changed: the request to review survives that load, once. */
+  if (D.live) { try { if (window.sessionStorage.getItem(KEY + "_review")) { window.sessionStorage.removeItem(KEY + "_review"); review = CHANGED; } } catch (e) { /* storage may be blocked */ } }
   var quote = null, quoteKey = "", pending = false, seq = 0, timer = null, busy = false, drawerOpen = false, lastFocus = null, locked = {};
 
   function q(sel, root) { return (root || document).querySelector(sel); }
@@ -113,7 +116,7 @@
     cart.sort(function (a, b) { return D.bundles.indexOf(bundleOf(D.bundles, a.id)) - D.bundles.indexOf(bundleOf(D.bundles, b.id)); });
     changed(); save(); invalidate(); render();
   }
-  function changed() { updated = ""; refused = ""; review = ""; }
+  function changed() { updated = ""; refused = ""; review = ""; dropEarlier(); if (paidCart && cartKey() !== paidCart) renewKey(submitKey); }
   function count() { return cart.reduce(function (n, l) { return n + l.qty; }, 0); }
   function cartKey() { return JSON.stringify(cart); }
 
@@ -260,20 +263,23 @@
     view("cart"); render();
     post("/state", {}).then(function (r) {
       if (r.status === 401) { window.location.assign("/"); return; }
-      var fresh = r.ok && r.data && r.data.state === "during" && r.data.bundles instanceof Array ? r.data.bundles : null;
+      var fresh = r.ok && r.data && r.data.state === "during" && Array.isArray(r.data.bundles) ? r.data.bundles : null;
       var stale = !fresh || D.bundles.some(function (b) { var n = bundleOf(fresh, b.id); return !n || typeof n.price_centavos !== "number" || (b.sold_out && !n.sold_out); });
-      if (stale) { window.location.reload(); return; } /* the server draws the whole page again; the cart is kept */
+      if (stale) { /* the server draws the whole page again; the cart is kept */
+        try { window.sessionStorage.setItem(KEY + "_review", "1"); } catch (e) { /* storage may be blocked */ }
+        window.location.reload(); return;
+      }
       var gifts = why === "gifts", out = [];
       D.bundles.forEach(function (b) {
         var n = bundleOf(fresh, b.id);
         if (giftSig(n.gifts) !== giftSig(b.gifts)) gifts = true;
         b.price_centavos = n.price_centavos; b.retail_centavos = n.retail_centavos; b.savings_centavos = n.savings_centavos;
-        b.gifts = n.gifts instanceof Array ? n.gifts : [];
+        b.gifts = Array.isArray(n.gifts) ? n.gifts : [];
         if (n.sold_out) out.push(b.id);
       });
       markSoldOut({ fields: { bundles: out } });
       redrawCards();
-      review = gifts ? "This bundle has changed. Please check what is included and your total before paying." : "Prices have changed. Please review your new total before paying.";
+      review = gifts ? CHANGED : "Prices have changed. Please review your new total before paying.";
       redrawing = false;
       invalidate(); render();
     });
@@ -393,10 +399,47 @@
   });
   var back = q("[data-s12-back]"); if (back) back.addEventListener("click", function () { view("cart"); });
   var form = views.checkout;
+  /* A live campaign: the submit_key names the buyer's current order, so it is kept beside the cart and a reload or a second tab names the same one. The page keeps the key it loaded with, whatever
+     another tab has stored since. It takes a new one after a placed order, or when the cart changes after the server said that order is paid. Blocked storage: data-idem, for this page view. */
+  var SLOT = KEY + "_submit", submitKey = "", paidCart = "";
+  function storedKey() { try { var k = window.localStorage.getItem(SLOT); return /^[A-Za-z0-9_-]{1,64}$/.test(k || "") ? k : ""; } catch (e) { return ""; } }
+  function keepKey(k) { try { window.localStorage.setItem(SLOT, k); } catch (e) { /* storage may be blocked */ } }
+  /* The stored key is removed or replaced only while it is still the one used; another tab's newer key is left, and taken. */
+  function dropKey(used) { if (storedKey() === used) try { window.localStorage.removeItem(SLOT); } catch (e) { /* storage may be blocked */ } }
+  function renewKey(used) {
+    var other = storedKey(); paidCart = "";
+    if (other && other !== used) { submitKey = other; return; }
+    submitKey = Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(24)), function (n) { return (n + 256).toString(16).slice(1); }).join("");
+    keepKey(submitKey);
+  }
+  if (D.live) {
+    submitKey = storedKey();
+    if (!submitKey) { submitKey = form.getAttribute("data-idem") || ""; keepKey(submitKey); }
+  }
   function val(id) { var n = document.getElementById(id); return n ? String(n.value || "").trim() : ""; }
   function errFor(name, text) { var n = q('[data-s12-err="' + name + '"]', form); if (n) { n.textContent = text || ""; n.hidden = !text; } }
-  function clearErrors() { qa("[data-s12-err]", form).forEach(function (n) { n.textContent = ""; n.hidden = true; }); var c = q("[data-s12-co-err]", form); c.textContent = ""; c.hidden = true; }
+  function clearErrors() { earlierShown = false; qa("[data-s12-err]", form).forEach(function (n) { n.textContent = ""; n.hidden = true; }); var c = q("[data-s12-co-err]", form); c.textContent = ""; c.hidden = true; }
   function formError(text) { var c = q("[data-s12-co-err]", form); c.textContent = text; c.hidden = false; }
+  /* A live campaign: the server placed no new order because the buyer's earlier one is paid or still open ("earlier" on the placement's answer). The cart stays, nothing redirects, and the
+     message stands until the cart changes or the buyer tries again. */
+  var earlierShown = false;
+  function earlierOrder(o) {
+    var box = q("[data-s12-co-err]", form), paid = o.earlier === "paid", no = String(o.order_number);
+    var link = el("a", "s12-link", paid ? "See your earlier order" : "see your earlier order");
+    link.setAttribute("href", "/dashboard/purchases/#order-" + encodeURIComponent(String(o.order_id)));
+    clear(box);
+    box.appendChild(el("span", "", paid
+      ? "Your earlier order " + no + " is already paid. We did not place a second order. "
+      : "Your earlier order " + no + " is still open, so we did not place a new one. Please try again in a moment, or "));
+    box.appendChild(link); box.appendChild(el("span", "", "."));
+    box.hidden = false; earlierShown = true;
+    if (box.scrollIntoView) box.scrollIntoView({ block: "center" });
+  }
+  function dropEarlier() {
+    if (!earlierShown) return;
+    earlierShown = false;
+    var box = q("[data-s12-co-err]", form); box.textContent = ""; box.hidden = true;
+  }
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (busy || !quote || quoteKey !== cartKey()) return;
@@ -409,8 +452,8 @@
     if (!val("s12-line")) { errFor("line", "Enter your street name, building or house number."); bad++; }
     if (!val("s12-landmark")) { errFor("landmark", "Enter a landmark near the address."); bad++; }
     if (bad) { var first = q("[data-s12-err]:not([hidden]), [data-s12-co-err]:not([hidden])", form); if (first && first.scrollIntoView) first.scrollIntoView({ block: "center" }); return; }
-    var fd = new FormData();
-    fd.append("submit_key", form.getAttribute("data-idem") || "");
+    var fd = new FormData(), used = D.live ? submitKey : form.getAttribute("data-idem") || "", sentCart = cartKey();
+    fd.append("submit_key", used);
     fd.append("fingerprint", quote.fingerprint || "");
     fd.append("lines", JSON.stringify(cart.map(function (l) { return { id: l.id, qty: l.qty }; })));
     fd.append("address", JSON.stringify({ line: val("s12-line"), barangay: a.barangay, city: a.city, province: a.province, zip: a.zip, landmark: val("s12-landmark") }));
@@ -420,7 +463,11 @@
       busy = false; go.disabled = false; go.classList.remove("is-busy"); go.removeAttribute("aria-busy");
       if (r.status === 401) { save(); window.location.assign("/"); return; }
       var d = r.data || {};
-      if (r.ok && d.order_id && d.order_number) { placed(d); return; }
+      if (r.ok && d.order_id && d.order_number) {
+        if (D.live && d.earlier === "paid") { dropKey(used); paidCart = sentCart; if (cartKey() !== sentCart) renewKey(used); }
+        if (D.live && (d.earlier === "paid" || d.earlier === "open")) earlierOrder(d); else { if (D.live) renewKey(used); placed(d); }
+        return;
+      }
       var e = errOf(r), fields = e.fields || {}, shown = 0;
       if (e.code === "bundle_updated") { view("cart"); refuse(e); return; }
       markSoldOut(e);

@@ -52,8 +52,8 @@ const VERSIONS: Record<string, string> = {
   "img/sale-year-end/bundle-a6.webp": "81e64040", // Year-End bundle picture made from Coach Ed's own art for the new bundle (ClickUp z8uq9mywgv)
   "img/sale-year-end/bundle-b3.webp": "46a0a674", // Year-End bundle picture made from Coach Ed's own art for the new bundle (ClickUp z8uq9mywgv)
   "img/12-12-mega-sale-hero-2000x667.webp": "24084386", // Coach Ed's supplied 2000x667 hero banner, 12.12 Mega Sale (ClickUp z8uq9mr0fk), shown as is
-  "js/sale-1212.js": "868e89dc", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
-  "css/sale-1212.css": "4bb06ff6", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
+  "js/sale-1212.js": "4942dbf8", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
+  "css/sale-1212.css": "ed72914b", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
   "css/twc-home-prompt.css": "00acd838", // this storefront's own file: the "Add TWC to your Home Screen" popup (ClickUp z8uq9mwzz3)
   "js/hls.min.js": "257fe640", // hls.js 1.5.20 (pinned in package.json, copied from its dist/), self-hosted for the TWC popup video (ClickUp z8uq9mwzz3, TWC-HOME-FIX-8): iPhone plays HLS only through MediaSource, and its native HLS gets no Referer from the video CDN
   "js/twc-home-prompt.js": "6eef35c9", // this storefront's own file: its behaviour, Android "Install app" with the appinstalled confirm, the X for this visit, "I already added it" and the silent confirm from the Home Screen app (ClickUp z8uq9mwzz3)

@@ -172,6 +172,7 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12-proceed { width: 100%; min-height: 54px; border: 0; border-radius: 999px; background: var(--s12-y); color: #3a2d00; font-weight: 800; font-size: 16px; letter-spacing: .02em; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .s12-proceed:hover:not(:disabled) { background: var(--s12-yh); } .s12-proceed:disabled { opacity: .5; cursor: not-allowed; } .s12-proceed.is-busy { opacity: .7; }
 .s12-err { margin: 8px 0; color: #b00610; font-size: 14px; font-weight: 600; } .s12-err[hidden] { display: none; }
+.s12-err .s12-link { padding: 10px 0; text-decoration: underline; } /* a taller tap area; inline padding moves no line */
 /* the checkout form (the Affiliate Shop's fields) */
 .s12-co[hidden], [data-s12-view][hidden], .s12-placed[hidden], .s12-sticky[hidden] { display: none; }
 .s12-co h3 { margin: 6px 0 10px; color: var(--s12-dk); }

@@ -12,6 +12,7 @@ import nextConfig from "../next.config.ts";
 import * as route from "../src/app/fraternity-site/[[...path]]/route.ts";
 import { FRATERNITY_ASSETS } from "../src/lib/fraternity/assets.ts";
 import { fraternityHosts } from "../src/lib/fraternity/hosts.ts";
+import { SWITCHES } from "../src/lib/fraternity/switches.ts";
 
 const HOST = "clan.example.test";
 const OTHER = "store.example.test";
@@ -552,9 +553,9 @@ test("account: a new batch asks for review, preferences are sent as booleans, a 
     assert.match(gate.text, /Security check/);
     assert.match(gate.text, /data-countdown="30"/);
     assert.match((await ask("account", { token: MEMBER, form: { action: "gate-verify", kind: "email", code: "123456" } })).text, /New email address/);
-    assert.match((await ask("account", { token: MEMBER, form: { action: "new-send", kind: "mobile", value: "09170000009" } })).text, /Confirm change/);
-    assert.equal(sent.at(-1)!.body.value, "+639170000009");
-    assert.equal((await ask("account", { token: MEMBER, form: { action: "new-verify", kind: "mobile", code: "123456" } })).headers.get("location"), "/account?done=contact");
+    assert.match((await ask("account", { token: MEMBER, form: { action: "new-send", kind: "email", value: "new@example.test" } })).text, /Confirm change/);
+    assert.deepEqual([sent.at(-1)!.body.kind, sent.at(-1)!.body.value], ["email", "new@example.test"]);
+    assert.equal((await ask("account", { token: MEMBER, form: { action: "new-verify", kind: "email", code: "123456" } })).headers.get("location"), "/account?done=contact");
 
     assert.equal((await ask("account", { token: MEMBER, form: { action: "signout-others" } })).headers.get("location"), "/account?done=devices");
   });
@@ -678,9 +679,47 @@ test("exports are POSTs that download, never cached", async () => {
 
 test("the privacy notice marks the contact as to be supplied; robots are turned away", async () => {
   await withApi(async () => {
-    assert.match((await ask("privacy-policy")).text, /Privacy contact: <strong>to be supplied<\/strong>/);
+    const page = (await ask("privacy-policy")).text;
+    assert.match(page, /Privacy contact: <strong>to be supplied<\/strong>/);
+    assert.doesNotMatch(page, /mailto:|Clan Admin/);
     assert.match((await ask("robots.txt")).text, /Disallow: \//);
     assert.match((await ask("favicon.ico")).headers.get("location")!, /^\/assets\/fraternity\/emblem\.webp\?v=/);
+  });
+});
+
+/* The site's own privacy email, as the site lookup answers it. */
+const withContact = (email: string): Override => (name) => (name === "site" ? { status: 200, body: { display_name: "Broadsword Clan", privacy_contact: email } } : undefined);
+/* One section of the notice: from its heading to the end of the section. */
+const sectionOf = (page: string, title: string) => new RegExp(`<h2>${title}</h2>([\\s\\S]*?)</section>`).exec(page)?.[1] ?? "";
+
+test("the privacy notice names the contact from the site's own privacy email, as a mail link", async () => {
+  await withApi(async () => {
+    const contact = sectionOf((await ask("privacy-policy")).text, "Contact");
+    assert.match(contact, /Privacy contact: <strong>Broadsword Clan Admin<\/strong>, <a class="textlink" href="mailto:privacy@example\.test">privacy@example\.test<\/a>/);
+    assert.doesNotMatch(contact, /to be supplied|broadswordclan\.com/);
+  }, { override: withContact("privacy@example.test") });
+});
+
+test("the privacy notice: passwords, network address, the fraternity's own list, who can see it and how long", async () => {
+  await withApi(async () => {
+    const page = (await ask("privacy-policy")).text;
+    const collect = sectionOf(page, "What we collect");
+    assert.match(collect, /mobile number, a password and any note you write\./);
+    assert.match(collect, /your sign-ins and the network address they came from, changes made to your record/);
+    assert.match(collect, /From the fraternity’s own list: the name, batch and any email or mobile it already has for its members, used to check claims\./);
+    assert.match(sectionOf(page, "Your password"), /We never store your password itself, only a scrambled form that cannot be read back\. No administrator can see it\. We will never ask you for it\./);
+    const who = sectionOf(page, "Who can see it");
+    assert.match(who, /<li>Your details are not public and are not sold\.<\/li>/);
+    assert.match(who, /<li>The owner’s full data export includes every member’s email and mobile, also those not shared with members\.<\/li>/);
+    assert.doesNotMatch(page, /Nothing is public/);
+    const kept = sectionOf(page, "How long we keep it");
+    assert.match(kept, /<li>Your record: while you are a member of the portal\.<\/li>/);
+    assert.match(kept, /<li>A claim that is rejected or not answered: 180 days\.<\/li>/);
+    assert.match(kept, /<li>Sign-in records and one-time codes: 30 days after they end\.<\/li>/);
+    /* Not decided, so not said. */
+    assert.doesNotMatch(page, /365 days|replies/i);
+    assert.deepEqual([...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]),
+      ["What we collect", "Your password", "Why we use it", "Who can see it", "How long we keep it", "Cookies", "Your rights", "Contact"]);
   });
 });
 
@@ -918,7 +957,80 @@ test("a claim that changed or is gone: the admin stays on the claims list with a
   }
 });
 
-test("account: an unconfirmed mobile shows as not confirmed, and that same number can be confirmed", async () => {
+/* The signed-in member as the API answers it, with a confirmed or an unconfirmed mobile. */
+function mobileVerified(verified: boolean): Override {
+  const stub = createStub() as Stub;
+  return (name, body) => {
+    if (name !== "me") return undefined;
+    const a = stub(name, body) as { status: number; body: { me: Record<string, unknown> } };
+    return { status: 200, body: { me: { ...a.body.me, mobile_verified: verified } } };
+  };
+}
+
+test("account: mobile changes are switched off: the number shows, with no control and no hidden form for it", async () => {
+  assert.equal(SWITCHES.mobileContactChange, false);
+  for (const verified of [true, false]) {
+    await withApi(async () => {
+      const page = (await ask("account", { token: MEMBER })).text;
+      assert.match(page, /\+639170000001/);
+      assert.match(page, verified ? /Verified\./ : /Only administrators can see this number for now\./);
+      assert.doesNotMatch(page, /Confirm this number|confirm-mobile|change-mobile|name="kind" value="mobile"/);
+      /* The email keeps its button and its form. */
+      assert.match(page, /form="change-email">Change<\/button>/);
+      assert.match(page, /<form id="change-email"[^>]*>(<input[^>]*>)*<input type="hidden" name="kind" value="email">/);
+      assert.equal([...page.matchAll(/>Change<\/button>/g)].length, 1);
+    }, { override: mobileVerified(verified) });
+  }
+});
+
+const ADMINS_ONLY = "Only administrators can see this number for now.";
+const contactHint = (page: string, label: string) => new RegExp(`<span class="label-text">${label}</span>[\\s\\S]*?<p class="hint">([^<]*)</p>`).exec(page)![1];
+
+test("account: with mobile changes off, only an unconfirmed number's hint says who can see it", async (t) => {
+  const stub = createStub() as Stub;
+  const me = (changes: Record<string, unknown>): Override => (name, body) => {
+    if (name !== "me") return undefined;
+    const a = stub(name, body) as { status: number; body: { me: Record<string, unknown> } };
+    return { status: 200, body: { me: { ...a.body.me, ...changes } } };
+  };
+  const hints = (changes: Record<string, unknown>) => withApi(async () => {
+    const page = (await ask("account", { token: MEMBER })).text;
+    return { page, mobile: contactHint(page, "Mobile number"), email: contactHint(page, "Email address") };
+  }, { override: me(changes) });
+
+  const unconfirmed = await hints({ mobile_verified: false });
+  assert.equal(unconfirmed.mobile, ADMINS_ONLY);
+  assert.equal(unconfirmed.email, "Verified. Any new email address is verified first.");
+  assert.equal((await hints({ mobile_verified: true })).mobile, "Verified. Used for account and opted-in announcements.");
+  assert.equal((await hints({ mobile: "", mobile_verified: false })).mobile, " Used for account and opted-in announcements.");
+  assert.equal((await hints({ email_verified: false })).email, "Not yet verified. Any new email address is verified first.");
+
+  SWITCHES.mobileContactChange = true;
+  t.after(() => { SWITCHES.mobileContactChange = false; });
+  const on = await hints({ mobile_verified: false });
+  assert.equal(on.mobile, "Not confirmed yet. Used for account and opted-in announcements.");
+  assert.match(on.page, /form="change-mobile">Change<\/button>/);
+  assert.match(on.page, />Confirm this number</);
+  assert.doesNotMatch(on.page, new RegExp(ADMINS_ONLY));
+});
+
+test("account: a hand-made mobile post is refused before anything is asked, and never becomes an email change", async () => {
+  for (const action of ["gate-send", "gate-verify", "new-send", "new-verify"]) {
+    for (const kind of ["mobile", " mobile "]) {
+      await withApi(async (sent) => {
+        const res = await ask("account", { token: MEMBER, form: { action, kind, confirm: "1", code: "123456", value: "09170000009", masked: "a***" } });
+        assert.equal(res.status, 403, action);
+        assert.match(res.text, /That request was not allowed/);
+        /* Only the lookup of which fraternity this host serves, which every request makes. */
+        assert.deepEqual(sent.map((s) => s.route), ["site"], action);
+      });
+    }
+  }
+});
+
+test("account: an unconfirmed mobile shows as not confirmed, and that same number can be confirmed once mobile changes are switched on", async (t) => {
+  SWITCHES.mobileContactChange = true;
+  t.after(() => { SWITCHES.mobileContactChange = false; });
   const stub = createStub() as Stub;
   const unconfirmed: Override = (name, body) => {
     if (name !== "me") return undefined;

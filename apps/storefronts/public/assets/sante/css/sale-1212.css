@@ -228,6 +228,9 @@ html:not([data-theme="dark"]) .e4:has(#s12.s12-yearend) { background: #fff; }
 .s12-january .s12-hero-pct span { font-size: 9cqw; }
 .s12-january .s12-hero-pct[hidden], .s12-january .s12-gift[hidden], .s12-january .s12-badge[hidden] { display: none; }
 .s12-january .s12-desc { margin-bottom: 4px; }
+/* the free gift's picture stands in place of the gift icon, picture then words */
+.s12-january .s12-gift-pic { display: block; flex: 0 0 auto; height: 104px; width: auto; }
+.s12-january .s12-gift-pic[hidden], .s12-january .s12-gift-pic:not([hidden]) + .s12-ico-gift { display: none; }
 .s12-bb { display: flex; flex-direction: column; margin: 0 0 10px; text-align: center; font-size: 14px; line-height: 1.45; color: var(--s12-body); }
 .s12-line-bb { font-size: 13px; line-height: 1.4; color: var(--s12-body); }
 .s12-review { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; padding: 12px 0; border-top: 1px solid var(--s12-line); border-bottom: 1px solid var(--s12-line); }

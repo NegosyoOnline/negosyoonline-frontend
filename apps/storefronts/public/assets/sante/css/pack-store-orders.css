@@ -505,6 +505,14 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .po-phone-prefix{display:flex;align-items:center;padding:0 12px;color:var(--text-2);font-size:16px;border-right:1px solid var(--bl-select-line)}
 .sms-app .po-field .po-phone input{border:0;border-radius:0;min-width:0;flex:1}
 .sms-app .po-field .po-phone .is-bad{box-shadow:inset 0 0 0 1px var(--err-line)}
+/* The country picker of Update contact (order-contact.js, ORDER-CONTACT-COUNTRY z8uq9n2dy1): contact-editor.css draws the one box; the pop-up's field rules must not draw a second one inside it.
+   As the pop-up's other fields: 44px high, the same border, no blue or gold on focus, the red border when refused. */
+.sms-app .po-field .ce-phone{min-width:0}
+.sms-app .po-field .ce-phone input{min-height:42px;border:0;border-radius:0;background:transparent}
+.sms-app .po-field .ce-phone .ce-combo-input{padding:0}
+.sms-app .po-field .ce-phone .ce-input{padding:0 12px 0 8px}
+.sms-app .po-field .ce-phone:focus-within{border-color:var(--bl-select-line)}
+.sms-app .po-field .ce-phone:has(.is-bad){border-color:var(--err-line)}
 /* The Add shipping details form inside the pop-up and Show details (ORDERS-ADD-SHIPPING-DETAILS): the buyer address picker (pack-picker.css) in the Orders look. */
 .sms-app .po-addrform .pp-pick-row{display:grid;gap:12px}
 .sms-app .po-addrform .pp-pick-main{min-width:0;margin-bottom:12px}

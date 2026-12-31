@@ -94,7 +94,7 @@ const VERSIONS: Record<string, string> = {
   "js/signin-country.js": "0282e01f", // the sign-in mobile box's country picker (SIGNIN-COUNTRY-DROPDOWN, ClickUp z8uq9mrr6p)
   "css/signin-country.css": "1f6a6a48", // its colours and layout
   "css/contact-editor.css": "7a271f0f", // the one contact editor's look, the same file as the dash's (CONTACT-PANEL-EDIT, ClickUp z8uq9mtbwh)
-  "js/contact-editor.js": "27e47fc2", // the one contact editor, the same file as the dash's (ClickUp z8uq9mtbwh)
+  "js/contact-editor.js": "9e2373ab", // the one contact editor, the same file as the dash's (ClickUp z8uq9mtbwh)
   "js/phone-box.js": "6c8d9e3e", // this storefront's own file: the +63 mobile box for forms a script builds (window.NOPhone) and for input[data-pp-phone] (ClickUp z8uq9mqb9a, MOBILE-INPUTS); pack-phone.js stays the TWCinc copy
   "js/pack-otp.js": "08e878d8",
   "js/pack-busy.js": "a96789c9",
@@ -140,7 +140,7 @@ const VERSIONS: Record<string, string> = {
   "js/sms-inbox.js": "556091cd", // ported from apps/dash inbox.js, SMS Marketing mode only
   "js/sms-boot.js": "027d485f", // this storefront's own file: opens the screen the page carries
   "css/pack-education.css": "f135d7db", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
-  "css/pack-store-orders.css": "0ec03919", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
+  "css/pack-store-orders.css": "ca8d2aaa", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
   "css/pack-combo.css": "8db64a36", // the house dropdown (select()+combo()) moved out of pack-store-orders.css, shared by the owner pages and the Command Center (ClickUp z8uq9m92fv, media form fix round)
   "css/pack-file.css": "19f4775e", // the dash upload button (file-selector-button) for the Command Center file inputs (ClickUp z8uq9m92fv, media form fix round)
   "css/pack-store-media.css": "4b964ac6", // ported from apps/dash media.css, scoped to .ml-root: the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
@@ -148,7 +148,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-media.js": "ce1ada92", // ported from apps/dash media.js: window.NOStoreMedia, the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
   "js/store-boot.js": "70fcebfd", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
-  "js/store-pack-orders.js": "043ccaf4", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
+  "js/store-pack-orders.js": "08f9ceff", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "6425c1d1", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
   "css/pack-store-contacts.css": "0075420e", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
   "js/store-contacts.js": "2e767299", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
@@ -182,8 +182,8 @@ const VERSIONS: Record<string, string> = {
   "js/store-prospects.js": "858a2759", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
   "js/order-address.js": "b8e992be", // this storefront's own file: the Add shipping details form of the store Orders and the member's Sales, built on the address picker (ClickUp z8uq9mq7zw)
-  "js/order-contact.js": "3d6b011b", // this storefront's own file: the Update form for an order's buyer email and mobile (ClickUp z8uq9mq7zw, ORDERS-LOCAL-FEEDBACK-5)
-  "js/member-sales.js": "04518290", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
+  "js/order-contact.js": "121aea0f", // this storefront's own file: the Update form for an order's buyer email and mobile (ClickUp z8uq9mq7zw, ORDERS-LOCAL-FEEDBACK-5)
+  "js/member-sales.js": "2ee28aff", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
   "js/store-settings-business.js": "3ced2001", // this storefront's own file: Command Center > Store Settings > Business, ported from the dash's business.js (ClickUp z8uq9m92fv, step 2d)
   "js/store-settings-payments.js": "faeea31d", // this storefront's own file: Command Center > Store Settings > Payments, ported from the dash's payments.js (ClickUp z8uq9m92fv, step 2d)
   "js/store-settings-sante.js": "e49156a6", // this storefront's own file: Command Center > Store Settings > Business, the Santé Username row, ported from the dash's sante.js (ClickUp z8uq9m92fv, step 2d)

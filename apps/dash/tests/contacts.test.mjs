@@ -1001,6 +1001,27 @@ test("add a contact: the mobile box has the country picker; PH goes as 09..., an
   assert.equal(d.calls.find((c) => c.method === "POST" && c.path === BASE).body.mobile, "+6591234567");
 });
 
+test("the country search stays open when its own input or its list scrolls, and closes when the sheet or the page scrolls (PICKER-SEARCH-FIX, z8uq9n2dy1)", async () => {
+  const d = boot();
+  await d.open();
+  await d.click(d.root().all((n) => n.classList.contains("ct-plus"))[0]);
+  const country = d.$("ct-country"), box = country.parentNode, wrap = box.parentNode, list = d.$("ct-country-list");
+  /* the stand-in nodes have no contains() of their own */
+  const contains = function (n) { for (; n; n = n.parentNode) if (n === this) return true; return false; };
+  wrap.contains = contains; list.contains = contains;
+  box.fire("click");
+  assert.equal(list.hidden, false);
+  country.doc.fire("scroll", { target: country });
+  assert.equal(list.hidden, false, "a long name scrolls the narrow input sideways");
+  country.doc.fire("scroll", { target: list });
+  assert.equal(list.hidden, false, "the list scrolls");
+  country.doc.fire("scroll", { target: d.slot() });
+  assert.equal(list.hidden, true, "the sheet scrolls");
+  box.fire("click");
+  country.doc.fire("scroll", { target: country.doc });
+  assert.equal(list.hidden, true, "the page scrolls");
+});
+
 const BODY_OFF = "They can no longer sign in to the dashboard. Their referral link keeps crediting them. You can reactivate them anytime.";
 const lab = (d, label) => d.buttons(d.$("ct-detail")).find((b) => b.getAttribute("aria-label") === label);
 

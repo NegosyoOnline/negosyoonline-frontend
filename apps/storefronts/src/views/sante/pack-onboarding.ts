@@ -165,7 +165,7 @@ function addressStep(v: ObView): Markup {
   const fe = v.field_errors;
   const p = v.posted;
   const a = v.state.address;
-  const localMobile = mobileDisplay(a.receiver_mobile || v.state.mobile.mobile);
+  const localMobile = mobileDisplay(a.receiver_mobile);
   const field = (name: string, label: string, id: string, attrs: Markup, value: string, hint = ""): Markup => html`
       <div class="fld"><label for="${id}">${label} *</label>
       <input id="${id}" class="inp${invalid(!!fe[name])}" type="text" name="${name}" ${attrs} value="${value}">

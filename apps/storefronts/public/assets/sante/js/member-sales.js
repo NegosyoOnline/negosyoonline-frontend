@@ -98,7 +98,7 @@
     function paint() {
       var dlg = px.dlg; px.title("Update contact, order " + (o.number || ""));
       add(dlg, h("p", "po-note-line", "Change the email address or the mobile number this member registered with. Leave a field empty to keep the current one."));
-      var F = OC().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ct-" + k + "-" + o.id; } });
+      var F = OC().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ct-" + k + "-" + o.id; }, D: D });
       dlg.appendChild(F.node);
       var go = btn("Continue", "no-btn-primary", function () {
         if (st.busy) return;

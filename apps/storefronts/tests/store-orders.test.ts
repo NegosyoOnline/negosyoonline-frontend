@@ -75,6 +75,7 @@ test("every route the ported dash scripts call is on the allow-list, and goes to
     assert.equal(got?.path, to, `${method} ${p}`);
   }
   assert.deepEqual(plan("GET", "pack/orders", { filter: "all" })?.payload, { filter: "all" });
+  assert.deepEqual(plan("POST", "pack/orders/o_1/contact", {}, { new_mobile: "+6581234567" })?.payload, { new_mobile: "+6581234567" }, "an overseas number passes to Django as typed");
   assert.deepEqual(plan("POST", "pack/orders/o_1/contact", {}, { new_email: "a@b.test", new_mobile: "09171234567" })?.payload, { new_email: "a@b.test", new_mobile: "09171234567" });
   assert.deepEqual(plan("POST", "pack/orders/o_1/reject", {}, { state_version: 3, reason_code: "other" })?.payload, { state_version: 3, reason_code: "other" });
   assert.equal(plan("GET", "pack/orders/o_1/proofs/p_2")?.file, true);

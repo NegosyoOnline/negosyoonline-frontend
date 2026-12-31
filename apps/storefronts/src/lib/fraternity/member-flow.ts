@@ -1,10 +1,11 @@
 /* The signed-in member's pages and actions. */
 import { accountPage, type ContactStep, type ProfileValues } from "../../views/fraternity/account.ts";
-import type { Notice } from "../../views/fraternity/layout.ts";
+import { forbidden, type Notice } from "../../views/fraternity/layout.ts";
 import { announcementsPage, dashboardPage, eventsPage, heritagePage, membersPage } from "../../views/fraternity/portal.ts";
 import { contactOf } from "../member.ts";
 import { call, download, upload } from "./api.ts";
 import { acted, done, doneNotice, read, Stop } from "./flow.ts";
+import { SWITCHES } from "./switches.ts";
 import { auth, field, fileOf, LONG_PASSWORD, MAX_FILE, newPasswordFaults, pageNumber, query, redirect, secretField, toLogin, tooLongPassword, whole, type Ctx } from "./http.ts";
 import type { Announcement, Card, EventItem, HeritageItem, Me, Page } from "./types.ts";
 
@@ -74,7 +75,11 @@ export async function accountGet(ctx: Ctx): Promise<Response> {
 
 type Gate = { kind: string; step: string; masked_destination: string; resend_after_seconds: number; sent: boolean };
 
+const CONTACT_ACTIONS = ["gate-send", "gate-verify", "new-send", "new-verify"];
+
 export async function accountPost(ctx: Ctx, form: FormData): Promise<Response> {
+  /* Refused before anything is asked of the API, and returned here: further down, any kind but "mobile" is the email. */
+  if (!SWITCHES.mobileContactChange && CONTACT_ACTIONS.includes(field(form, "action")) && field(form, "kind") === "mobile") return forbidden(ctx.site.display_name);
   const me = await meOf(ctx);
   const name = ctx.site.display_name;
   const show = (o: Parameters<typeof accountPage>[2], status = 200, who: Me = me) => accountPage(name, who, o, status);

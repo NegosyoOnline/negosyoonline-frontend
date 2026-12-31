@@ -2,6 +2,7 @@
 import { html, type Markup } from "../../lib/html.ts";
 import { svg } from "./icons.ts";
 import type { Me } from "../../lib/fraternity/types.ts";
+import { SWITCHES } from "../../lib/fraternity/switches.ts";
 import { avatar, breakable, BATCHES, dropdown, fieldError, heading, hidden, input, notices, page, passwordInput, shell, type Notice, LIMITS, PASSWORD_HINT } from "./layout.ts";
 
 /** Where a contact change stands: asking the current contact's code, typing the new value, or the new value's code.
@@ -27,7 +28,14 @@ export type ProfileValues = Partial<Record<"first_name" | "last_name" | "batch" 
 
 export function accountPage(name: string, me: Me, o: { notice?: Notice; contact?: ContactStep; values?: ProfileValues; password?: Notice } = {}, status = 200): Response {
   const v = o.values ?? {};
-  const contact = (kind: "email" | "mobile", value: string, verified: boolean, label: string) => html`<div class="field"><span class="label-text">${label}</span><div class="contact-line"><span class="contact-value">${value ? breakable(value) : "Not added"}</span><button class="button secondary" type="submit" form="change-${kind}">Change</button></div><p class="hint">${value ? (verified ? "Verified." : kind === "mobile" ? "Not confirmed yet." : "Not yet verified.") : ""} ${kind === "email" ? "Any new email address is verified first." : "Used for account and opted-in announcements."}</p>${kind === "mobile" && value && !verified ? html`<button class="linkbutton" type="submit" form="confirm-mobile">Confirm this number</button>` : ""}</div>`;
+  const changeable = (kind: "email" | "mobile") => kind === "email" || SWITCHES.mobileContactChange;
+  /* The line under a contact: an unconfirmed number with its controls off; otherwise its state, then what it is for. */
+  const hint = (kind: "email" | "mobile", value: string, verified: boolean) => {
+    if (value && !verified && !changeable(kind)) return "Only administrators can see this number for now.";
+    const state = value ? (verified ? "Verified." : kind === "mobile" ? "Not confirmed yet." : "Not yet verified.") : "";
+    return html`${state} ${kind === "email" ? "Any new email address is verified first." : "Used for account and opted-in announcements."}`;
+  };
+  const contact = (kind: "email" | "mobile", value: string, verified: boolean, label: string) => html`<div class="field"><span class="label-text">${label}</span><div class="contact-line"><span class="contact-value">${value ? breakable(value) : "Not added"}</span>${changeable(kind) ? html`<button class="button secondary" type="submit" form="change-${kind}">Change</button>` : ""}</div><p class="hint">${hint(kind, value, verified)}</p>${kind === "mobile" && changeable(kind) && value && !verified ? html`<button class="linkbutton" type="submit" form="confirm-mobile">Confirm this number</button>` : ""}</div>`;
   const pref = (key: "share_contact" | "sms_opt_in", title: string, text: string) => html`<div class="prefrow"><div><h3 id="${key}-title">${title}</h3><p>${text}</p></div><input type="checkbox" class="switch" name="${key}" value="1"${me[key] ? html` checked` : ""} aria-labelledby="${key}-title" data-autosubmit></div>`;
   const body = html`${heading("Account settings", "Manage your personal details, profile photo and communication preferences.")}${o.contact ? "" : notices(o.notice)}
 <div class="settings-grid"><aside class="panel settings-profile">${avatar(me, "gold big")}<h2>${me.full_name}</h2><div class="subtle small">Batch ${me.batch}</div><span class="chip">${svg("check", 14)}Verified member</span>
@@ -49,7 +57,7 @@ ${input({ id: "business", name: "business", label: "Business (optional)", value:
 ${input({ id: "link", name: "link", label: "Professional link (optional)", type: "url", value: v.link ?? me.link, max: LIMITS.link, placeholder: "https://", notice: o.notice })}
 </div><div class="savebar"><a class="button secondary" href="/dashboard">Cancel</a><button class="button" type="submit">Save changes</button></div></form>
 ${me.pending_batch ? html`<form method="post" action="/account" class="notice">${hidden("action", "batch-cancel")}<span>Your change to Batch ${me.pending_batch} is waiting for an administrator.</span> <button class="linkbutton" type="submit">Cancel request</button></form>` : ""}
-<form id="change-email" method="post" action="/account">${hidden("action", "gate-send")}${hidden("kind", "email")}</form><form id="change-mobile" method="post" action="/account">${hidden("action", "gate-send")}${hidden("kind", "mobile")}</form>${me.mobile && !me.mobile_verified ? html`<form id="confirm-mobile" method="post" action="/account">${hidden("action", "gate-send")}${hidden("kind", "mobile")}${hidden("confirm", "1")}</form>` : ""}
+<form id="change-email" method="post" action="/account">${hidden("action", "gate-send")}${hidden("kind", "email")}</form>${changeable("mobile") ? html`<form id="change-mobile" method="post" action="/account">${hidden("action", "gate-send")}${hidden("kind", "mobile")}</form>${me.mobile && !me.mobile_verified ? html`<form id="confirm-mobile" method="post" action="/account">${hidden("action", "gate-send")}${hidden("kind", "mobile")}${hidden("confirm", "1")}</form>` : ""}` : ""}
 </section>
 <section class="panel prefs"><div class="panel-header"><h2>Privacy &amp; communication</h2></div>
 <form method="post" action="/account">${hidden("action", "preferences")}

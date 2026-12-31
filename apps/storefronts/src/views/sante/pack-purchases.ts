@@ -20,7 +20,7 @@ import type { ShopOrderDetail, ShopOrderRow } from "../../lib/shop-types.ts";
 import type { LinkOrder } from "../../lib/link-orders.ts";
 import { SHOP_API, dayOf, manilaWhen } from "./shop.ts";
 import { SHOP_PAYMENT } from "../../lib/shop-payment.ts";
-import { CAMPAIGN_1212, CAMPAIGN_XMAS, CAMPAIGN_YEAR_END } from "../../lib/sale-1212.ts";
+import { CAMPAIGN_1212, CAMPAIGN_JANUARY, CAMPAIGN_XMAS, CAMPAIGN_YEAR_END } from "../../lib/sale-1212.ts";
 
 /* SALE-1212-MY-PURCHASES (Coach Ed, 2026-12-09): "all personal purchases must be recored in My Purchases Page". The member's own 12.12 sale orders
    (backend sale-1212/orders/ rows) are cards in the same timeline, linked to their own order page; no receipt for them. */
@@ -29,11 +29,13 @@ const SALE_ORDERS_PATH = "/dashboard/sale-1212/orders/";
 const SHOP_ORDERS_PATH = "/dashboard/shop/orders/";
 /* The Christmas Wellness Gift Sale's orders (ClickUp z8uq9mu87d) are the same cards, linked to /dashboard/sale-xmas/orders/<id>/; the card says the gifts are included (the gift lines themselves are on the order page). */
 const XMAS_ORDERS_PATH = "/dashboard/sale-xmas/orders/";
-type PersonalKind = { headline: string; label: string; path: string; expired: string; note?: string; api: string; sale: boolean };
+type PersonalKind = { headline: string; label: string; path: string; expired: string; note?: string; noteOnlyWithGift?: boolean; api: string; sale: boolean };
 const SALE_KIND: PersonalKind = { headline: "12.12 Mega Sale order", label: "12.12 Mega Sale", path: SALE_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order from the 12.12 Mega Sale.", api: CAMPAIGN_1212.api, sale: true };
 const XMAS_KIND: PersonalKind = { headline: "Christmas Wellness Gift Sale order", label: "Christmas Wellness Gift Sale", path: XMAS_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order from the Christmas Wellness Gift Sale.", note: "Includes your FREE gifts.", api: CAMPAIGN_XMAS.api, sale: true };
 /* The Year-End Mega Clearance Sale's orders (ClickUp z8uq9mykg1): the same cards, with no gifts. */
 const YEAR_END_KIND: PersonalKind = { headline: "Year-End Mega Clearance Sale order", label: "Year-End Mega Clearance Sale", path: CAMPAIGN_YEAR_END.ordersPath, expired: "The payment page expired before payment was made. Place a new order from the Year-End Mega Clearance Sale.", api: CAMPAIGN_YEAR_END.api, sale: true };
+/* The January Stock-Up Sale's orders: the same cards. Not every order has a gift, so the card says gifts are included only when that order's own lines show one. */
+const JANUARY_KIND: PersonalKind = { headline: "January Stock-Up Sale order", label: "January Stock-Up Sale", path: CAMPAIGN_JANUARY.ordersPath, expired: "The payment page expired before payment was made. Place a new order from the January Stock-Up Sale.", note: "Includes your FREE Shaker.", noteOnlyWithGift: true, api: CAMPAIGN_JANUARY.api, sale: true };
 const SHOP_KIND: PersonalKind = { headline: "Affiliate Shop order", label: "Affiliate Shop", path: SHOP_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order in the Affiliate Shop.", api: SHOP_API, sale: false };
 
 /** The anchor of the timeline; the old /dashboard/sales/ address redirects to it. */
@@ -224,7 +226,7 @@ function personalEvent(r: ShopOrderRow, k: PersonalKind, d: ShopOrderDetail | nu
     : st === "expired" ? html`<p class="mp-note">${k.expired}</p>`
     : st === "cancelled" && d?.cancel_note ? html`<p class="mp-note">${d.cancel_note}</p>`
     : returned ? html`<p class="mp-note">This order was returned to the sender.</p>` : "";
-  const body = html`${k.note ? html`<p class="mp-gift">${k.note}</p>` : ""}${note}${act ? html`<p class="err" data-mp-pay-err role="alert" hidden></p>` : ""}`;
+  const body = html`${k.note && (!k.noteOnlyWithGift || lines.some(isGift)) ? html`<p class="mp-gift">${k.note}</p>` : ""}${note}${act ? html`<p class="err" data-mp-pay-err role="alert" hidden></p>` : ""}`;
   const items = html`${lines.length ? lines.map((l) => html`<span class="mp-dd">&times;${l.quantity} ${lineName(l)}${isGift(l) ? html` &middot; &#8369;0.00` : html` &middot; ${l.line_charged_centavos < l.line_srp_total_centavos ? html`<s class="mp-srp">&#8369;${pesoText(l.line_srp_total_centavos)}</s> ` : ""}&#8369;${pesoText(l.line_charged_centavos)}`}</span>`) : c.headline}`;
   return event(c, undefined, {
     pill: p, paid: verified, body, act, items, id: `order-${r.id}`,
@@ -279,7 +281,7 @@ function linkEvent(r: LinkOrder): Markup {
   });
 }
 
-export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: MembershipType; store: string; noPurchaseLine: string; sales?: ShopOrderRow[]; xmas?: ShopOrderRow[]; yearend?: ShopOrderRow[]; shop?: ShopOrderRow[];
+export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: MembershipType; store: string; noPurchaseLine: string; sales?: ShopOrderRow[]; xmas?: ShopOrderRow[]; yearend?: ShopOrderRow[]; january?: ShopOrderRow[]; shop?: ShopOrderRow[];
   /** Each sale, Christmas sale and Affiliate Shop order's own read (lines, dates, courier, delivery address, invoice), by order id: an order with none draws its card from the row, with no dates. */
   shopDetails?: Record<string, ShopOrderDetail>;
   /** The orders placed through the member's referral link (ORDERS-MENU): cards of the same timeline, never in the card's Purchases or Total Payment. */
@@ -296,7 +298,7 @@ type Entry = { at: number; iso: string; view: Markup };
 function receiptsData(paid: OrderCard[], a: PurchasesArgs): Markup {
   const data: Record<string, unknown> = {};
   /* The member's paid sale, Christmas sale and Affiliate Shop orders (MYPURCHASES-ORDER-CARDS): the same receipt, drawn from the row and its own read; no read means a receipt with the total only. */
-  for (const [rows, k] of [[a.sales ?? [], SALE_KIND], [a.xmas ?? [], XMAS_KIND], [a.yearend ?? [], YEAR_END_KIND], [a.shop ?? [], SHOP_KIND]] as const) {
+  for (const [rows, k] of [[a.sales ?? [], SALE_KIND], [a.xmas ?? [], XMAS_KIND], [a.yearend ?? [], YEAR_END_KIND], [a.january ?? [], JANUARY_KIND], [a.shop ?? [], SHOP_KIND]] as const) {
     for (const r of rows.filter(saleIsPaid)) {
       const d = a.shopDetails?.[r.id] ?? null;
       const free = k.sale || r.shipping_charged_centavos === 0;
@@ -334,10 +336,11 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
   const sales = a.sales ?? [];
   const xmas = a.xmas ?? [];
   const yearend = a.yearend ?? [];
+  const january = a.january ?? [];
   const shop = a.shop ?? [];
   const link = a.link ?? [];
   const paid = sorted.filter(isPaid);
-  const paidSales = [...sales, ...xmas, ...yearend, ...shop].filter(saleIsPaid);
+  const paidSales = [...sales, ...xmas, ...yearend, ...january, ...shop].filter(saleIsPaid);
   /* ORDERS-MENU-CARD-TOTALS (Coach Ed, 2026-12-20): the card matches the timeline beside it. Purchases = the cards in the timeline; Total Payment = the paid ones (own verified, sale/xmas/shop verified, link ready/shipped/delivered/returned). */
   const paidLink = link.filter((r) => r.status === "ready" || r.status === "shipped" || r.status === "delivered" || r.status === "returned");
   const total = paid.reduce((n, c) => n + centavos(c.total), 0) + paidSales.reduce((n, r) => n + r.total_centavos, 0) + paidLink.reduce((n, r) => n + r.total, 0);
@@ -347,6 +350,7 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
     ...sorted.map((c) => ({ at: Date.parse(c.created_at) || 0, iso: c.created_at, view: event(c, a.registration && a.registration.order_number === c.order_number ? a.registration : undefined) })),
     ...sales.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SALE_KIND, a.shopDetails?.[r.id] ?? null) })),
     ...xmas.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, XMAS_KIND, a.shopDetails?.[r.id] ?? null) })),
+    ...january.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, JANUARY_KIND, a.shopDetails?.[r.id] ?? null) })),
     ...yearend.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, YEAR_END_KIND, a.shopDetails?.[r.id] ?? null) })),
     ...shop.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SHOP_KIND, a.shopDetails?.[r.id] ?? null) })),
     ...link.map((r) => ({ at: Date.parse(r.placed_at) || 0, iso: r.placed_at, view: linkEvent(r) })),
@@ -357,7 +361,7 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
     <div class="mp-card-tier">${a.affiliate ? "Affiliate" : a.tier === "distributor" ? "Distributor" : "Member"}${reg ? html` &middot; ${reg.sante_member_id}` : a.affiliate && a.username ? html` &middot; ${a.username}` : ""}</div>
     <div class="mp-card-row"><span>Member since</span><b>${a.since && shortDate(a.since) ? shortDate(a.since) : since ? shortDate(since.created_at) : "-"}</b></div>
     <div class="mp-card-row"><span>Total Payment</span><b>&#8369;${pesoText(total)}</b></div>
-    <div class="mp-card-row"><span>Purchases</span><b>${sorted.length + sales.length + xmas.length + yearend.length + shop.length + link.length}</b></div>
+    <div class="mp-card-row"><span>Purchases</span><b>${sorted.length + sales.length + xmas.length + yearend.length + january.length + shop.length + link.length}</b></div>
   </aside>`;
   let last = "";
   const rows = entries.map((e) => {

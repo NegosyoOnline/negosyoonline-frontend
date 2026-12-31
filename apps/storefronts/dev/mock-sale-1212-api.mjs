@@ -1,12 +1,14 @@
 /* LOCAL PREVIEW ONLY (ClickUp z8uq9mr0fk). A stand-in for the Django storefront API, for looking at /12-12-mega-sale/ before the backend branch is available. It is not imported by the app,
    not built and never deployed. It follows the BILLING Supervisor's API-CONTRACT.md: GET site/, POST sale-1212/{state,quote,orders/place,orders/<id>/pay}/.
-   Usage:  MOCK_SECRET=<32+ characters> [PHASE=before|during|after] [XMAS_PHASE=before|during|after] [YE_PHASE=before|during|after] [PORT=8033] node dev/mock-sale-1212-api.mjs
+   Usage:  MOCK_SECRET=<32+ characters> [PHASE=before|during|after] [XMAS_PHASE=before|during|after] [YE_PHASE=before|during|after] [JAN_PHASE=before|during|after] [PORT=8033] node dev/mock-sale-1212-api.mjs
    The Christmas Wellness Gift Sale (ClickUp z8uq9mu87d) is the same mock under sale-xmas/ (bundles XMAS-A/B/C with gifts, window Dec 16 to Dec 26, 2026 +08:00). Its phase is XMAS_PHASE (default "before") or at run time /__mock/set?xmas=before|during|after.
    The Year-End Mega Clearance Sale (ClickUp z8uq9mykg1) is the same mock under sale-year-end/ (bundles YE-A6/YE-B3/YE-C, no gifts; the replaced YE-A/YE-B get 409 bundle_updated, window Dec 26, 2026 to Jan 1, 2027 +08:00). Its phase is YE_PHASE (default "during") or /__mock/set?ye=before|during|after.
      To see it alone, as after Christmas: PHASE=after XMAS_PHASE=after YE_PHASE=during.
+   The January Stock-Up Sale is the same mock under sale-january/ (bundles JAN-A/B/C with the gifts the bundles carry, window January 1 to 31, 2027 +08:00). Its phase is JAN_PHASE (default "before") or /__mock/set?jan=before|during|after.
+     To see it: PHASE=after XMAS_PHASE=after YE_PHASE=after JAN_PHASE=during.
    All campaigns answer orders/ and orders/<id>/ (the last placed order, with GIFT- lines for xmas), so the return page and My Purchases can be looked at.
    The Home's reads (member/me, pack, orders, notices) are answered for any member cookie. Who is asking is the member cookie's value: none = signed out, starting "elig" = eligible, "aff" = affiliate, "nomember" = not a member (16+ characters, as the cookie reader needs).
-   Run time:  GET /__mock/set?phase=before|during|after&soldout=SALE1212-B  and  GET /__mock/last (the last place form). The storefront then runs with STOREFRONT_API_BASE=http://127.0.0.1:8033
+   Run time:  GET /__mock/set?phase=before|during|after&soldout=SALE1212-B&earlier=paid|open (January; empty clears it; also EARLIER at start)  and  GET /__mock/last (the last place form). The storefront then runs with STOREFRONT_API_BASE=http://127.0.0.1:8033
    and the same value as STOREFRONT_SERVER_SECRET. */
 import http from "node:http";
 
@@ -16,6 +18,8 @@ const PORT = Number(process.env.PORT || 8033);
 let phase = process.env.PHASE || "during";
 let xphase = process.env.XMAS_PHASE || "before";
 let yphase = process.env.YE_PHASE || "during";
+let jphase = process.env.JAN_PHASE || "before";
+let earlier = process.env.EARLIER || ""; /* January: "paid" or "open" makes orders/place answer with the buyer's earlier order instead of a new one */
 let soldOut = new Set();
 let last = {};
 
@@ -44,6 +48,11 @@ const YBUNDLES = [
   { id: "YE-B3", label: "Bundle B", name: "Barley Combo Pack", description: "1 SB Canister + 3 Boxes of SB 10's", components: [{ ...CAN, qty: 1 }, { ...BOX, qty: 3 }], gifts: [], retail_centavos: 502000, price_centavos: 125500, savings_centavos: 376500 },
   { id: "YE-C", label: "Bundle C", name: "Canister Duo Pack", description: "2 SB Canisters", components: [{ ...CAN, qty: 2 }], gifts: [], retail_centavos: 560000, price_centavos: 140000, savings_centavos: 420000 },
 ];
+const JBUNDLES = [
+  { id: "JAN-A", label: "Bundle A", name: "Barley 10's Stock-Up Pack", description: "6 Boxes of SB 10's", components: [{ ...BOX, qty: 6 }], gifts: [GIFTS.shaker], retail_centavos: 444000, price_centavos: 177600, savings_centavos: 266400 },
+  { id: "JAN-B", label: "Bundle B", name: "Barley Combo Pack", description: "1 SB Canister + 3 Boxes of SB 10's", components: [{ ...CAN, qty: 1 }, { ...BOX, qty: 3 }], gifts: [GIFTS.shaker], retail_centavos: 502000, price_centavos: 200800, savings_centavos: 301200 },
+  { id: "JAN-C", label: "Bundle C", name: "Canister Duo Pack", description: "2 SB Canisters", components: [{ ...CAN, qty: 2 }], gifts: [GIFTS.shaker], retail_centavos: 560000, price_centavos: 224000, savings_centavos: 336000 },
+];
 /* Year-End bundles no longer sold (ClickUp z8uq9mywgv): not listed; quote and place refuse them. Old orders keep their lines. */
 const REPLACED = new Set(["YE-A", "YE-B"]);
 const json = (res, status, body) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
@@ -56,8 +65,10 @@ http.createServer(async (req, res) => {
     if (url.searchParams.get("phase")) phase = url.searchParams.get("phase");
     if (url.searchParams.get("xmas")) xphase = url.searchParams.get("xmas");
     if (url.searchParams.get("ye")) yphase = url.searchParams.get("ye");
+    if (url.searchParams.get("jan")) jphase = url.searchParams.get("jan");
+    if (url.searchParams.has("earlier")) earlier = url.searchParams.get("earlier");
     soldOut = new Set((url.searchParams.get("soldout") || "").split(",").filter(Boolean));
-    return json(res, 200, { phase, xmas: xphase, ye: yphase, soldOut: [...soldOut] });
+    return json(res, 200, { phase, xmas: xphase, ye: yphase, jan: jphase, soldOut: [...soldOut], earlier });
   }
   if (url.pathname === "/__mock/last") return json(res, 200, last);
   if (req.headers.authorization !== `Bearer ${SECRET}`) return json(res, 401, {});
@@ -77,33 +88,36 @@ http.createServer(async (req, res) => {
   if (route === "member/notices") return json(res, 200, { notices: [] });
   const xmas = route.startsWith("sale-xmas/");
   const ye = route.startsWith("sale-year-end/");
-  if (!xmas && !ye && !route.startsWith("sale-1212/")) return json(res, 404, {});
-  const slug = ye ? "sale-year-end" : xmas ? "sale-xmas" : "sale-1212";
-  const ph = ye ? yphase : xmas ? xphase : phase;
-  const BUN = ye ? YBUNDLES : xmas ? XBUNDLES : BUNDLES;
-  const orderId = ye ? "ord_ye1" : "ord_mock1", orderNo = ye ? "YE-0001" : xmas ? "XM-0001" : "S12-0001";
+  const jan = route.startsWith("sale-january/");
+  if (!xmas && !ye && !jan && !route.startsWith("sale-1212/")) return json(res, 404, {});
+  const slug = jan ? "sale-january" : ye ? "sale-year-end" : xmas ? "sale-xmas" : "sale-1212";
+  const ph = jan ? jphase : ye ? yphase : xmas ? xphase : phase;
+  const BUN = jan ? JBUNDLES : ye ? YBUNDLES : xmas ? XBUNDLES : BUNDLES;
+  const orderId = jan ? "ord_jan1" : ye ? "ord_ye1" : "ord_mock1", orderNo = jan ? "JAN-0001" : ye ? "YE-0001" : xmas ? "XM-0001" : "S12-0001";
   const reason = who(body.token || "");
-  const nowIso = ye ? (ph === "before" ? "2026-12-25T20:00:00+08:00" : ph === "after" ? "2027-01-01T09:00:00+08:00" : "2026-12-27T10:00:00+08:00") : xmas ? (ph === "before" ? "2026-12-15T08:00:00+08:00" : ph === "after" ? "2026-12-27T09:00:00+08:00" : "2026-12-20T10:00:00+08:00") : (ph === "before" ? "2026-12-10T08:00:00Z" : ph === "after" ? "2026-12-16T04:00:00+08:00" : new Date().toISOString());
+  const nowIso = jan ? (ph === "before" ? "2026-12-31T20:00:00+08:00" : ph === "after" ? "2027-02-01T09:00:00+08:00" : "2027-01-05T10:00:00+08:00") : ye ? (ph === "before" ? "2026-12-25T20:00:00+08:00" : ph === "after" ? "2027-01-01T09:00:00+08:00" : "2026-12-27T10:00:00+08:00") : xmas ? (ph === "before" ? "2026-12-15T08:00:00+08:00" : ph === "after" ? "2026-12-27T09:00:00+08:00" : "2026-12-20T10:00:00+08:00") : (ph === "before" ? "2026-12-10T08:00:00Z" : ph === "after" ? "2026-12-16T04:00:00+08:00" : new Date().toISOString());
   const now = new Date(nowIso).toISOString();
   if (route === `${slug}/state`) {
-    const ends = ye ? "2027-01-01T00:00:00+08:00" : xmas ? "2026-12-26T00:00:00+08:00" : "2026-12-16T00:00:00+08:00";
+    const ends = jan ? "2027-02-01T00:00:00+08:00" : ye ? "2027-01-01T00:00:00+08:00" : xmas ? "2026-12-26T00:00:00+08:00" : "2026-12-16T00:00:00+08:00";
     return json(res, 200, {
-      ...(ye ? { campaign: "year_end_2026", title: "Year-End Mega Clearance Sale" } : xmas ? { campaign: "xmas_gift_2026", title: "Christmas Wellness Gift Sale" } : {}),
-      state: ph, starts_at: ye ? "2026-12-26T00:00:00+08:00" : xmas ? "2026-12-16T00:00:00+08:00" : "2026-12-11T00:00:00+08:00", ends_at: ph === "during" && process.env.END_IN_SECONDS ? new Date(Date.now() + Number(process.env.END_IN_SECONDS) * 1000).toISOString() : ends, server_now: now,
+      ...(jan ? { campaign: "january_2027", title: "January Stock-Up Sale" } : ye ? { campaign: "year_end_2026", title: "Year-End Mega Clearance Sale" } : xmas ? { campaign: "xmas_gift_2026", title: "Christmas Wellness Gift Sale" } : {}),
+      state: ph, starts_at: jan ? "2027-01-01T00:00:00+08:00" : ye ? "2026-12-26T00:00:00+08:00" : xmas ? "2026-12-16T00:00:00+08:00" : "2026-12-11T00:00:00+08:00", ends_at: ph === "during" && process.env.END_IN_SECONDS ? new Date(Date.now() + Number(process.env.END_IN_SECONDS) * 1000).toISOString() : ends, server_now: now,
       eligible: reason === null, reason, bundles: BUN.map((b) => ({ ...b, sold_out: soldOut.has(b.id) })), payment_methods: ["xendit"],
     });
   }
   if (route === `${slug}/orders` || route.startsWith(`${slug}/orders/ord_`)) {
     /* Year-End has two orders: one of the new Bundle A and one placed before the change. */
     const old = route.endsWith("/ord_ye0");
-    const lines = ye
+    const lines = jan
+      ? [{ code: "JAN-A-S", name: "Barley 10's Stock-Up Pack (6 Boxes of SB 10's)", quantity: 1, srp_centavos: 444000, line_srp_total_centavos: 444000, line_charged_centavos: 177600 }, { code: "GIFT-SHAKER", name: "FREE Shaker", quantity: 1, srp_centavos: 0, line_srp_total_centavos: 0, line_charged_centavos: 0 }]
+      : ye
       ? [old ? { code: "YE-A", name: "Barley 10's Stock-Up Pack", quantity: 1, srp_centavos: 296000, line_srp_total_centavos: 296000, line_charged_centavos: 74000 }
         : { code: "YE-A6", name: "Barley 10's Stock-Up Pack (6 Boxes of SB 10's)", quantity: 1, srp_centavos: 444000, line_srp_total_centavos: 444000, line_charged_centavos: 111000 }]
       : xmas
       ? [{ code: "XMAS-B", name: "Premium Gift Pack", quantity: 1, srp_centavos: 560000, line_srp_total_centavos: 560000, line_charged_centavos: 224000 }, { code: "GIFT-SHAKER", name: "FREE Shaker", quantity: 1, srp_centavos: 0, line_srp_total_centavos: 0, line_charged_centavos: 0 }, { code: "GIFT-MIXER", name: "FREE Electric Mixer", quantity: 1, srp_centavos: 0, line_srp_total_centavos: 0, line_charged_centavos: 0 }]
       : [{ code: "SALE1212-A", name: "Canister Duo Pack", quantity: 1, srp_centavos: 560000, line_srp_total_centavos: 560000, line_charged_centavos: 168000 }];
-    const total = ye ? (old ? 74000 : 111000) : xmas ? 224000 : 168000;
-    const row = { id: old ? "ord_ye0" : orderId, order_number: old ? "YE-0000" : orderNo, status: "confirmed", payment_status: "paid", payment_state: "verified", subtotal_centavos: total, shipping_charged_centavos: 0, total_centavos: total, created_at: ye ? "2026-12-26T02:00:00Z" : "2026-12-20T02:00:00Z" };
+    const total = jan ? 177600 : ye ? (old ? 74000 : 111000) : xmas ? 224000 : 168000;
+    const row = { id: old ? "ord_ye0" : orderId, order_number: old ? "YE-0000" : orderNo, status: "confirmed", payment_status: "paid", payment_state: "verified", subtotal_centavos: total, shipping_charged_centavos: 0, total_centavos: total, created_at: jan ? "2027-01-05T02:00:00Z" : ye ? "2026-12-26T02:00:00Z" : "2026-12-20T02:00:00Z" };
     if (route === `${slug}/orders`) return json(res, 200, { orders: ye ? [row, { ...row, id: "ord_ye0", order_number: "YE-0000", subtotal_centavos: 74000, total_centavos: 74000, created_at: "2026-12-26T01:00:00Z" }] : [row] });
     return json(res, 200, { ...row, receiver_name: "Juan Dela Cruz", receiver_mobile: "+639171234567", delivery_address: "1 Mabini St, Poblacion, Makati, Metro Manila, 1210", courier: "", tracking_no: "", shipped_on: "", delivered_on: "", cancel_note: "", invoice_url: "", can_pay_again: false, returned: false, lines });
   }
@@ -129,6 +143,6 @@ http.createServer(async (req, res) => {
     }
     return json(res, 200, { lines: out, retail_total_centavos: retail, discount_centavos: retail - price, subtotal_centavos: price, shipping_centavos: 0, total_centavos: price, components_required: req2, fingerprint: "fp_" + price });
   }
-  if (route === `${slug}/orders/place`) { last = body; return json(res, 200, { order_id: orderId, order_number: orderNo, replay: false, invoice_url: "https://checkout.xendit.co/web/mock" }); }
+  if (route === `${slug}/orders/place`) { last = body; if (jan && earlier) return json(res, 200, { order_id: orderId, order_number: orderNo, replay: true, invoice_url: null, earlier }); return json(res, 200, { order_id: orderId, order_number: orderNo, replay: false, invoice_url: "https://checkout.xendit.co/web/mock" }); }
   return json(res, 404, {});
-}).listen(PORT, "127.0.0.1", () => console.log(`mock sale-1212 + sale-xmas + sale-year-end API on http://127.0.0.1:${PORT} (12.12 ${phase}, xmas ${xphase}, year-end ${yphase})`));
+}).listen(PORT, "127.0.0.1", () => console.log(`mock sale-1212 + sale-xmas + sale-year-end + sale-january API on http://127.0.0.1:${PORT} (12.12 ${phase}, xmas ${xphase}, year-end ${yphase}, january ${jphase})`));

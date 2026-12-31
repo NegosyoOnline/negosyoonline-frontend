@@ -576,7 +576,10 @@ test("the cart's line for it stands above the total, only in January", () => {
   const out = section();
   assert.ok(out.indexOf("data-s12-nogift") > 0 && out.indexOf("data-s12-nogift") < out.indexOf('class="s12-drawer-total"'));
   assert.match(out, /<p class="s12-line-desc" data-s12-nogift role="status" hidden><\/p>/);
-  for (const v of [VIEW_1212, VIEW_XMAS, VIEW_YEAR_END]) assert.doesNotMatch(section({}, v), /data-s12-nogift/, v.title);
+  for (const v of [VIEW_1212, VIEW_XMAS, VIEW_YEAR_END]) {
+    assert.doesNotMatch(section({}, v), /data-s12-nogift/, v.title);
+    assert.match(section({}, v), /<footer class="s12-drawer-foot" data-s12-foot>\n    <div class="s12-drawer-total">/, `${v.title}: not even an empty line is added`);
+  }
 });
 
 test("gifts_out: no shaker on any line, the one sentence in cart and checkout above the total, no re-read, and the order goes with that fingerprint", async () => {
@@ -614,6 +617,30 @@ for (const [title, left] of [["some shakers left", FIRST], ["none left", offer(N
     assert.equal(p.placed[1]!.get("fingerprint"), "fp_ns_177600"); assert.deepEqual(p.assigned, [PLACED.invoice_url]);
   });
 }
+
+const FAILED: Reply = { status: 503, body: { error: { code: "unavailable", message: "Please try again shortly." } } };
+for (const [title, failed] of [["a 503", FAILED], ["a network failure", LOST]] as const) {
+  test(`a shaker-only refusal, then ${title} on the new quote: nothing can be placed, and the next good quote shows only the shaker sentence`, async () => {
+    const p = await order({ quote: [ONE, failed, quoteOut(FIRST)], place: [PRICES_CHANGED, OK], state: [STATE(FIRST)] });
+    await p.send();
+    assert.doesNotMatch(p.said(), /changed/); assert.equal(p.proceed.disabled, true);
+    await p.send(); assert.equal(p.placed.length, 1, "no order while it waits");
+    p.get("[data-s12-open]").fire("click"); await p.settle();
+    assert.equal(p.said(), ""); assert.equal(notice(p), NO_SHAKER); assert.equal(p.proceed.disabled, false);
+    p.proceed.fire("click"); await p.send();
+    assert.equal(p.placed[1]!.get("fingerprint"), "fp_ns_177600"); assert.deepEqual(p.assigned, [PLACED.invoice_url]);
+  });
+}
+
+test("a real price difference after a failed quote still shows the review line; no order can be placed while it waits", async () => {
+  const later = offer(LATER, [SHAKER]);
+  const p = await order({ quote: [ONE, FAILED, quoteOut(later)], place: [PRICES_CHANGED], state: [STATE(later)] });
+  await p.send();
+  assert.equal(p.proceed.disabled, true);
+  await p.send(); assert.equal(p.placed.length, 1);
+  p.get("[data-s12-open]").fire("click"); await p.settle();
+  assert.equal(p.said(), PRICE_LINE); assert.equal(notice(p), NO_SHAKER); assert.equal(p.get("[data-s12-total]").textContent, "₱1,332");
+});
 
 test("prices_changed with a real price difference and no shakers left: the price line as today, with the sentence", async () => {
   const p = await order({ quote: [ONE, quoteOut(offer(LATER, []))], place: [PRICES_CHANGED], state: [STATE(offer(LATER, [SHAKER]))] });

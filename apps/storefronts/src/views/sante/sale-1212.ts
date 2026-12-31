@@ -335,8 +335,8 @@ function drawer(idem: string, v: CampaignView): Markup {
     <section class="s12-placed" data-s12-placed hidden aria-live="polite"><h3>Your order is placed. Taking you to payment…</h3><p>Order <strong data-s12-placed-no></strong></p><p><a class="s12-link" data-s12-placed-link href="${PURCHASES_PATH}">Continue to payment</a></p></section>
   </div>
   <footer class="s12-drawer-foot" data-s12-foot>
-    ${v.live ? html`<p class="s12-line-desc" data-s12-nogift role="status" hidden></p>` : ""}
-    <div class="s12-drawer-total"><span>Total to pay</span><strong data-s12-total></strong></div>
+    ${v.live ? html`<p class="s12-line-desc" data-s12-nogift role="status" hidden></p>
+    ` : ""}<div class="s12-drawer-total"><span>Total to pay</span><strong data-s12-total></strong></div>
     <p class="s12-yousave" data-s12-save></p>
     <p class="s12-err" data-s12-msg role="alert" hidden></p>
     <button type="button" class="s12-proceed" data-s12-proceed><span>PROCEED TO CHECKOUT</span></button>

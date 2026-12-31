@@ -273,7 +273,7 @@
       }
       misses = 0;
       var priced = r.ok && r.data && typeof r.data.total_centavos === "number";
-      if (held) { review = priced && out && charged(r.data) === charged(held.sent) ? "" : held.line; held = null; }
+      if (held && priced) { review = out && charged(r.data) === charged(held.sent) ? "" : held.line; held = null; } /* a failed quote leaves it waiting */
       if (priced) { giftsOut = out; quote = r.data; quoteKey = key; say(""); render(); return quote; }
       var e = errOf(r);
       if (e.code === "bundle_updated") { refuse(e); return null; }

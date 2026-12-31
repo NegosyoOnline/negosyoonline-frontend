@@ -371,7 +371,7 @@ export function landingSeo(c: PackCtx, host: string, pack: { price_centavos: num
     host, path: LANDING_PATH, title: `Membership Pack | ${c.store_name}`, description: landingDescription(c), storeName: c.store_name,
     ...(c.brand === "twc" ? { brand: TWC_BRAND } : {}),
     ...(c.canister ? { share: { file: CANISTER_SHARE_IMAGE, alt: `Santé Lifetime Membership: ${CANISTER_PACK}` } } : {}), // a TWC site's landing page carries the TWC icons, never the Santé fallback (ClickUp z8uq9m92fv)
-    jsonLd: [organizationLd(host, c.store_name), productLd(host, pack, c.canister ? "img/upgrade-package-b-960.webp" : undefined)],
+    jsonLd: [organizationLd(host, c.store_name), productLd(host, pack, c.canister ? "img/sante-canister-shaker-960.webp" : undefined)],
   });
 }
 

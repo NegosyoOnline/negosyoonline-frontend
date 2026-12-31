@@ -368,7 +368,7 @@ function offerContent(c: PackCtx, pack: Pack, search: string): Markup {
       <article class="us-pkg" data-package="regular">
         <h3 class="us-pkg-tag">Membership Package</h3>
         <div class="us-pkg-body">
-          <div class="us-pkg-pic${canister ? "" : " us-pkg-pic-boxes"}">${canister ? canisterImage("", "(min-width: 48rem) 15rem, 45vw", CANISTER_ALT, html` loading="lazy" decoding="async"`) : boxesImage("(min-width: 48rem) 15rem, 45vw", html` loading="lazy" decoding="async"`)}</div>
+          <div class="us-pkg-pic ${canister ? "us-pkg-pic-pair" : "us-pkg-pic-boxes"}">${canister ? canisterImage("", "(min-width: 48rem) 15rem, 45vw", CANISTER_ALT, html` loading="lazy" decoding="async"`) : boxesImage("(min-width: 48rem) 15rem, 45vw", html` loading="lazy" decoding="async"`)}</div>
           <div class="us-pkg-info">
             <p class="us-pkg-what">${canister ? "1 Canister of Santé Barley with Stevia (200g) + FREE Shaker" : "2 Boxes of Santé Barley 10's with Stevia (20 sachets)"}</p>
             ${retail !== null ? html`<p class="us-retail">Retail Value: <s>${pesosWhole(retail)}</s></p>` : html``}

@@ -43,6 +43,9 @@ const DECEMBER: Pack = {
 /* Words and pictures that belong to the 2-box pack or to December's offer. */
 const TWO_BOX = /2 [Bb]oxes|2-box|Two boxes|20 [Ss]achets|per [Bb]ox|bundle-1\.webp|hero-nz-clean|order-summary-pack|upgrade-sale-share|sante-share|live4more-share|sante-membership-hero|₱1,388|DEC 1|December 31|OFFER ENDS|data-us-ends/;
 
+/* The Upgrade page's profit comparison shows one canister on its own, as a product to resell, not as the package. */
+const packOnly = (page: string) => page.replace(/<span class="us-pc-img">.*?<\/span>/g, "");
+
 const landing = (pack: Pack) => {
   const c = packContext(SITE, pack, NOW);
   return landingDocument(c).value + landingSeo(c, "www.santetest.com", pack).value + landingSeo(c, "www.live4moreonline.store", pack).value;
@@ -84,7 +87,8 @@ test("with \"canister_shaker\" every page shows the canister and shaker, and not
   }
   for (const page of [landing(CANISTER), checkout(CANISTER), upgrade(CANISTER)]) {
     assert.match(page, /Best before July 2027/);
-    assert.match(page, /upgrade-package-b-640\.webp/);
+    assert.match(page, /sante-canister-shaker-640\.webp/);
+    assert.doesNotMatch(packOnly(page), /upgrade-package-b/);
     assert.match(page, /[Ww]hile [Ss]upplies [Ll]ast/);
   }
 });
@@ -105,14 +109,16 @@ test("the Upgrade page: the sale's two packages in December, one offer card once
   assert.match(upgrade(OLD), /data-us-state="ended"/);
 });
 
-test("the Upgrade page's 2-box photograph is not enlarged out of its column; the canister and December pictures are as they were", () => {
+test("the Upgrade page's 2-box photograph is not enlarged out of its column; the canister and shaker are not enlarged either, December's are as they were", () => {
   assert.match(upgrade(BOXES), /<div class="us-pkg-pic us-pkg-pic-boxes"><img [^>]*order-summary-pack/);
-  assert.match(upgrade(CANISTER), /<div class="us-pkg-pic"><img [^>]*upgrade-package-b/);
+  assert.match(upgrade(CANISTER), /<div class="us-pkg-pic us-pkg-pic-pair"><img [^>]*sante-canister-shaker/);
   assert.doesNotMatch(upgrade(CANISTER) + upgrade(DECEMBER), /us-pkg-pic-boxes/);
+  assert.doesNotMatch(upgrade(BOXES) + upgrade(DECEMBER), /us-pkg-pic-pair/);
   const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "upgrade-sale.css"), "utf8");
   const enlarge = css.indexOf(".us-pkg-pic:not(.us-pkg-pic-a) img { transform: scale(1.2);");
   const reset = css.indexOf(".us-pkg-pic.us-pkg-pic-boxes img { transform: none; }");
   assert.ok(enlarge > 0 && reset > enlarge, "the reset has the same weight as the enlarging rule and comes after it");
+  assert.ok(css.indexOf(".us-pkg-pic.us-pkg-pic-pair img { transform: none; }") > enlarge);
   assert.equal(css.split("scale(1.2)").length, 2, "no other rule enlarges the picture");
 });
 
@@ -124,7 +130,7 @@ test("an order keeps its own contents on the onboarding summary, whatever is on 
   const can = saleOf(state(CAN_ITEM, "canister_shaker"))!;
   assert.equal(can.item, CAN_ITEM);
   const card = paidSummary(packContext(SITE, BOXES, NOW), "", can).value;
-  assert.match(card, /upgrade-package-b-640/);
+  assert.match(card, /sante-canister-shaker-640/);
   assert.match(card, /Best before July 2027/);
   assert.doesNotMatch(card, TWO_BOX);
   assert.match(paidSummary(packContext(SITE, CANISTER, NOW), "", saleOf(state(BOXES_ITEM))).value, /order-summary-pack/);
@@ -136,6 +142,42 @@ test("the Home's short quantity and a link order read the canister", () => {
   assert.equal(quantityOf(card(BOXES_ITEM)), "2 boxes, 20 sachets");
   const rows = parseLinkPage({ rows: [{ id: "1", number: "A", total: 148800, package: "regular", contents: "canister_shaker" }, { id: "2", number: "B", total: 148800, package: "regular" }] })!.rows;
   assert.deepEqual(rows.map((r) => r.contents), ["canister_shaker", undefined]);
+});
+
+/* ---- the picture: the canister pack shows the real shaker beside the canister, the 2-box pack never ---- */
+
+const PAIR = /sante-canister-shaker-(640|960)\.webp/;
+const PAIR_ALT = "A 200g canister of Santé Barley Powder with Stevia and a Santé Barley shaker";
+/** Every picture of the pack a buyer can be shown, as each page draws it. */
+const views = (pack: Pack, contents: string) => {
+  const c = packContext(SITE, pack, NOW);
+  const item = contents === "boxes" ? BOXES_ITEM : CAN_ITEM;
+  const state = parseOnboardingState({ step: "address", order_number: "SMP-1", package: "regular", item, price_centavos: 148800, contents })!;
+  return { landing: landingDocument(c).value, seo: landingSeo(c, "www.santetest.com", pack).value, upgrade: upgrade(pack), checkout: checkout(pack), summary: paidSummary(c, "", saleOf(state)).value };
+};
+const images = (html: string) => [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+
+test("every canister view shows the canister and shaker together, in the picture and in its words", () => {
+  const can = views(CANISTER, "canister_shaker");
+  for (const [name, page, count] of [["landing", can.landing, 3], ["upgrade", can.upgrade, 2], ["checkout", can.checkout, 1], ["summary", can.summary, 1]] as const) {
+    const shown = images(page).filter((tag) => PAIR.test(tag));
+    assert.equal(shown.length, count, name);
+    for (const tag of shown) assert.ok(tag.includes(`alt="${PAIR_ALT}"`) || tag.includes('alt=""'), tag);
+    assert.doesNotMatch(packOnly(page), /upgrade-package-b/, name);
+  }
+  assert.match(can.seo, /"image":[^}]*sante-canister-shaker-960\.webp/);
+});
+
+test("no 2-box view has the canister and shaker picture or says shaker", () => {
+  for (const pack of [BOXES, OLD]) {
+    for (const [name, page] of Object.entries(views(pack, "boxes"))) assert.doesNotMatch(page, /sante-canister-shaker|[Ss]haker/, name);
+  }
+});
+
+test("December's Package B card keeps the plain canister picture", () => {
+  const sale = upgradeSaleContent(packContext(SITE, DECEMBER, NOW), DECEMBER, NOW).value;
+  assert.match(sale, /upgrade-package-b-960\.webp/);
+  assert.doesNotMatch(sale, /sante-canister-shaker|[Ss]haker/);
 });
 
 /* ---- the checkout ---- */
@@ -229,6 +271,7 @@ for (const [name, post, replies] of REDRAWS) {
       assert.ok(phone(page).includes(NOTICE[current]), "the notice");
       assert.ok(phone(page).includes(YOURS[current]), "the pack in words outside the desktop summary");
       assert.ok(!phone(page).includes(YOURS[shown]));
+      assert.equal(/sante-canister-shaker/.test(page), current === "canister_shaker", "the order summary's picture");
       const hidden = hiddenContents(page);
       assert.ok(hidden.length > 0 && hidden.every((v) => v === current), `hidden: ${hidden}`);
       assert.ok(page.includes('name="funnel" value="upgrade_sale"'));

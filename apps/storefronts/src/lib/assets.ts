@@ -65,8 +65,8 @@ const VERSIONS: Record<string, string> = {
   "js/sante-toast.js": "1d48dd1e", // this storefront's own file: window.NOToast(title, sub, kind), the dash toast in Santé green
   "css/pic-detail.css": "f1e5ff48", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "js/pic-detail.js": "4d3e4444", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
-  "css/pack-offer.css": "243f2c38", // this storefront's own file: the canister offer in the Membership Pack hero (ClickUp z8uq9mywgt)
-  "css/upgrade-sale.css": "8f78b4d8", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "css/pack-offer.css": "5111bd11", // this storefront's own file: the canister offer in the Membership Pack hero (ClickUp z8uq9mywgt)
+  "css/upgrade-sale.css": "3e3d1b5a", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
   "js/upgrade-sale.js": "f8d430b7", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/sante-membership-hero-960.webp": "0c5a6f41", // Coach Ed's supplied hero photograph, converted to WebP, trimmed of white margin only (ClickUp z8uq9mnkt3, light redesign)
   "img/sante-membership-hero-1536.webp": "2a88fb27", // Coach Ed's supplied hero photograph, converted to WebP, trimmed of white margin only (ClickUp z8uq9mnkt3, light redesign)
@@ -75,6 +75,8 @@ const VERSIONS: Record<string, string> = {
   "img/upgrade-package-b-640.webp": "e5519e39", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/sante-canister-share-1200x630.jpg": "cdbee545", // the canister product shot centred on white, the share image while the canister pack is on offer (ClickUp z8uq9mywgt)
   "img/upgrade-package-b-960.webp": "1addaa8b", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "img/sante-canister-shaker-640.webp": "cc8881b8", // the canister product shot and the real shaker photo side by side: the January canister pack (ClickUp z8uq9mywgt)
+  "img/sante-canister-shaker-960.webp": "c717e9f0", // the canister product shot and the real shaker photo side by side: the January canister pack (ClickUp z8uq9mywgt)
   "css/pack-home.css": "b9c80a11",
   "css/pack-storefront.css": "808c9f45",
   "js/pack-home.js": "db367a6b",

@@ -34,7 +34,7 @@ const section = (over: Record<string, unknown> = {}) => saleSection(state(over),
 
 test("the campaign: its slug, paths and view; newest first", () => {
   assert.deepEqual(CAMPAIGN_YEAR_END, { key: "yearend", slug: "sale-year-end", api: "/dashboard/sale-year-end/api", returnPath: "/dashboard/sale-year-end/return/", ordersPath: "/dashboard/sale-year-end/orders/" });
-  assert.equal(CAMPAIGNS[0], CAMPAIGN_YEAR_END); assert.equal(viewOf(CAMPAIGN_YEAR_END), VIEW_YEAR_END); assert.equal(viewOf(CAMPAIGN_XMAS), VIEW_XMAS);
+  assert.equal(CAMPAIGNS[1], CAMPAIGN_YEAR_END); assert.equal(viewOf(CAMPAIGN_YEAR_END), VIEW_YEAR_END); assert.equal(viewOf(CAMPAIGN_XMAS), VIEW_XMAS);
 });
 
 test("during: hero, panel copy, countdown to the end of December 31, reveal CTA; 75% OFF, no gifts, no older campaign words", () => {

@@ -54,6 +54,27 @@
     if (d.indexOf("63") === 0) d = d.slice(2); else if (d.indexOf("0") === 0) d = d.slice(1);
     return /^9\d{9}$/.test(d) ? "+63" + d : "";
   }
+  /* The percent off every bundle shares, or 0 (mirrors salePercent in src/lib/sale-1212.ts). */
+  function salePercent(bundles) {
+    var all = bundles.map(function (b) { return b.retail_centavos > 0 ? Math.round(b.savings_centavos / b.retail_centavos * 100) : 0; });
+    return all.length && all.every(function (p) { return p === all[0]; }) ? all[0] : 0;
+  }
+  function giftSig(gifts) { return (Array.isArray(gifts) ? gifts : []).map(function (g) { return g.code + ":" + g.name + ":" + g.qty; }).sort().join("|"); }
+  /* How the server's quote differs from the bundles the page shows: "gifts" (what comes with a bundle), "price", or "". */
+  function quoteDiff(bundles, lines) {
+    var found = "";
+    (Array.isArray(lines) ? lines : []).forEach(function (l) {
+      var b = bundleOf(bundles, l.id);
+      if (!b) return;
+      if (Array.isArray(l.gifts) && giftSig(l.gifts) !== giftSig(b.gifts)) found = "gifts";
+      else if (!found && typeof l.unit_price_centavos === "number" && l.unit_price_centavos !== b.price_centavos) found = "price";
+    });
+    return found;
+  }
+  /* A bundle's best-before lines, one for each product in it (mirrors bestBeforeLines in src/views/sante/sale-1212.ts). */
+  function bestBefore(b, dates) {
+    return (b.components || []).reduce(function (out, c) { if (dates && Object.prototype.hasOwnProperty.call(dates, c.code)) out.push(dates[c.code]); return out; }, []);
+  }
   window.NOSale1212 = { giftText: giftText, peso: peso, cartTotals: cartTotals, countdownParts: countdownParts, readCart: readCart, mobileOf: mobileOf };
 
   if (typeof document === "undefined") return;
@@ -74,6 +95,7 @@
     cart = readCart(raw, D.bundles, MAX);
     if (lostLine(raw, D.bundles)) updated = "A bundle in your cart has been updated. Please add the new bundle to your cart.";
   } catch (e) { cart = []; }
+  var review = "", redrawing = false, misses = 0; /* a live campaign: the line asking to review, whether the page is being redrawn, quotes in a row that still differ */
   var quote = null, quoteKey = "", pending = false, seq = 0, timer = null, busy = false, drawerOpen = false, lastFocus = null, locked = {};
 
   function q(sel, root) { return (root || document).querySelector(sel); }
@@ -91,7 +113,7 @@
     cart.sort(function (a, b) { return D.bundles.indexOf(bundleOf(D.bundles, a.id)) - D.bundles.indexOf(bundleOf(D.bundles, b.id)); });
     changed(); save(); invalidate(); render();
   }
-  function changed() { updated = ""; refused = ""; }
+  function changed() { updated = ""; refused = ""; review = ""; }
   function count() { return cart.reduce(function (n, l) { return n + l.qty; }, 0); }
   function cartKey() { return JSON.stringify(cart); }
 
@@ -135,6 +157,7 @@
     if (photo) { var im = el("img"); im.src = photo; im.alt = ""; im.width = 60; im.height = 40; pic.appendChild(im); }
     li.appendChild(pic);
     var info = el("div"); info.appendChild(el("div", "s12-line-name", b.name)); info.appendChild(el("div", "s12-line-desc", b.description));
+    bestBefore(b, D.bestBefore).forEach(function (t) { info.appendChild(el("div", "s12-line-bb", t)); });
     var gt = giftText(b.gifts); if (gt) info.appendChild(el("div", "s12-line-gift", gt));
     info.appendChild(el("div", "s12-line-unit", peso(b.price_centavos)));
     li.appendChild(info);
@@ -162,6 +185,7 @@
     cart.forEach(function (l) { lines.appendChild(lineNode(l)); });
     show(q("[data-s12-empty]"), empty); show(q("[data-s12-sum]"), !empty);
     set("[data-s12-retail]", peso(f.retail)); set("[data-s12-discount]", "-" + peso(f.discount)); set("[data-s12-total]", peso(f.total)); set("[data-s12-co-total]", peso(f.total)); set("[data-s12-co-items]", n + (n === 1 ? " bundle" : " bundles"));
+    renderReview();
     var save = q("[data-s12-save]"); save.textContent = !empty && f.discount > 0 ? "YOU SAVE " + peso(f.discount) + "!" : "";
     var blocked = !D.eligible;
     var needsQuote = D.eligible && phase === "during";
@@ -169,16 +193,34 @@
     if (blocked && !empty) say("This promotion is exclusive to eligible Santé members and distributors.");
     else if (phase !== "during" && !empty) say(phase === "before" ? "The sale has not started yet." : (D.ended || "The 12.12 Mega Sale has ended."));
   }
+  /* What is being paid for, above the pay button (only a campaign with best-before dates has the holder). */
+  function renderReview() {
+    var box = D.bestBefore && q("[data-s12-review]");
+    if (!box) return;
+    clear(box);
+    cart.forEach(function (l) {
+      var b = bundleOf(D.bundles, l.id), item = el("div", "s12-review-line");
+      item.appendChild(el("div", "s12-line-name", l.qty + " x " + b.name));
+      item.appendChild(el("div", "s12-line-desc", b.description));
+      bestBefore(b, D.bestBefore).forEach(function (t) { item.appendChild(el("div", "s12-line-bb", t)); });
+      var gt = giftText(b.gifts.map(function (g) { return { name: g.name, qty: g.qty * l.qty }; }));
+      if (gt) item.appendChild(el("div", "s12-line-gift", gt));
+      box.appendChild(item);
+    });
+    var total = el("div", "s12-review-total");
+    total.appendChild(el("span", "", "Total to pay")); total.appendChild(el("strong", "", peso(figures().total)));
+    box.appendChild(total);
+  }
   function say(text) {
     said = text || "";
     if (!msg) return;
-    var all = [updated, refused, said].filter(Boolean).join(" "); msg.textContent = all; msg.hidden = !all;
+    var all = [updated, refused, review, said].filter(Boolean).join(" "); msg.textContent = all; msg.hidden = !all;
   }
   /* 409 bundle_updated, from the quote or the placement: the server's words stay in the cart and nothing is asked again until the buyer changes it. Its bundles are not sold out. */
   function refuse(e) { refused = e.message || "This bundle has been updated. Refresh the page to see the new bundle."; updated = ""; quote = null; quoteKey = ""; say(""); render(); }
 
   /* ---- the quote: the server's figures and the fingerprint the order is placed with ---- */
-  function invalidate() { quote = null; quoteKey = ""; say(""); if (timer) clearTimeout(timer); if (refused || !cart.length || !D.eligible || phase !== "during") return; pending = true; var mine = ++seq; timer = setTimeout(function () { requote(mine); }, 250); }
+  function invalidate() { quote = null; quoteKey = ""; say(""); if (timer) clearTimeout(timer); if (redrawing || refused || !cart.length || !D.eligible || phase !== "during") return; pending = true; var mine = ++seq; timer = setTimeout(function () { requote(mine); }, 250); }
   /* The server names the bundles that ran out (error.fields.bundles): they show Sold Out from now on, without a reload. */
   function markSoldOut(e) {
     var ids = e && e.fields && e.fields.bundles; if (!(ids instanceof Array)) return;
@@ -195,6 +237,14 @@
       if (mine !== undefined && mine !== seq) return null;
       pending = false;
       if (r.status === 401) { window.location.assign("/"); return null; }
+      var diff = D.live && r.ok && r.data ? quoteDiff(D.bundles, r.data.lines) : "";
+      if (diff) {
+        /* never held as a quote: an order can only be placed with figures the page has shown */
+        if (++misses > 2) { say("We could not price your cart. Please refresh the page."); render(); return null; }
+        redraw(diff);
+        return null;
+      }
+      misses = 0;
       if (r.ok && r.data && typeof r.data.total_centavos === "number") { quote = r.data; quoteKey = key; say(""); render(); return quote; }
       var e = errOf(r);
       if (e.code === "bundle_updated") { refuse(e); return null; }
@@ -202,6 +252,52 @@
       say(e.message || (e.code === "sold_out" ? "Some bundles are no longer available in the quantity you chose." : "We could not price your cart. Please try again.")); render();
       return null;
     });
+  }
+  /* ---- a live campaign: the server's answer differs from the page. Read state/ again, redraw the cards, the percent and the cart, and ask for a review before anything can be paid. ---- */
+  function redraw(why) {
+    if (redrawing) return;
+    redrawing = true; quote = null; quoteKey = ""; seq++; if (timer) clearTimeout(timer);
+    view("cart"); render();
+    post("/state", {}).then(function (r) {
+      if (r.status === 401) { window.location.assign("/"); return; }
+      var fresh = r.ok && r.data && r.data.state === "during" && r.data.bundles instanceof Array ? r.data.bundles : null;
+      var stale = !fresh || D.bundles.some(function (b) { var n = bundleOf(fresh, b.id); return !n || typeof n.price_centavos !== "number" || (b.sold_out && !n.sold_out); });
+      if (stale) { window.location.reload(); return; } /* the server draws the whole page again; the cart is kept */
+      var gifts = why === "gifts", out = [];
+      D.bundles.forEach(function (b) {
+        var n = bundleOf(fresh, b.id);
+        if (giftSig(n.gifts) !== giftSig(b.gifts)) gifts = true;
+        b.price_centavos = n.price_centavos; b.retail_centavos = n.retail_centavos; b.savings_centavos = n.savings_centavos;
+        b.gifts = n.gifts instanceof Array ? n.gifts : [];
+        if (n.sold_out) out.push(b.id);
+      });
+      markSoldOut({ fields: { bundles: out } });
+      redrawCards();
+      review = gifts ? "This bundle has changed. Please check what is included and your total before paying." : "Prices have changed. Please review your new total before paying.";
+      redrawing = false;
+      invalidate(); render();
+    });
+  }
+  function redrawCards() {
+    D.bundles.forEach(function (b) {
+      function at(part) { return q("[data-s12-" + part + '="' + b.id + '"]'); }
+      var n = at("srp"); if (n) { n.textContent = peso(b.retail_centavos); n.setAttribute("aria-label", "Retail value " + peso(b.retail_centavos)); }
+      n = at("price"); if (n) n.textContent = peso(b.price_centavos);
+      n = at("off"); if (n) n.textContent = "SAVE " + peso(b.savings_centavos);
+      var pct = salePercent([b]);
+      n = at("badge"); if (n) { n.hidden = !pct; n.setAttribute("aria-label", pct + " percent off"); var t = q("b", n); if (t) t.textContent = pct + "%"; }
+      var words = giftText(b.gifts);
+      n = at("gift"); if (n) n.hidden = !words;
+      n = at("gift-text"); if (n) n.textContent = words;
+    });
+    var p = salePercent(D.bundles);
+    function live(t) { return p ? t[0].split("{p}").join(String(p)) : t[1]; }
+    set('[data-s12-live="discount"]', live(D.live.discount));
+    set('[data-s12-live="trust"]', live(D.live.trust));
+    set('[data-s12-live="pct"]', p ? p + "%" : "");
+    show(q("[data-s12-hero-pct]"), !!p);
+    var img = q(".s12-hero-img"); if (img) img.setAttribute("alt", live(D.live.alt));
+    set("#s12-h", live(D.live.heading));
   }
   function post(path, body) {
     var opts = { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" } };
@@ -329,6 +425,7 @@
       if (e.code === "bundle_updated") { view("cart"); refuse(e); return; }
       markSoldOut(e);
       Object.keys(fields).forEach(function (k) { var v = fields[k]; errFor(k, v instanceof Array ? v.join(" ") : String(v)); shown++; });
+      if (e.code === "prices_changed" && D.live) { redraw("price"); return; }
       if (e.code === "prices_changed") { formError(e.message || "The prices changed. Please review your order and try again."); requote(); view("cart"); return; }
       if (e.code === "sold_out" || e.code === "sale_ended" || e.code === "not_eligible" || e.code === "sale_not_started") { say(e.message || "This order can no longer be placed."); view("cart"); invalidate(); return; }
       if (!shown) formError(e.message || (r.status === 0 ? "We could not reach the server. Please check your connection and try again." : "We could not place your order. Please try again."));

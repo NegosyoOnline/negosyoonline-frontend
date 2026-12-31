@@ -260,7 +260,7 @@
     view("cart"); render();
     post("/state", {}).then(function (r) {
       if (r.status === 401) { window.location.assign("/"); return; }
-      var fresh = r.ok && r.data && r.data.state === "during" && r.data.bundles instanceof Array ? r.data.bundles : null;
+      var fresh = r.ok && r.data && r.data.state === "during" && Array.isArray(r.data.bundles) ? r.data.bundles : null;
       var stale = !fresh || D.bundles.some(function (b) { var n = bundleOf(fresh, b.id); return !n || typeof n.price_centavos !== "number" || (b.sold_out && !n.sold_out); });
       if (stale) { window.location.reload(); return; } /* the server draws the whole page again; the cart is kept */
       var gifts = why === "gifts", out = [];
@@ -268,7 +268,7 @@
         var n = bundleOf(fresh, b.id);
         if (giftSig(n.gifts) !== giftSig(b.gifts)) gifts = true;
         b.price_centavos = n.price_centavos; b.retail_centavos = n.retail_centavos; b.savings_centavos = n.savings_centavos;
-        b.gifts = n.gifts instanceof Array ? n.gifts : [];
+        b.gifts = Array.isArray(n.gifts) ? n.gifts : [];
         if (n.sold_out) out.push(b.id);
       });
       markSoldOut({ fields: { bundles: out } });

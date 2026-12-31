@@ -66,7 +66,7 @@ const VERSIONS: Record<string, string> = {
   "css/pic-detail.css": "f1e5ff48", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "js/pic-detail.js": "4d3e4444", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "css/pack-offer.css": "243f2c38", // this storefront's own file: the canister offer in the Membership Pack hero (ClickUp z8uq9mywgt)
-  "css/upgrade-sale.css": "a9391508", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "css/upgrade-sale.css": "8f78b4d8", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
   "js/upgrade-sale.js": "f8d430b7", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/sante-membership-hero-960.webp": "0c5a6f41", // Coach Ed's supplied hero photograph, converted to WebP, trimmed of white margin only (ClickUp z8uq9mnkt3, light redesign)
   "img/sante-membership-hero-1536.webp": "2a88fb27", // Coach Ed's supplied hero photograph, converted to WebP, trimmed of white margin only (ClickUp z8uq9mnkt3, light redesign)

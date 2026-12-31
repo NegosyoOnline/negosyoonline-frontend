@@ -2,6 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { fetchPack, type Pack } from "../src/lib/django.ts";
 import { checkoutGet, checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
 import { parseLinkPage } from "../src/lib/link-orders.ts";
@@ -101,6 +103,17 @@ test("the Upgrade page: the sale's two packages in December, one offer card once
   assert.match(upgrade(BOXES), /2 Boxes of Santé Barley 10&#x27;s|2 Boxes of Santé Barley 10&#39;s/);
   assert.doesNotMatch(upgrade(BOXES), /[Cc]anister of Santé Barley with Stevia \(200g\) \+|[Ss]haker|[Ww]hile supplies last/);
   assert.match(upgrade(OLD), /data-us-state="ended"/);
+});
+
+test("the Upgrade page's 2-box photograph is not enlarged out of its column; the canister and December pictures are as they were", () => {
+  assert.match(upgrade(BOXES), /<div class="us-pkg-pic us-pkg-pic-boxes"><img [^>]*order-summary-pack/);
+  assert.match(upgrade(CANISTER), /<div class="us-pkg-pic"><img [^>]*upgrade-package-b/);
+  assert.doesNotMatch(upgrade(CANISTER) + upgrade(DECEMBER), /us-pkg-pic-boxes/);
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "upgrade-sale.css"), "utf8");
+  const enlarge = css.indexOf(".us-pkg-pic:not(.us-pkg-pic-a) img { transform: scale(1.2);");
+  const reset = css.indexOf(".us-pkg-pic.us-pkg-pic-boxes img { transform: none; }");
+  assert.ok(enlarge > 0 && reset > enlarge, "the reset has the same weight as the enlarging rule and comes after it");
+  assert.equal(css.split("scale(1.2)").length, 2, "no other rule enlarges the picture");
 });
 
 test("an order keeps its own contents on the onboarding summary, whatever is on offer now", () => {

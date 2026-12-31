@@ -35,7 +35,7 @@ const XMAS_KIND: PersonalKind = { headline: "Christmas Wellness Gift Sale order"
 /* The Year-End Mega Clearance Sale's orders (ClickUp z8uq9mykg1): the same cards, with no gifts. */
 const YEAR_END_KIND: PersonalKind = { headline: "Year-End Mega Clearance Sale order", label: "Year-End Mega Clearance Sale", path: CAMPAIGN_YEAR_END.ordersPath, expired: "The payment page expired before payment was made. Place a new order from the Year-End Mega Clearance Sale.", api: CAMPAIGN_YEAR_END.api, sale: true };
 /* The January Stock-Up Sale's orders: the same cards. Not every order has a gift, so the card says gifts are included only when that order's own lines show one. */
-const JANUARY_KIND: PersonalKind = { headline: "January Stock-Up Sale order", label: "January Stock-Up Sale", path: CAMPAIGN_JANUARY.ordersPath, expired: "The payment page expired before payment was made. Place a new order from the January Stock-Up Sale.", note: "Includes your FREE gifts.", noteOnlyWithGift: true, api: CAMPAIGN_JANUARY.api, sale: true };
+const JANUARY_KIND: PersonalKind = { headline: "January Stock-Up Sale order", label: "January Stock-Up Sale", path: CAMPAIGN_JANUARY.ordersPath, expired: "The payment page expired before payment was made. Place a new order from the January Stock-Up Sale.", note: "Includes your FREE Shaker.", noteOnlyWithGift: true, api: CAMPAIGN_JANUARY.api, sale: true };
 const SHOP_KIND: PersonalKind = { headline: "Affiliate Shop order", label: "Affiliate Shop", path: SHOP_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order in the Affiliate Shop.", api: SHOP_API, sale: false };
 
 /** The anchor of the timeline; the old /dashboard/sales/ address redirects to it. */

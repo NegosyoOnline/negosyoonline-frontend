@@ -161,7 +161,7 @@ test("My Purchases: both kinds of line code; gifts are mentioned only when that 
     "sale-january/orders/ord_s": [detail("ord_s", "JAN-A-S", true)], "sale-january/orders/ord_p": [detail("ord_p", "JAN-A", false)] };
   const out = await (await purchasesPage(dashOf(fake(replies), new Request("http://www.santetest.com/dashboard/purchases/")))).text();
   const card = (id: string) => out.slice(out.indexOf(`id="order-${id}"`)).split('data-mp-order="')[1]!.split("</article>")[0]!;
-  assert.match(card("ord_s"), /Includes your FREE gifts\./); assert.match(card("ord_s"), /&times;1 FREE Shaker/);
+  assert.match(card("ord_s"), /Includes your FREE Shaker\./); assert.doesNotMatch(card("ord_s"), /FREE gifts/); assert.match(card("ord_s"), /&times;1 FREE Shaker/);
   assert.doesNotMatch(card("ord_p"), /gift|shaker/i); assert.match(card("ord_p"), /&times;1 Barley 10&#x27;s Stock-Up Pack/);
 });
 

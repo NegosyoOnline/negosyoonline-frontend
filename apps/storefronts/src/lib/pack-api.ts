@@ -262,6 +262,7 @@ export function checkoutPaymentStatus(args: Base & { token: string; order_ref?: 
         via: b.via === "token" || b.via === "ref" ? b.via : "",
         package: typeof b.package === "string" && /^[a-z0-9_]{1,32}$/.test(b.package) ? b.package : "",
         retry_ok: b.retry_ok === true,
+        funnel: funnelOf(b.funnel) ?? "", // the funnel the order came from; "" when not said (an older API)
         paid: b.payment_status === "paid" ? paidInfo(b.paid) : null,
       } : null),
     c,

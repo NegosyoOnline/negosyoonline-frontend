@@ -20,6 +20,7 @@ import { twcBody } from "../src/lib/twc-route.ts";
 import { homeModel } from "../src/views/sante/model.ts";
 import { SITE } from "./site.ts";
 
+const REF = "eyJvIjoicGtvX2FiYzEyMyIsInMiOjF9:1tAbCd:" + "s".repeat(43);
 const env = { apiBase: "http://api.test", secret: randomBytes(24).toString("hex") };
 const NOW = new Date("2027-01-05T00:00:00Z");
 const BOXES_ITEM = "Santé Membership Package · 2 Boxes With Stevia, 20 Sachets";
@@ -193,30 +194,21 @@ test("a step redrawn after the offer changed says so", async () => {
   assert.ok(page.includes(OFFER_CHANGED_LINE));
 });
 
-/* ---- "Try again" on the pay-return page keeps the funnel the checkout came from ---- */
+/* ---- "Try again" on the pay-return page keeps the funnel the order came from: the payment-status answer says it ---- */
 
-const XENDIT = { ...CANISTER, methods: { direct: false, xendit: true } };
-const PAY = ok({ order_number: "SMP-1", replay: false, pay_url: "https://checkout.xendit.co/web/abc" });
-const funnelCookie = async (funnel: string, o: { had?: boolean; pay_method?: string; pack?: Pack } = {}) => {
-  const f = fake({ "checkout/place": [PAY] });
-  const flow = flowOf(f, o.pack ?? XENDIT);
-  if (o.had) flow.request = new Request(URL0, { headers: { cookie: "no_funnel=upgrade_sale" } });
-  const response = await checkoutPost(flow, { ...PLACE, pay_method: o.pay_method ?? "xendit", contents: "canister_shaker", funnel }, null);
-  return response!.headers.getSetCookie().filter((c) => c.startsWith("no_funnel="));
-};
-
-test("an online order from the Upgrade page is remembered for the return page; any other order forgets it", async () => {
-  assert.deepEqual(await funnelCookie("upgrade_sale"), ["no_funnel=upgrade_sale; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax"]);
-  assert.deepEqual(await funnelCookie("pack_page"), [], "nothing to forget: no new cookie");
-  assert.deepEqual(await funnelCookie("pack_page", { had: true }), ["no_funnel=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"]);
-  assert.deepEqual(await funnelCookie("upgrade_sale", { pack: { ...OLD, methods: { direct: false, xendit: true } } }), [], "an older API: as before");
-  assert.deepEqual(await funnelCookie("upgrade_sale", { pay_method: "direct", pack: CANISTER }), [], "a bank transfer has no return page");
-});
-
-test("Try again opens the checkout of the funnel the order came from", async () => {
-  for (const [cookie, want] of [["no_funnel=upgrade_sale", "?funnel=upgrade_sale"], ["", ""], ["no_funnel=nonsense", ""]]) {
-    const f = fake({ "checkout/payment-status": [ok({ payment_status: "expired", via: "token", package: "regular", retry_ok: true, order_number: "SMP-1", pay_url: null })] });
-    const response = await returnPost({ ...flowOf(f, CANISTER), request: new Request(`${URL0}return/`, { headers: cookie ? { cookie } : {} }) }, { action: "again" });
-    assert.equal(response!.headers.get("location"), `/funnel/membership-pack/checkout/${want}`, cookie);
+test("Try again opens the checkout of the funnel the payment status names; a sale package keeps its own address", async () => {
+  const checkout = "/funnel/membership-pack/checkout/";
+  for (const [pkg, funnel, want] of [
+    ["regular", "upgrade_sale", `${checkout}?funnel=upgrade_sale`], ["regular", "pack_page", checkout], ["regular", "", checkout],
+    ["regular", "nonsense", checkout], ["regular", undefined, checkout], ["", "upgrade_sale", `${checkout}?funnel=upgrade_sale`],
+    ["sale_a", "upgrade_sale", `${checkout}?package=sale_a`], ["sale_b", "", `${checkout}?package=sale_b`],
+  ] as const) {
+    for (const via of ["token", "ref"]) {
+      const f = fake({ "checkout/payment-status": [ok({ payment_status: "expired", via, package: pkg, ...(funnel === undefined ? {} : { funnel }), retry_ok: true, order_number: "SMP-1", pay_url: null })] });
+      const ref = via === "ref" ? `?o=${encodeURIComponent(REF)}` : "";
+      const flow = { ...flowOf(f, CANISTER), token: via === "ref" ? "" : "T".repeat(43), request: new Request(`${URL0}return/${ref}`) };
+      const response = await returnPost(flow, { action: "again" });
+      assert.equal(response!.headers.get("location"), want, `${via} ${pkg} ${funnel}`);
+    }
   }
 });

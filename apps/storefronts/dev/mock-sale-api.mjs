@@ -83,6 +83,10 @@ http.createServer(async (req, res) => {
     if (sale && state === "ended") return json(res, 409, { error: { code: "sale_ended", message: "The Upgrade Sale ended on December 31. The Membership Pack is ₱1,488." } });
     return json(res, 200, { order_number: "MOCK-0001", replay: false, pay_url: "" });
   }
+  /* The pay-return page (open /funnel/membership-pack/checkout/return/ after placing): an expired payment of the last order, with its funnel, so "Try again" can be tried. */
+  if (route === "checkout/payment-status") {
+    return json(res, 200, { payment_status: "expired", order_number: "MOCK-0001", pay_url: null, via: "token", package: last.package || "regular", funnel: last.funnel || "", retry_ok: true, paid: null });
+  }
   if (route === "onboarding/state") {
     return json(res, 200, { step: "address", order_number: "MOCK-0001", buyer_first_name: "Juan", package: "regular", price_centavos: 148800,
       item: contents === "canister_shaker" ? CANISTER_ITEM : "Santé Membership Package · 2 Boxes With Stevia, 20 Sachets", contents: contents === "canister_shaker" ? contents : "boxes", payment_method_label: "Bank transfer" });

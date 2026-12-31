@@ -678,9 +678,47 @@ test("exports are POSTs that download, never cached", async () => {
 
 test("the privacy notice marks the contact as to be supplied; robots are turned away", async () => {
   await withApi(async () => {
-    assert.match((await ask("privacy-policy")).text, /Privacy contact: <strong>to be supplied<\/strong>/);
+    const page = (await ask("privacy-policy")).text;
+    assert.match(page, /Privacy contact: <strong>to be supplied<\/strong>/);
+    assert.doesNotMatch(page, /mailto:|Clan Admin/);
     assert.match((await ask("robots.txt")).text, /Disallow: \//);
     assert.match((await ask("favicon.ico")).headers.get("location")!, /^\/assets\/fraternity\/emblem\.webp\?v=/);
+  });
+});
+
+/* The site's own privacy email, as the site lookup answers it. */
+const withContact = (email: string): Override => (name) => (name === "site" ? { status: 200, body: { display_name: "Broadsword Clan", privacy_contact: email } } : undefined);
+/* One section of the notice: from its heading to the end of the section. */
+const sectionOf = (page: string, title: string) => new RegExp(`<h2>${title}</h2>([\\s\\S]*?)</section>`).exec(page)?.[1] ?? "";
+
+test("the privacy notice names the contact from the site's own privacy email, as a mail link", async () => {
+  await withApi(async () => {
+    const contact = sectionOf((await ask("privacy-policy")).text, "Contact");
+    assert.match(contact, /Privacy contact: <strong>Broadsword Clan Admin<\/strong>, <a class="textlink" href="mailto:privacy@example\.test">privacy@example\.test<\/a>/);
+    assert.doesNotMatch(contact, /to be supplied|broadswordclan\.com/);
+  }, { override: withContact("privacy@example.test") });
+});
+
+test("the privacy notice: passwords, network address, the fraternity's own list, who can see it and how long", async () => {
+  await withApi(async () => {
+    const page = (await ask("privacy-policy")).text;
+    const collect = sectionOf(page, "What we collect");
+    assert.match(collect, /mobile number, a password and any note you write\./);
+    assert.match(collect, /your sign-ins and the network address they came from, changes made to your record/);
+    assert.match(collect, /From the fraternity’s own list: the name, batch and any email or mobile it already has for its members, used to check claims\./);
+    assert.match(sectionOf(page, "Your password"), /We never store your password itself, only a scrambled form that cannot be read back\. No administrator can see it\. We will never ask you for it\./);
+    const who = sectionOf(page, "Who can see it");
+    assert.match(who, /<li>Your details are not public and are not sold\.<\/li>/);
+    assert.match(who, /<li>The owner’s full data export includes every member’s email and mobile, also those not shared with members\.<\/li>/);
+    assert.doesNotMatch(page, /Nothing is public/);
+    const kept = sectionOf(page, "How long we keep it");
+    assert.match(kept, /<li>Your record: while you are a member of the portal\.<\/li>/);
+    assert.match(kept, /<li>A claim that is rejected or not answered: 180 days\.<\/li>/);
+    assert.match(kept, /<li>Sign-in records and one-time codes: 30 days after they end\.<\/li>/);
+    /* Not decided, so not said. */
+    assert.doesNotMatch(page, /365 days|replies/i);
+    assert.deepEqual([...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]),
+      ["What we collect", "Your password", "Why we use it", "Who can see it", "How long we keep it", "Cookies", "Your rights", "Contact"]);
   });
 });
 

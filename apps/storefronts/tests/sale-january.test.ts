@@ -198,21 +198,23 @@ function page(replies: Record<string, Reply[]>, saved: Record<string, number> = 
   const store = new Map<string, string>([[view.storageKey, JSON.stringify(saved)]]);
   const timers: ((() => void) | null)[] = [];
   const calls: string[] = [], placed: FormData[] = [];
-  const reloads: number[] = [];
+  const reloads: number[] = [], assigned: string[] = [];
   const document = Object.assign(doc, { querySelector: (s: string) => get(s.replace(/^\[data-s12-view="(\w+)"\]$/, "view:$1")), querySelectorAll: (s: string) => (s === "[data-s12-add]" ? adds : /^\[data-s12-|^#s12-h$/.test(s) ? [get(s)] : []), getElementById: (id: string) => (id === "s12-data" ? data : get("#" + id)), documentElement: doc.createElement("html") });
-  const window = { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } }, sessionStorage: { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => { session.set(k, v); }, removeItem: (k: string) => { session.delete(k); } }, location: { assign: () => {}, reload: () => { reloads.push(1); } } };
+  const window = { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } }, sessionStorage: { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => { session.set(k, v); }, removeItem: (k: string) => { session.delete(k); } }, location: { assign: (to: string) => { assigned.push(to); }, reload: () => { reloads.push(1); } } };
   const fetch = (url: string, init: { body: unknown }) => {
     const kind = url.endsWith("/quote") ? "quote" : url.endsWith("/state") ? "state" : "place";
     calls.push(kind);
     if (kind === "place") placed.push(init.body as FormData);
     const next = replies[kind]?.shift();
     if (!next) throw new Error("unexpected " + url);
+    if (next.status === 0) return Promise.reject(new TypeError("Failed to fetch"));
     return Promise.resolve({ status: next.status, ok: next.status < 400, json: () => Promise.resolve(next.body) });
   };
   vm.runInNewContext(read("public/assets/sante/js/sale-1212.js"), { window, document, fetch, FormData, setTimeout: (f: () => void) => timers.push(f), clearTimeout: (n: number) => { timers[n - 1] = null; }, setInterval: () => 0 });
   const msg = get("[data-s12-msg]");
   return {
-    get, calls, placed, reloads,
+    get, calls, placed, reloads, assigned, adds,
+    cart: () => store.get(view.storageKey),
     said: () => (msg.hidden ? "" : msg.textContent),
     async settle() { for (let i = 0; i < 6; i++) { for (let t = 0; t < timers.length; t++) { const f = timers[t]; timers[t] = null; f?.(); } await new Promise((r) => setImmediate(r)); } },
     proceed: get("[data-s12-proceed]"),
@@ -265,12 +267,14 @@ test("prices_changed on placement: back to the cart with the new figures; the ne
   const later = offer(LATER, []);
   const p = page({ quote: [quoteOf(FIRST), quoteOf(later)], place: [PRICES_CHANGED, { status: 200, body: { order_id: "o", order_number: "JAN-1", invoice_url: "" } }], state: [{ status: 200, body: BODY({ bundles: later }) }] });
   await p.settle();
+  p.form.setAttribute("data-idem", "idem-key-1");
   p.fill(); p.proceed.fire("click"); assert.equal(p.form.hidden, false);
   p.form.fire("submit"); await p.settle();
   assert.deepEqual(p.calls, ["quote", "place", "state", "quote"]);
   assert.equal(p.form.hidden, true); assert.equal(p.said(), BUNDLE_LINE); assert.equal(p.get("[data-s12-total]").textContent, "₱1,332");
   p.proceed.fire("click"); p.form.fire("submit"); await p.settle();
   assert.equal(p.placed.length, 2); assert.notEqual(p.placed[1]!.get("fingerprint"), p.placed[0]!.get("fingerprint"));
+  assert.deepEqual(p.placed.map((f) => f.get("submit_key")), ["idem-key-1", "idem-key-1"]);
 });
 
 test("nothing can be placed while the figures differ: a failed state/ reloads the page; a quote that keeps differing stops", async () => {
@@ -302,6 +306,70 @@ test("other campaigns are unchanged: no state/ read, no review line, no dates", 
   await p.settle();
   assert.deepEqual(p.calls, ["quote"]); assert.equal(p.said(), ""); assert.doesNotMatch(p.lines(), /Best before/);
   assert.equal(CAMPAIGN_YEAR_END.key, "yearend");
+});
+
+/* ---- a second Place Order: the server's "earlier" (January only) ---- */
+const KEY = "idem-key-1";
+const PLACED = { order_id: "ord_1", order_number: "JAN-0001", replay: false, invoice_url: "https://checkout.xendit.co/web/x" };
+const earlierReply = (earlier: string): Reply => ({ status: 200, body: { ...PLACED, replay: true, invoice_url: null, earlier } });
+type Tree = Node & { childNodes: (Node & { textContent: string })[] };
+async function order(replies: Record<string, Reply[]>, view = VIEW_JANUARY) {
+  const p = page(replies, { "JAN-A": 1 }, view);
+  p.form.setAttribute("data-idem", KEY);
+  await p.settle();
+  p.fill(); p.proceed.fire("click");
+  const box = p.get("view:checkout [data-s12-co-err]") as Tree;
+  return { ...p, box, send: async () => { p.form.fire("submit"); await p.settle(); } };
+}
+const sent = (f: FormData) => [f.get("submit_key"), f.get("fingerprint"), f.get("lines")];
+
+for (const [earlier, words] of [
+  ["paid", "Your earlier order JAN-0001 is already paid. We did not place a second order. See your earlier order."],
+  ["open", "Your earlier order JAN-0001 is still open, so we did not place a new one. Please try again in a moment, or see your earlier order."],
+] as const) {
+  test(`earlier "${earlier}": the plain message with a link, no redirect, no "order placed", the cart stays`, async () => {
+    const p = await order({ quote: [quoteOf(FIRST)], place: [earlierReply(earlier)] });
+    await p.send();
+    assert.equal(p.box.hidden, false); assert.equal(p.box.textContent, words);
+    assert.equal(p.box.childNodes[1]!.getAttribute("href"), "/dashboard/purchases/#order-ord_1");
+    assert.deepEqual(p.assigned, []); assert.equal(p.get("[data-s12-placed-no]").textContent, "");
+    assert.equal(p.form.hidden, false); assert.equal(p.cart(), JSON.stringify({ "JAN-A": 1 }));
+  });
+}
+
+test("earlier \"open\", then trying again succeeds: the message goes, the same key and fingerprint are sent, then payment", async () => {
+  const p = await order({ quote: [quoteOf(FIRST)], place: [earlierReply("open"), { status: 200, body: PLACED }] });
+  await p.send(); await p.send();
+  assert.deepEqual(sent(p.placed[1]!), sent(p.placed[0]!)); assert.equal(p.placed[1]!.get("submit_key"), KEY);
+  assert.equal(p.box.textContent, ""); assert.equal(p.box.hidden, true);
+  assert.deepEqual(p.assigned, [PLACED.invoice_url]); assert.equal(p.cart(), "{}");
+});
+
+for (const [title, lost] of [["a failed call", { status: 0, body: {} }], ["a timed-out call", { status: 503, body: { error: { code: "unavailable", message: "Please try again shortly." } } }]] as const) {
+  test(`a lost answer (${title}), then an exact retry: the same submit_key and fingerprint`, async () => {
+    const p = await order({ quote: [quoteOf(FIRST)], place: [lost, { status: 200, body: PLACED }] });
+    await p.send(); assert.equal(p.box.hidden, false); assert.equal(p.cart(), JSON.stringify({ "JAN-A": 1 }));
+    await p.send();
+    assert.deepEqual(sent(p.placed[1]!), sent(p.placed[0]!)); assert.equal(p.placed[1]!.get("submit_key"), KEY);
+    assert.deepEqual(p.assigned, [PLACED.invoice_url]);
+  });
+}
+
+test("a changed cart clears the message and sends the same submit_key with the new fingerprint", async () => {
+  const p = await order({ quote: [quoteOf(FIRST), quoteOf(FIRST, { "JAN-A": 2 })], place: [earlierReply("open"), { status: 200, body: PLACED }] });
+  await p.send();
+  p.adds[0]!.fire("click");
+  assert.equal(p.box.textContent, ""); assert.equal(p.box.hidden, true);
+  await p.settle(); p.proceed.fire("click"); await p.send();
+  assert.equal(p.placed[1]!.get("submit_key"), KEY); assert.equal(p.placed[0]!.get("submit_key"), KEY);
+  assert.notEqual(p.placed[1]!.get("fingerprint"), p.placed[0]!.get("fingerprint"));
+});
+
+test("Year-End ignores \"earlier\": it goes on to payment as before", async () => {
+  const p = await order({ quote: [quoteOf(FIRST)], place: [earlierReply("paid")] }, VIEW_YEAR_END);
+  await p.send();
+  assert.equal(p.box.textContent, ""); assert.equal(p.get("[data-s12-placed-no]").textContent, "JAN-0001");
+  assert.deepEqual(p.assigned, ["/dashboard/purchases/#order-ord_1"]); assert.equal(p.cart(), "{}");
 });
 
 /* ---- nothing served says what comes later ---- */

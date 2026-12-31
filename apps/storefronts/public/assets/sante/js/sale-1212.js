@@ -116,7 +116,7 @@
     cart.sort(function (a, b) { return D.bundles.indexOf(bundleOf(D.bundles, a.id)) - D.bundles.indexOf(bundleOf(D.bundles, b.id)); });
     changed(); save(); invalidate(); render();
   }
-  function changed() { updated = ""; refused = ""; review = ""; }
+  function changed() { updated = ""; refused = ""; review = ""; dropEarlier(); }
   function count() { return cart.reduce(function (n, l) { return n + l.qty; }, 0); }
   function cartKey() { return JSON.stringify(cart); }
 
@@ -401,8 +401,28 @@
   var form = views.checkout;
   function val(id) { var n = document.getElementById(id); return n ? String(n.value || "").trim() : ""; }
   function errFor(name, text) { var n = q('[data-s12-err="' + name + '"]', form); if (n) { n.textContent = text || ""; n.hidden = !text; } }
-  function clearErrors() { qa("[data-s12-err]", form).forEach(function (n) { n.textContent = ""; n.hidden = true; }); var c = q("[data-s12-co-err]", form); c.textContent = ""; c.hidden = true; }
+  function clearErrors() { earlierShown = false; qa("[data-s12-err]", form).forEach(function (n) { n.textContent = ""; n.hidden = true; }); var c = q("[data-s12-co-err]", form); c.textContent = ""; c.hidden = true; }
   function formError(text) { var c = q("[data-s12-co-err]", form); c.textContent = text; c.hidden = false; }
+  /* A live campaign: the server placed no new order because the buyer's earlier one is paid or still open ("earlier" on the placement's answer). The cart stays, nothing redirects, and the
+     message stands until the cart changes or the buyer tries again. */
+  var earlierShown = false;
+  function earlierOrder(o) {
+    var box = q("[data-s12-co-err]", form), paid = o.earlier === "paid", no = String(o.order_number);
+    var link = el("a", "s12-link", paid ? "See your earlier order" : "see your earlier order");
+    link.setAttribute("href", "/dashboard/purchases/#order-" + encodeURIComponent(String(o.order_id)));
+    clear(box);
+    box.appendChild(el("span", "", paid
+      ? "Your earlier order " + no + " is already paid. We did not place a second order. "
+      : "Your earlier order " + no + " is still open, so we did not place a new one. Please try again in a moment, or "));
+    box.appendChild(link); box.appendChild(el("span", "", "."));
+    box.hidden = false; earlierShown = true;
+    if (box.scrollIntoView) box.scrollIntoView({ block: "center" });
+  }
+  function dropEarlier() {
+    if (!earlierShown) return;
+    earlierShown = false;
+    var box = q("[data-s12-co-err]", form); box.textContent = ""; box.hidden = true;
+  }
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (busy || !quote || quoteKey !== cartKey()) return;
@@ -426,7 +446,10 @@
       busy = false; go.disabled = false; go.classList.remove("is-busy"); go.removeAttribute("aria-busy");
       if (r.status === 401) { save(); window.location.assign("/"); return; }
       var d = r.data || {};
-      if (r.ok && d.order_id && d.order_number) { placed(d); return; }
+      if (r.ok && d.order_id && d.order_number) {
+        if (D.live && (d.earlier === "paid" || d.earlier === "open")) earlierOrder(d); else placed(d);
+        return;
+      }
       var e = errOf(r), fields = e.fields || {}, shown = 0;
       if (e.code === "bundle_updated") { view("cart"); refuse(e); return; }
       markSoldOut(e);

@@ -60,17 +60,19 @@
     return all.length && all.every(function (p) { return p === all[0]; }) ? all[0] : 0;
   }
   function giftSig(gifts) { return (Array.isArray(gifts) ? gifts : []).map(function (g) { return g.code + ":" + g.name + ":" + g.qty; }).sort().join("|"); }
-  /* How the server's quote differs from the bundles the page shows: "gifts" (what comes with a bundle), "price", or "". */
-  function quoteDiff(bundles, lines) {
+  /* How the server's quote differs from the bundles the page shows: "gifts" (what comes with a bundle), "price", or "". With "gifts_out" (noGifts), a line without gifts is an answer, not a difference. */
+  function quoteDiff(bundles, lines, noGifts) {
     var found = "";
     (Array.isArray(lines) ? lines : []).forEach(function (l) {
       var b = bundleOf(bundles, l.id);
       if (!b) return;
-      if (Array.isArray(l.gifts) && giftSig(l.gifts) !== giftSig(b.gifts)) found = "gifts";
+      if (Array.isArray(l.gifts) && !(noGifts && !l.gifts.length) && giftSig(l.gifts) !== giftSig(b.gifts)) found = "gifts";
       else if (!found && typeof l.unit_price_centavos === "number" && l.unit_price_centavos !== b.price_centavos) found = "price";
     });
     return found;
   }
+  /* What a quote charges: its total and each line's price. Two quotes of one cart with the same figures differ only in what comes with it. */
+  function charged(q) { return q.total_centavos + "|" + (q.lines || []).map(function (l) { return l.id + ":" + l.qty + ":" + l.unit_price_centavos; }).sort().join("|"); }
   /* A bundle's best-before lines, one for each product in it (mirrors bestBeforeLines in src/views/sante/sale-1212.ts). */
   function bestBefore(b, dates) {
     return (b.components || []).reduce(function (out, c) { if (dates && Object.prototype.hasOwnProperty.call(dates, c.code)) out.push(dates[c.code]); return out; }, []);
@@ -97,6 +99,11 @@
   } catch (e) { cart = []; }
   var review = "", redrawing = false, misses = 0; /* a live campaign: the line asking to review, whether the page is being redrawn, quotes in a row that still differ */
   var CHANGED = "This bundle has changed. Please check what is included and your total before paying.";
+  /* A live campaign: the quote's "gifts_out" says the free gifts left are not enough for this cart, so it is sold without them. It stands until a later quote answers without it. */
+  var NO_GIFT = "Not enough free shakers are left for this order, so it comes without one. The bundle price is the same.";
+  var giftsOut = false, held = null; /* held: the review line of a refused order, waiting for the new quote to say whether only the gifts changed */
+  function outOf(d) { return !!(D.live && d && Array.isArray(d.gifts_out) && d.gifts_out.length); }
+  function giftsOf(b) { return giftsOut ? [] : b.gifts; }
   /* The page was loaded again because the offer changed: the request to review survives that load, once. */
   if (D.live) { try { if (window.sessionStorage.getItem(KEY + "_review")) { window.sessionStorage.removeItem(KEY + "_review"); review = CHANGED; } } catch (e) { /* storage may be blocked */ } }
   var quote = null, quoteKey = "", pending = false, seq = 0, timer = null, busy = false, drawerOpen = false, lastFocus = null, locked = {};
@@ -116,7 +123,7 @@
     cart.sort(function (a, b) { return D.bundles.indexOf(bundleOf(D.bundles, a.id)) - D.bundles.indexOf(bundleOf(D.bundles, b.id)); });
     changed(); save(); invalidate(); render();
   }
-  function changed() { updated = ""; refused = ""; review = ""; dropEarlier(); if (paidCart && cartKey() !== paidCart) renewKey(submitKey); }
+  function changed() { updated = ""; refused = ""; review = ""; held = null; dropEarlier(); if (paidCart && cartKey() !== paidCart) renewKey(submitKey); }
   function count() { return cart.reduce(function (n, l) { return n + l.qty; }, 0); }
   function cartKey() { return JSON.stringify(cart); }
 
@@ -161,7 +168,7 @@
     li.appendChild(pic);
     var info = el("div"); info.appendChild(el("div", "s12-line-name", b.name)); info.appendChild(el("div", "s12-line-desc", b.description));
     bestBefore(b, D.bestBefore).forEach(function (t) { info.appendChild(el("div", "s12-line-bb", t)); });
-    var gt = giftText(b.gifts); if (gt) info.appendChild(el("div", "s12-line-gift", gt));
+    var gt = giftText(giftsOf(b)); if (gt) info.appendChild(el("div", "s12-line-gift", gt));
     info.appendChild(el("div", "s12-line-unit", peso(b.price_centavos)));
     li.appendChild(info);
     var qty = el("div", "s12-qty"), dec = el("button", "", "−"), inc = el("button", "", "+");
@@ -178,6 +185,8 @@
   }
   function render() {
     var n = count(), empty = n === 0, f = figures();
+    if (empty) giftsOut = false;
+    var note = q("[data-s12-nogift]"); if (note) { note.textContent = giftsOut ? NO_GIFT : ""; note.hidden = !giftsOut; }
     set("[data-s12-count-badge]", "(" + n + ")");
     qa(".s12-cartbtn").forEach(function (b) { b.setAttribute("aria-label", "Shopping cart, " + n + (n === 1 ? " bundle" : " bundles")); });
     var label = n + (n === 1 ? " item" : " items");
@@ -206,10 +215,11 @@
       item.appendChild(el("div", "s12-line-name", l.qty + " x " + b.name));
       item.appendChild(el("div", "s12-line-desc", b.description));
       bestBefore(b, D.bestBefore).forEach(function (t) { item.appendChild(el("div", "s12-line-bb", t)); });
-      var gt = giftText(b.gifts.map(function (g) { return { name: g.name, qty: g.qty * l.qty }; }));
+      var gt = giftText(giftsOf(b).map(function (g) { return { name: g.name, qty: g.qty * l.qty }; }));
       if (gt) item.appendChild(el("div", "s12-line-gift", gt));
       box.appendChild(item);
     });
+    if (giftsOut) box.appendChild(el("div", "s12-line-desc", NO_GIFT));
     var total = el("div", "s12-review-total");
     total.appendChild(el("span", "", "Total to pay")); total.appendChild(el("strong", "", peso(figures().total)));
     box.appendChild(total);
@@ -240,7 +250,8 @@
       if (mine !== undefined && mine !== seq) return null;
       pending = false;
       if (r.status === 401) { window.location.assign("/"); return null; }
-      var diff = D.live && r.ok && r.data ? quoteDiff(D.bundles, r.data.lines) : "";
+      var out = r.ok && outOf(r.data);
+      var diff = D.live && r.ok && r.data ? quoteDiff(D.bundles, r.data.lines, out) : "";
       if (diff) {
         /* never held as a quote: an order can only be placed with figures the page has shown */
         if (++misses > 2) { say("We could not price your cart. Please refresh the page."); render(); return null; }
@@ -248,7 +259,9 @@
         return null;
       }
       misses = 0;
-      if (r.ok && r.data && typeof r.data.total_centavos === "number") { quote = r.data; quoteKey = key; say(""); render(); return quote; }
+      var priced = r.ok && r.data && typeof r.data.total_centavos === "number";
+      if (held) { review = priced && out && charged(r.data) === charged(held.sent) ? "" : held.line; held = null; }
+      if (priced) { giftsOut = out; quote = r.data; quoteKey = key; say(""); render(); return quote; }
       var e = errOf(r);
       if (e.code === "bundle_updated") { refuse(e); return null; }
       markSoldOut(e);
@@ -256,8 +269,9 @@
       return null;
     });
   }
-  /* ---- a live campaign: the server's answer differs from the page. Read state/ again, redraw the cards, the percent and the cart, and ask for a review before anything can be paid. ---- */
-  function redraw(why) {
+  /* ---- a live campaign: the server's answer differs from the page. Read state/ again, redraw the cards, the percent and the cart, and ask for a review before anything can be paid.
+     "sent" is the quote a refused order was placed with: if it had its gifts, the review line waits for the new quote, and is not shown when only the gifts ran out. ---- */
+  function redraw(why, sent) {
     if (redrawing) return;
     redrawing = true; quote = null; quoteKey = ""; seq++; if (timer) clearTimeout(timer);
     view("cart"); render();
@@ -280,6 +294,8 @@
       markSoldOut({ fields: { bundles: out } });
       redrawCards();
       review = gifts ? CHANGED : "Prices have changed. Please review your new total before paying.";
+      held = sent && !outOf(sent) ? { sent: sent, line: review } : null;
+      if (held) review = "";
       redrawing = false;
       invalidate(); render();
     });
@@ -452,6 +468,7 @@
     if (!val("s12-line")) { errFor("line", "Enter your street name, building or house number."); bad++; }
     if (!val("s12-landmark")) { errFor("landmark", "Enter a landmark near the address."); bad++; }
     if (bad) { var first = q("[data-s12-err]:not([hidden]), [data-s12-co-err]:not([hidden])", form); if (first && first.scrollIntoView) first.scrollIntoView({ block: "center" }); return; }
+    var sentQuote = quote;
     var fd = new FormData(), used = D.live ? submitKey : form.getAttribute("data-idem") || "", sentCart = cartKey();
     fd.append("submit_key", used);
     fd.append("fingerprint", quote.fingerprint || "");
@@ -472,7 +489,7 @@
       if (e.code === "bundle_updated") { view("cart"); refuse(e); return; }
       markSoldOut(e);
       Object.keys(fields).forEach(function (k) { var v = fields[k]; errFor(k, v instanceof Array ? v.join(" ") : String(v)); shown++; });
-      if (e.code === "prices_changed" && D.live) { redraw("price"); return; }
+      if (e.code === "prices_changed" && D.live) { redraw("price", sentQuote); return; }
       if (e.code === "prices_changed") { formError(e.message || "The prices changed. Please review your order and try again."); requote(); view("cart"); return; }
       if (e.code === "sold_out" || e.code === "sale_ended" || e.code === "not_eligible" || e.code === "sale_not_started") { say(e.message || "This order can no longer be placed."); view("cart"); invalidate(); return; }
       if (!shown) formError(e.message || (r.status === 0 ? "We could not reach the server. Please check your connection and try again." : "We could not place your order. Please try again."));

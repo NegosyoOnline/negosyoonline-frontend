@@ -166,21 +166,41 @@ export const VIEW_YEAR_END: CampaignView = {
   finalTitle: "Year-End Mega Clearance Sale", finalLine: "December 26–31, 2026 Only · Until Supplies Last", endedLine: "Year-End Clearance Sale Has Ended.", overText: "Year-End Clearance Sale Has Ended.", storageKey: "no_saleyearend_cart_v1",
   purchases: { headline: "Year-End Mega Clearance Sale order", label: "Year-End Mega Clearance Sale", expired: "The payment page expired before payment was made. Place a new order from the Year-End Mega Clearance Sale.", note: "" },
 };
+/* THE JANUARY SALE'S TWO DATED PARTS (Coach Ed, JANUARY-SALE-DATES-BY-PART): the one place that defines them. Each part has its own dates and banner picture; the server's server_now says which
+   one a page shows (byPart), never the browser's clock and never the percent. Nothing of the second part is drawn before its instant. */
+const JANUARY_PART_2_FROM = "2027-01-14T00:00:00+08:00";
+function januaryDates(range: string, spoken: string, banner: string): Pick<CampaignView, "hero" | "countDates" | "finalLine"> & { live: NonNullable<CampaignView["live"]> } {
+  return {
+    hero: { file: `img/sale-january/${banner}`, width: 2000, height: 667 },
+    countDates: `${range} Only`,
+    finalLine: `${range} Only · Until Supplies Last`,
+    live: {
+      alt: [`Santé January Stock-Up Sale, {p}% OFF. ${range}.`, `Santé January Stock-Up Sale. ${range}.`],
+      heading: [`January Stock-Up Sale: {p}% off Santé Barley bundles, ${spoken}`, `January Stock-Up Sale: Santé Barley bundles, ${spoken}`],
+      discount: ["January Discount ({p}%)", "January Discount"],
+      trust: ["{p}% OFF Stock-Up Bundles", "Stock-Up Bundles"],
+    },
+  };
+}
+const JANUARY_PART_1 = januaryDates("January 1–13, 2027", "January 1 to 13, 2027", "hero-banner-2000x667.webp");
+const JANUARY_PART_2 = januaryDates("January 14–31, 2027", "January 14 to 31, 2027", "hero-banner-b-2000x667.webp");
+
 /** The January Stock-Up Sale (parent task z8uq9mywgt): the Year-End page, layout and checkout (Coach Ed, JANUARY-PROMO-FORMAT-AS-YEAR-END). The banner has no percent in it; the page lays it over from the server's prices. */
 export const VIEW_JANUARY: CampaignView = {
-  campaign: CAMPAIGN_JANUARY, title: "January Stock-Up Sale", theme: " s12-yearend s12-january", hero: { file: "img/sale-january/hero-banner-2000x667.webp", width: 2000, height: 667 },
+  campaign: CAMPAIGN_JANUARY, title: "January Stock-Up Sale", theme: " s12-yearend s12-january", ...JANUARY_PART_1,
   heroAlt: "", heroHeading: "", discountLabel: "", trust: [["percent", ""], ["truck", "Free Shipping Nationwide"], ["shield", "Secure Checkout"], ["users", "Exclusive for Members & Distributors"]],
-  countDates: "January 1–31, 2027 Only", ctaBefore: "VIEW PROMO BUNDLES", ctaDuring: "VIEW PROMO BUNDLES", opensNote: "Opens Jan 1, 12:00 AM", bar: "Shop Our January Stock-Up Bundles", badge: true, cardHeader: false, buyNow: true,
-  finalTitle: "January Stock-Up Sale", finalLine: "January 1–31, 2027 Only · Until Supplies Last", endedLine: "January Stock-Up Sale Has Ended.", overText: "January Stock-Up Sale Has Ended.", storageKey: "no_salejanuary_cart_v1",
+  ctaBefore: "VIEW PROMO BUNDLES", ctaDuring: "VIEW PROMO BUNDLES", opensNote: "Opens Jan 1, 12:00 AM", bar: "Shop Our January Stock-Up Bundles", badge: true, cardHeader: false, buyNow: true,
+  finalTitle: "January Stock-Up Sale", endedLine: "January Stock-Up Sale Has Ended.", overText: "January Stock-Up Sale Has Ended.", storageKey: "no_salejanuary_cart_v1",
   purchases: { headline: "January Stock-Up Sale order", label: "January Stock-Up Sale", expired: "The payment page expired before payment was made. Place a new order from the January Stock-Up Sale.", note: "Includes your FREE gifts." },
-  live: {
-    alt: ["Santé January Stock-Up Sale, {p}% OFF. January 1–31, 2027.", "Santé January Stock-Up Sale. January 1–31, 2027."],
-    heading: ["January Stock-Up Sale: {p}% off Santé Barley bundles, January 1 to 31, 2027", "January Stock-Up Sale: Santé Barley bundles, January 1 to 31, 2027"],
-    discount: ["January Discount ({p}%)", "January Discount"],
-    trust: ["{p}% OFF Stock-Up Bundles", "Stock-Up Bundles"],
-  },
   bestBefore: { SPHN01005: "Canister: Best before July 2027", SPHN01001: "SB 10's: Best before September 2027" },
 };
+/** The view and the state a page draws for the January sale's part at the server's instant: before the second part, the countdown ends where the first part does; from then on the second part's
+    dates and picture, with the server's own end. Every other view is returned as given. */
+function byPart(view: CampaignView, s: SaleState): [CampaignView, SaleState] {
+  if (view !== VIEW_JANUARY) return [view, s];
+  return Date.parse(s.server_now) >= Date.parse(JANUARY_PART_2_FROM) ? [{ ...view, ...JANUARY_PART_2 }, s] : [view, { ...s, ends_at: JANUARY_PART_2_FROM }];
+}
+
 /** The view of a campaign (12.12 for anything unknown). */
 export const viewOf = (c: SaleCampaign): CampaignView => (c.key === "january" ? VIEW_JANUARY : c.key === "yearend" ? VIEW_YEAR_END : c.key === "xmas" ? VIEW_XMAS : VIEW_1212);
 
@@ -321,7 +341,8 @@ function drawer(idem: string, v: CampaignView): Markup {
 }
 
 /** The block for the top of the member Home. `idem` is one idempotency key per page view (the order's submit_key). */
-export function saleSection(s: SaleState, now: Date, idem: string, view: CampaignView = VIEW_1212): Markup {
+export function saleSection(state: SaleState, now: Date, idem: string, campaignView: CampaignView = VIEW_1212): Markup {
+  const [view, s] = byPart(campaignView, state);
   /* A live view's percent texts are filled from the server's prices before anything is drawn. */
   const pct = view.live ? salePercent(s.bundles) : 0;
   const v: CampaignView = view.live ? { ...view, heroAlt: liveText(view.live.alt, pct), heroHeading: liveText(view.live.heading, pct), discountLabel: liveText(view.live.discount, pct), trust: [["percent", liveText(view.live.trust, pct)], ...view.trust.slice(1)] } : view;
@@ -330,7 +351,7 @@ export function saleSection(s: SaleState, now: Date, idem: string, view: Campaig
   if (s.state === "after") return html`<section class="s12 s12-over${v.theme}" id="s12" aria-label="${v.title}"><p role="status">${v.overText ?? ENDED_TEXT}</p></section>`;
   const data = { phase: s.state, starts_at: s.starts_at, ends_at: s.ends_at, server_now: s.server_now, eligible: s.eligible, reason: s.reason, bundles: s.bundles.map((b) => ({ ...b, packshot: Object.hasOwn(BUNDLE_PACKSHOTS, b.id) ? asset(BUNDLE_PACKSHOTS[b.id].file) : "" })), api: v.campaign.api, max: MAX_QTY, orders: v.campaign.ordersPath, key: v.storageKey, ended: v.endedLine, ...(v.live ? { live: v.live } : {}), ...(v.bestBefore ? { bestBefore: v.bestBefore } : {}) };
   return html`<section class="s12${v.theme}" id="s12" aria-labelledby="s12-h">
-${hero(v.hero, view === VIEW_1212 ? HERO_PHONE : null, { alt: v.heroAlt, heading: v.heroHeading, id: "s12-h" }, over)}
+${hero(v.hero, campaignView === VIEW_1212 ? HERO_PHONE : null, { alt: v.heroAlt, heading: v.heroHeading, id: "s12-h" }, over)}
 ${countdown(s, now, v)}
 <div class="s12-more">
   <button type="button" class="s12-viewbtn"${s.state === "before" ? html` disabled aria-disabled="true"` : ""} id="s12-view" aria-expanded="false" aria-controls="s12-details">${icon("cart", "s12-ico s12-cta-cart")}<span class="s12-cta-t s12-cta-open">${ctaText(s.state, v)}</span><span class="s12-cta-t s12-cta-close">Hide Promo Bundles</span>${icon("chevdown", "s12-ico s12-chev s12-chev-dn")}${icon("chevup", "s12-ico s12-chev s12-chev-up")}</button>

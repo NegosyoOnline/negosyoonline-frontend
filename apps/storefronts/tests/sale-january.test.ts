@@ -58,9 +58,9 @@ test("the campaign: its slug, paths, view and pictures; newest first", () => {
 test("the Year-End block with the server's prices: percent on the banner, badges, cart label, heading and trust line", () => {
   const out = section();
   assert.match(out, /<section class="s12 s12-yearend s12-january" id="s12"/);
-  assert.match(out, /sale-january\/hero-banner-2000x667\.webp\?v=[0-9a-f]{8}" alt="Santé January Stock-Up Sale, 60% OFF\. January 1–31, 2027\."/);
+  assert.match(out, /sale-january\/hero-banner-2000x667\.webp\?v=[0-9a-f]{8}" alt="Santé January Stock-Up Sale, 60% OFF\. January 1–13, 2027\."/);
   assert.match(out, /<b data-s12-live="pct">60%<\/b><span>OFF<\/span>/);
-  assert.match(out, /<p>January 1–31, 2027 Only<\/p>/); assert.match(out, /data-s12-live="discount">January Discount \(60%\)</); assert.match(out, /data-s12-live="trust">60% OFF Stock-Up Bundles</);
+  assert.match(out, /<p>January 1–13, 2027 Only<\/p>/); assert.match(out, /data-s12-live="discount">January Discount \(60%\)</); assert.match(out, /data-s12-live="trust">60% OFF Stock-Up Bundles</);
   for (const [id, price, save] of [["JAN-A", "₱1,776", "₱2,664"], ["JAN-B", "₱2,008", "₱3,012"], ["JAN-C", "₱2,240", "₱3,360"]] as const) {
     const card = cardOf(out, id);
     assert.match(card, /<b>60%<\/b><i>OFF<\/i>/); assert.ok(card.includes(`>${price}</strong>`), id); assert.ok(card.includes(`SAVE ${save}`), id); assert.match(card, /<span>Buy Now<\/span>/);
@@ -102,7 +102,7 @@ test("phases are the server's: before (buttons off), the last second (on sale), 
 });
 
 /* ---- the Home, the proxy and My Purchases ---- */
-type Reply = { status: number; body: unknown };
+type Reply = { status: number; body: unknown; wait?: Promise<void> };
 function fake(replies: Record<string, Reply[]>) {
   const calls: string[] = [];
   const fetchImpl = (url: string) => {
@@ -182,7 +182,7 @@ const BUNDLE_LINE = "This bundle has changed. Please check what is included and 
 
 const KEY = "idem-key-1";
 /* The browser the page runs in: `store` is its localStorage (shared by two pages that are two tabs, or a page and its reload), `idem` the data-idem this page view was served with. */
-type Browser = { store?: Map<string, string>; idem?: string; blocked?: boolean; touched?: string[] };
+type Browser = { store?: Map<string, string>; idem?: string; blocked?: boolean; touched?: string[]; now?: string };
 function page(replies: Record<string, Reply[]>, saved: Record<string, number> = { "JAN-A": 1 }, view = VIEW_JANUARY, session = new Map<string, string>(), browser: Browser = {}) {
   const doc = makeDocument() as unknown as { createElement(tag: string): Node };
   const found = new Map<string, Node>();
@@ -197,18 +197,22 @@ function page(replies: Record<string, Reply[]>, saved: Record<string, number> = 
   };
   const adds = FIRST.map((b) => { const n = doc.createElement("button"); n.setAttribute("data-s12-add", b.id); return n; });
   const data = doc.createElement("script");
-  data.textContent = section({}, view).match(/id="s12-data">([^]*?)<\/script>/)![1]!;
+  data.textContent = section(browser.now ? { server_now: browser.now } : {}, view).match(/id="s12-data">([^]*?)<\/script>/)![1]!;
   const store = browser.store ?? new Map<string, string>();
   store.set(view.storageKey, JSON.stringify(saved));
   get("view:checkout").setAttribute("data-idem", browser.idem ?? KEY);
   const timers: ((() => void) | null)[] = [];
   const calls: string[] = [], placed: FormData[] = [];
   const reloads: number[] = [], assigned: string[] = [];
+  /* the browser's clock stands still until the test moves it; the countdown counts from the server's */
+  let clock = Date.now(), tick = (): void => {};
+  const shown: ((e: { persisted: boolean }) => void)[] = [];
+  class Clock extends Date { static override now(): number { return clock; } }
   const document = Object.assign(doc, { querySelector: (s: string) => get(s.replace(/^\[data-s12-view="(\w+)"\]$/, "view:$1")), querySelectorAll: (s: string) => (s === "[data-s12-add]" ? adds : /^\[data-s12-|^#s12-h$/.test(s) ? [get(s)] : []), getElementById: (id: string) => (id === "s12-data" ? data : get("#" + id)), documentElement: doc.createElement("html") });
   const touch = (k: string): void => { browser.touched?.push(k); };
   const localStorage = { getItem: (k: string) => { touch(k); return store.get(k) ?? null; }, setItem: (k: string, v: string) => { touch(k); store.set(k, v); }, removeItem: (k: string) => { touch(k); store.delete(k); } };
   /* crypto as a plain-http page has it: getRandomValues only, no randomUUID */
-  const window = { crypto: { getRandomValues: (a: Uint8Array) => webcrypto.getRandomValues(a) }, get localStorage() { if (browser.blocked) throw new Error("SecurityError"); return localStorage; }, sessionStorage: { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => { session.set(k, v); }, removeItem: (k: string) => { session.delete(k); } }, location: { assign: (to: string) => { assigned.push(to); }, reload: () => { reloads.push(1); } } };
+  const window = { crypto: { getRandomValues: (a: Uint8Array) => webcrypto.getRandomValues(a) }, get localStorage() { if (browser.blocked) throw new Error("SecurityError"); return localStorage; }, sessionStorage: { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => { session.set(k, v); }, removeItem: (k: string) => { session.delete(k); } }, location: { assign: (to: string) => { assigned.push(to); }, reload: () => { reloads.push(1); } }, addEventListener: (type: string, f: (e: { persisted: boolean }) => void) => { if (type === "pageshow") shown.push(f); } };
   const fetch = (url: string, init: { body: unknown }) => {
     const kind = url.endsWith("/quote") ? "quote" : url.endsWith("/state") ? "state" : "place";
     calls.push(kind);
@@ -216,12 +220,16 @@ function page(replies: Record<string, Reply[]>, saved: Record<string, number> = 
     const next = replies[kind]?.shift();
     if (!next) throw new Error("unexpected " + url);
     if (next.status === 0) return Promise.reject(new TypeError("Failed to fetch"));
-    return Promise.resolve({ status: next.status, ok: next.status < 400, json: () => Promise.resolve(next.body) });
+    const answer = { status: next.status, ok: next.status < 400, json: () => Promise.resolve(next.body) };
+    return next.wait ? next.wait.then(() => answer) : Promise.resolve(answer);
   };
-  vm.runInNewContext(read("public/assets/sante/js/sale-1212.js"), { window, document, fetch, FormData, setTimeout: (f: () => void) => timers.push(f), clearTimeout: (n: number) => { timers[n - 1] = null; }, setInterval: () => 0 });
+  vm.runInNewContext(read("public/assets/sante/js/sale-1212.js"), { window, document, fetch, FormData, setTimeout: (f: () => void) => timers.push(f), clearTimeout: (n: number) => { timers[n - 1] = null; }, setInterval: (f: () => void) => { tick = f; return 0; }, Date: Clock });
   const msg = get("[data-s12-msg]");
   return {
     get, calls, placed, reloads, assigned, adds,
+    /** `ms` pass and the countdown's interval fires */
+    pass(ms: number) { clock += ms; tick(); },
+    pageshow(persisted: boolean) { shown.forEach((f) => f({ persisted })); },
     cart: () => store.get(view.storageKey),
     said: () => (msg.hidden ? "" : msg.textContent),
     async settle() { for (let i = 0; i < 6; i++) { for (let t = 0; t < timers.length; t++) { const f = timers[t]; timers[t] = null; f?.(); } await new Promise((r) => setImmediate(r)); } },
@@ -518,12 +526,136 @@ for (const view of [VIEW_1212, VIEW_XMAS, VIEW_YEAR_END]) {
 function files(dir: string): string[] {
   return readdirSync(path.join(APP, dir)).flatMap((n) => { const f = `${dir}/${n}`; return statSync(path.join(APP, f)).isDirectory() ? files(f) : /\.(ts|js|mjs|css|json|html|svg|txt)$/.test(n) ? [f] : []; });
 }
-test("no served file, page source or mock carries the later offer of this sale", () => {
-  const later = /2027-01-14|Jan(uary|\.)? 14\b|\b1,?332\b|\b133200\b|\b1,?506\b|\b150600\b/i;
+test("no served file, page source or mock carries the later offer of this sale: no later price anywhere; the second part's date only where the parts are defined", () => {
+  const prices = /\b1,?332\b|\b133200\b|\b1,?506\b|\b150600\b/;
+  const date = /2027-01-14|Jan(uary|\.)? 14\b/i;
   /* third-party minified libraries are full of unrelated numbers */
   /* and an SVG's path coordinates are numbers, not words */
   const text = (f: string) => (f.endsWith(".svg") ? read(f).replace(/\s(d|viewBox|points|transform|x[12]?|y[12]?|c[xy]|r|offset)="[^"]*"/g, "") : read(f));
-  for (const f of [...files("public"), ...files("src"), ...files("dev")].filter((n) => !/\.min\.m?js$/.test(n))) assert.doesNotMatch(text(f), later, f);
+  const parts = "src/views/sante/sale-1212.ts";
+  const all = [...files("public"), ...files("src"), ...files("dev")].filter((n) => !/\.min\.m?js$/.test(n));
+  assert.ok(all.includes(parts));
+  for (const f of all) {
+    assert.doesNotMatch(text(f), prices, f);
+    if (f !== parts) assert.doesNotMatch(text(f), date, f);
+  }
+  const source = read(parts), from = source.indexOf("/* THE JANUARY SALE'S TWO DATED PARTS"), to = source.indexOf("/** The January Stock-Up Sale (parent task");
+  assert.ok(from > 0 && to > from);
+  assert.doesNotMatch(source.slice(0, from) + source.slice(to), date);
   assert.doesNotMatch(JSON.stringify(VIEW_JANUARY), /70|lowest|last chance|biggest|14/i);
   assert.doesNotMatch(section(), /70%|1,332|1,506|1,680|January 14/);
+});
+
+/* ---- the two dated parts (JANUARY-SALE-DATES-BY-PART): the server's server_now says which one the page shows ---- */
+const SWITCH = "2027-01-14T00:00:00+08:00", END = "2027-02-01T00:00:00+08:00";
+const dataOf = (out: string) => JSON.parse(out.match(/id="s12-data">([^]*?)<\/script>/)![1]!) as { ends_at: string; server_now: string; live: unknown };
+const digits = (out: string) => [...out.matchAll(/data-s12-[dhms]>(\d+)</g)].map((m) => Number(m[1]));
+const drawn = (now: string, over: Record<string, unknown> = {}) => { const s = state({ server_now: now, ...over }); return saleSection(s, new Date(now), "idem", VIEW_JANUARY).value; };
+
+for (const [title, now, range, spoken, banner, ends, left] of [
+  ["part 1", "2027-01-05T10:00:00+08:00", "January 1–13, 2027", "January 1 to 13, 2027", "hero-banner-2000x667", SWITCH, [8, 14, 0, 0]],
+  ["part 1's last second", "2027-01-13T23:59:59+08:00", "January 1–13, 2027", "January 1 to 13, 2027", "hero-banner-2000x667", SWITCH, [0, 0, 0, 1]],
+  ["part 2's first instant", "2027-01-14T00:00:00+08:00", "January 14–31, 2027", "January 14 to 31, 2027", "hero-banner-b-2000x667", END, [18, 0, 0, 0]],
+  ["part 1, the server's time in UTC", "2027-01-13T15:59:59Z", "January 1–13, 2027", "January 1 to 13, 2027", "hero-banner-2000x667", SWITCH, [0, 0, 0, 1]],
+  ["part 2, the server's time in UTC", "2027-01-13T16:00:00Z", "January 14–31, 2027", "January 14 to 31, 2027", "hero-banner-b-2000x667", END, [18, 0, 0, 0]],
+] as const) {
+  test(`${title}: every date, the picture and the countdown's end`, () => {
+    const out = drawn(now);
+    assert.ok(out.includes(`<p>${range} Only</p>`), "count strip");
+    assert.ok(out.includes(`<p>${range} Only · Until Supplies Last</p>`), "final line");
+    assert.ok(out.includes(`alt="Santé January Stock-Up Sale, 60% OFF. ${range}."`), "picture's alt");
+    assert.ok(out.includes(`class="s12-sr">January Stock-Up Sale: 60% off Santé Barley bundles, ${spoken}</h2>`), "heading");
+    assert.match(out, new RegExp(`src="[^"]*sale-january/${banner}\\.webp\\?v=[0-9a-f]{8}"`));
+    assert.equal(dataOf(out).ends_at, ends); assert.equal(dataOf(out).server_now, now);
+    assert.deepEqual(digits(out), left);
+    assert.match(JSON.stringify(dataOf(out).live), new RegExp(range));
+  });
+}
+
+test("the part is the server's time, not the percent", () => {
+  assert.match(drawn("2027-01-05T10:00:00+08:00", { bundles: offer(LATER, []) }), /January 1–13, 2027 Only/);
+  assert.match(drawn("2027-01-20T10:00:00+08:00"), /January 14–31, 2027 Only/);
+});
+
+test("part 1 says nothing about a later part: the instant appears only as the countdown's end", () => {
+  for (const out of [drawn("2027-01-05T10:00:00+08:00"), drawn("2026-12-31T23:59:59+08:00", { state: "before" })]) {
+    assert.equal(dataOf(out).ends_at, SWITCH); assert.equal(out.split("2027-01-14").length, 2);
+    assert.doesNotMatch(out.replace(SWITCH, ""), /2027-01-14|2027-02|Jan(uary|\.)? 14\b|14 ?(–|-|to) ?31|1 ?(–|-|to) ?31|banner-b|70%|1,332|1,506|1,680/i);
+    assert.match(out, /January 1–13, 2027/);
+  }
+});
+
+test("the other campaigns keep the server's end and their own texts at any time", () => {
+  for (const v of [VIEW_1212, VIEW_XMAS, VIEW_YEAR_END]) {
+    const out = section({ server_now: "2027-01-05T10:00:00+08:00" }, v);
+    assert.equal(dataOf(out).ends_at, END, v.title); assert.doesNotMatch(out, /January 1|sale-january/);
+  }
+});
+
+const LAST = "2027-01-13T23:59:59+08:00";
+const open = async (replies: Record<string, Reply[]>, saved: Record<string, number> = { "JAN-A": 1 }, session = new Map<string, string>()) => {
+  const p = page(replies, saved, VIEW_JANUARY, session, { now: LAST });
+  await p.settle();
+  return { ...p, session, zero: async () => { p.pass(1000); await p.settle(); } };
+};
+const FLAG = `${VIEW_JANUARY.storageKey}_review`;
+
+test("a page left open reaches zero on January 14: one reload, never \"ended\", and with a cart the review line after it; the cart is kept", async () => {
+  const p = await open({ quote: [quoteOf(FIRST)] });
+  assert.equal(p.reloads.length, 0);
+  await p.zero(); await p.zero();
+  assert.equal(p.reloads.length, 1); assert.doesNotMatch(p.said(), /ended/i); assert.equal(p.cart(), JSON.stringify({ "JAN-A": 1 }));
+  assert.equal(p.session.get(FLAG), "1");
+  const next = page({ quote: [quoteOf(offer(LATER, []))], state: [] }, { "JAN-A": 1 }, VIEW_JANUARY, p.session, { now: SWITCH });
+  assert.equal(next.said(), BUNDLE_LINE);
+});
+
+test("zero with an empty cart: the reload, and no review line after it", async () => {
+  const p = await open({}, {});
+  await p.zero();
+  assert.equal(p.reloads.length, 1); assert.equal(p.session.has(FLAG), false);
+});
+
+const held = (reply: Reply): { reply: Reply; answer: () => void } => { let answer = (): void => {}; const wait = new Promise<void>((r) => { answer = r; }); return { reply: { ...reply, wait }, answer }; };
+const submitted = async (reply: Reply) => {
+  const h = held(reply);
+  const p = await open({ quote: [quoteOf(FIRST)], place: [h.reply] });
+  p.fill(); p.proceed.fire("click"); p.form.fire("submit");
+  await p.zero(); await p.zero();
+  assert.equal(p.reloads.length, 0, "not under an order being placed");
+  h.answer(); await p.settle();
+  return p;
+};
+
+test("no reload while an order is being placed; it follows a lost answer", async () => {
+  const p = await submitted({ status: 503, body: {} });
+  p.pass(1000);
+  assert.equal(p.reloads.length, 1); assert.equal(p.session.get(FLAG), "1");
+});
+
+test("no reload on the way to payment; a page restored from the payment page reloads", async () => {
+  const p = await submitted({ status: 200, body: PLACED });
+  await p.zero(); await p.zero();
+  assert.deepEqual(p.assigned, [PLACED.invoice_url]); assert.equal(p.reloads.length, 0);
+  p.pageshow(false); assert.equal(p.reloads.length, 0);
+  p.pageshow(true);
+  assert.equal(p.reloads.length, 1); assert.equal(p.session.has(FLAG), false, "the cart is empty");
+});
+
+test("the server's answer about an earlier order stands; the reload waits until the cart changes", async () => {
+  const p = await submitted(earlierReply("paid"));
+  await p.zero();
+  assert.equal(p.reloads.length, 0);
+  p.adds[0]!.fire("click"); p.pass(1000);
+  assert.equal(p.reloads.length, 1);
+});
+
+test("a state/ answer at or past the page's end is a stale page: the full reload, not a redraw", async () => {
+  for (const now of [SWITCH, "2027-01-13T16:00:05Z"]) {
+    const later = offer(LATER, []), session = new Map<string, string>();
+    const p = page({ quote: [quoteOf(later)], state: [{ status: 200, body: BODY({ bundles: later, server_now: now }) }] }, { "JAN-A": 1 }, VIEW_JANUARY, session);
+    await p.settle();
+    assert.equal(p.reloads.length, 1, now); assert.equal(session.get(FLAG), "1"); assert.deepEqual(p.calls, ["quote", "state"]);
+    assert.equal(p.get('[data-s12-price="JAN-A"]').textContent, "", "nothing redrawn");
+  }
 });

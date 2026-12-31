@@ -148,7 +148,9 @@
       var last = 0;
       try { last = Number(window.sessionStorage.getItem("no_s12_reload") || 0); window.sessionStorage.setItem("no_s12_reload", String(Date.now())); } catch (e) { last = 0; }
       target = "";
-      if (Date.now() - last > 15000) setTimeout(reloadPage, 1200);
+      /* a live campaign's second zero inside that time waits it out rather than being dropped */
+      var soon = Date.now() - last <= 15000;
+      if (!soon || D.live) setTimeout(reloadPage, soon ? 15000 : 1200);
     }
   }
   var labelEl = q("[data-s12-label]");
@@ -279,7 +281,7 @@
       var stale = !fresh || Date.parse(r.data.server_now) >= Date.parse(D.ends_at) || D.bundles.some(function (b) { var n = bundleOf(fresh, b.id); return !n || typeof n.price_centavos !== "number" || (b.sold_out && !n.sold_out); });
       if (stale) { /* the server draws the whole page again; the cart is kept */
         askReview();
-        window.location.reload(); return;
+        reloadPage(); return; /* held like the countdown's: `redrawing` stays set while it waits, so nothing is paid at the old figures */
       }
       var gifts = why === "gifts", out = [];
       D.bundles.forEach(function (b) {
@@ -361,6 +363,7 @@
     var f = q("[data-s12-close]", drawer); if (f) f.focus();
   }
   function closeDrawer() {
+    if (reloadDue) dropEarlier(); /* closing puts the earlier-order message away, so a reload waiting on it can go */
     drawerOpen = false; drawer.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); scrim.hidden = true; document.documentElement.classList.remove("s12-lock"); render();
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }

@@ -201,7 +201,7 @@ function page(replies: Record<string, Reply[]>, saved: Record<string, number> = 
   const store = browser.store ?? new Map<string, string>();
   store.set(view.storageKey, JSON.stringify(saved));
   get("view:checkout").setAttribute("data-idem", browser.idem ?? KEY);
-  const timers: ((() => void) | null)[] = [];
+  const timers: ((() => void) | null)[] = [], waits: number[] = [];
   const calls: string[] = [], placed: FormData[] = [];
   const reloads: number[] = [], assigned: string[] = [];
   /* the browser's clock stands still until the test moves it; the countdown counts from the server's */
@@ -223,10 +223,10 @@ function page(replies: Record<string, Reply[]>, saved: Record<string, number> = 
     const answer = { status: next.status, ok: next.status < 400, json: () => Promise.resolve(next.body) };
     return next.wait ? next.wait.then(() => answer) : Promise.resolve(answer);
   };
-  vm.runInNewContext(read("public/assets/sante/js/sale-1212.js"), { window, document, fetch, FormData, setTimeout: (f: () => void) => timers.push(f), clearTimeout: (n: number) => { timers[n - 1] = null; }, setInterval: (f: () => void) => { tick = f; return 0; }, Date: Clock });
+  vm.runInNewContext(read("public/assets/sante/js/sale-1212.js"), { window, document, fetch, FormData, setTimeout: (f: () => void, ms: number) => { waits.push(ms); return timers.push(f); }, clearTimeout: (n: number) => { timers[n - 1] = null; }, setInterval: (f: () => void) => { tick = f; return 0; }, Date: Clock });
   const msg = get("[data-s12-msg]");
   return {
-    get, calls, placed, reloads, assigned, adds,
+    get, calls, placed, reloads, assigned, adds, waits,
     /** `ms` pass and the countdown's interval fires */
     pass(ms: number) { clock += ms; tick(); },
     pageshow(persisted: boolean) { shown.forEach((f) => f({ persisted })); },
@@ -658,4 +658,61 @@ test("a state/ answer at or past the page's end is a stale page: the full reload
     assert.equal(p.reloads.length, 1, now); assert.equal(session.get(FLAG), "1"); assert.deepEqual(p.calls, ["quote", "state"]);
     assert.equal(p.get('[data-s12-price="JAN-A"]').textContent, "", "nothing redrawn");
   }
+});
+
+/* a Place Order still unanswered, the buyer goes back and changes the cart, and the new quote's state/ answer is from after the page's end */
+const staleWhilePlacing = async (reply: Reply) => {
+  const h = held(reply), later = offer(LATER, []), session = new Map<string, string>();
+  const p = page({ quote: [quoteOf(FIRST), quoteOf(later, { "JAN-A": 2 })], place: [h.reply], state: [{ status: 200, body: BODY({ bundles: later, server_now: SWITCH }) }] }, { "JAN-A": 1 }, VIEW_JANUARY, session);
+  await p.settle();
+  p.fill(); p.proceed.fire("click"); p.form.fire("submit");
+  p.get("[data-s12-back]").fire("click"); p.adds[0]!.fire("click"); await p.settle();
+  p.pass(1000); await p.settle();
+  assert.deepEqual(p.calls, ["quote", "place", "quote", "state"]);
+  assert.equal(p.reloads.length, 0, "not under an order being placed"); assert.equal(p.proceed.disabled, true); assert.equal(session.get(FLAG), "1");
+  p.get("[data-s12-close]").fire("click"); p.pass(1000);
+  assert.equal(p.reloads.length, 0, "closing the drawer does not release an order being placed");
+  h.answer(); await p.settle();
+  return p;
+};
+
+test("a stale state/ answer while an order is being placed: no reload, then on to payment", async () => {
+  const p = await staleWhilePlacing({ status: 200, body: PLACED });
+  p.pass(1000); p.get("[data-s12-close]").fire("click"); p.pass(1000);
+  assert.deepEqual(p.assigned, [PLACED.invoice_url]); assert.equal(p.reloads.length, 0, "nor on the way to payment");
+});
+
+test("a stale state/ answer while an order is being placed: the reload follows a failed placement", async () => {
+  const p = await staleWhilePlacing({ status: 503, body: {} });
+  p.pass(1000);
+  assert.equal(p.reloads.length, 1); assert.equal(p.proceed.disabled, true);
+});
+
+test("closing the drawer releases a reload that waits on the earlier-order message", async () => {
+  const p = await submitted(earlierReply("paid"));
+  await p.zero();
+  assert.equal(p.reloads.length, 0);
+  p.get("[data-s12-close]").fire("click"); p.pass(1000);
+  assert.equal(p.reloads.length, 1);
+});
+
+test("a second zero within 15 seconds is delayed, not dropped: one reload, 15 seconds later", async () => {
+  const p = await open({ quote: [quoteOf(FIRST)] }, { "JAN-A": 1 }, new Map([["no_s12_reload", String(Date.now())]]));
+  p.pass(1000);
+  assert.equal(p.reloads.length, 0); assert.ok(p.waits.includes(15000)); assert.ok(!p.waits.includes(1200));
+  await p.settle(); p.pass(1000); await p.settle();
+  assert.equal(p.reloads.length, 1); assert.equal(p.waits.filter((w) => w === 15000).length, 1);
+});
+
+test("an older campaign: its countdown reloads at zero even under an order being placed, and a second zero within 15 seconds is still dropped", async () => {
+  const before = "2027-01-31T23:59:59+08:00"; /* a second before this fixture's ends_at */
+  const h = held({ status: 200, body: PLACED });
+  const p = page({ quote: [quoteOf(FIRST)], place: [h.reply] }, { "JAN-A": 1 }, VIEW_YEAR_END, new Map(), { now: before });
+  await p.settle();
+  p.fill(); p.proceed.fire("click"); p.form.fire("submit");
+  p.pass(1000); await p.settle();
+  assert.equal(p.placed.length, 1); assert.deepEqual(p.assigned, []); assert.equal(p.reloads.length, 1);
+  const again = page({ quote: [quoteOf(FIRST)] }, { "JAN-A": 1 }, VIEW_YEAR_END, new Map([["no_s12_reload", String(Date.now())]]), { now: before });
+  await again.settle(); again.pass(1000); await again.settle();
+  assert.equal(again.reloads.length, 0);
 });

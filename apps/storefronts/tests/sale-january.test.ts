@@ -10,7 +10,7 @@ import { CAMPAIGNS, CAMPAIGN_JANUARY, CAMPAIGN_YEAR_END, parseState, saleApi, sa
 import { BUNDLE_PACKSHOTS, VIEW_1212, VIEW_JANUARY, VIEW_XMAS, VIEW_YEAR_END, saleSection, viewOf } from "../src/views/sante/sale-1212.ts";
 import { saleOrderPage, saleReturnPage } from "../src/lib/sale-orders-flow.ts";
 import { purchasesTimeline } from "../src/views/sante/pack-purchases.ts";
-import { homePage, purchasesPage } from "../src/lib/dashboard-flow.ts";
+import { homePage, pickSale, purchasesPage } from "../src/lib/dashboard-flow.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import type { ShopOrderRow } from "../src/lib/shop-types.ts";
 import { SITE } from "./site.ts";
@@ -121,6 +121,13 @@ const HOME = (who: Reply): Record<string, Reply[]> => ({ "member/me": [who], "me
   "sale-january/state": [{ status: 200, body: BODY() }], "sale-year-end/state": [{ status: 200, body: BODY({ state: "after", campaign: "year_end_2026" }) }] });
 const home = async (who: Reply, token = TOKEN) => homePage(dashOf(fake(HOME(who)), new Request("http://www.santetest.com/dashboard/"), token));
 
+test("Year-End stays the sale shown until 00:00 January 1 Manila; January from then on", async () => {
+  const ye = (over: Record<string, unknown>) => ({ campaign: CAMPAIGN_YEAR_END, state: state({ campaign: "year_end_2026", ...over }) });
+  const jan = (over: Record<string, unknown>) => ({ campaign: CAMPAIGN_JANUARY, state: state(over) });
+  assert.equal(pickSale([jan({ state: "before", server_now: "2026-12-31T23:59:59+08:00" }), ye({ state: "during" })])!.campaign, CAMPAIGN_YEAR_END);
+  assert.equal(pickSale([jan({ state: "during", server_now: "2027-01-01T00:00:00+08:00" }), ye({ state: "after" })])!.campaign, CAMPAIGN_JANUARY);
+});
+
 test("Home: a member gets the January block; an affiliate keeps the membership card and no sale; a signed-out visitor is sent away", async () => {
   const member = await (await home(me())).text();
   assert.match(member, /class="s12 s12-yearend s12-january" id="s12"/); assert.match(member, /js\/sale-1212\.js/);
@@ -173,7 +180,7 @@ const PRICES_CHANGED: Reply = { status: 409, body: { error: { code: "prices_chan
 const PRICE_LINE = "Prices have changed. Please review your new total before paying.";
 const BUNDLE_LINE = "This bundle has changed. Please check what is included and your total before paying.";
 
-function page(replies: Record<string, Reply[]>, saved: Record<string, number> = { "JAN-A": 1 }, view = VIEW_JANUARY) {
+function page(replies: Record<string, Reply[]>, saved: Record<string, number> = { "JAN-A": 1 }, view = VIEW_JANUARY, session = new Map<string, string>()) {
   const doc = makeDocument() as unknown as { createElement(tag: string): Node };
   const found = new Map<string, Node>();
   const get = (sel: string): Node => {
@@ -193,7 +200,7 @@ function page(replies: Record<string, Reply[]>, saved: Record<string, number> = 
   const calls: string[] = [], placed: FormData[] = [];
   const reloads: number[] = [];
   const document = Object.assign(doc, { querySelector: (s: string) => get(s.replace(/^\[data-s12-view="(\w+)"\]$/, "view:$1")), querySelectorAll: (s: string) => (s === "[data-s12-add]" ? adds : /^\[data-s12-|^#s12-h$/.test(s) ? [get(s)] : []), getElementById: (id: string) => (id === "s12-data" ? data : get("#" + id)), documentElement: doc.createElement("html") });
-  const window = { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } }, sessionStorage: { getItem: () => null, setItem: () => {} }, location: { assign: () => {}, reload: () => { reloads.push(1); } } };
+  const window = { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } }, sessionStorage: { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => { session.set(k, v); }, removeItem: (k: string) => { session.delete(k); } }, location: { assign: () => {}, reload: () => { reloads.push(1); } } };
   const fetch = (url: string, init: { body: unknown }) => {
     const kind = url.endsWith("/quote") ? "quote" : url.endsWith("/state") ? "state" : "place";
     calls.push(kind);
@@ -277,6 +284,19 @@ test("nothing can be placed while the figures differ: a failed state/ reloads th
   assert.equal(stuck.proceed.disabled, true); assert.match(stuck.said(), /Please refresh the page\.$/); assert.deepEqual(stuck.calls, ["quote", "state", "quote", "state", "quote"]);
 });
 
+test("when the page has to be loaded again, the buyer is still asked to review, once", async () => {
+  const session = new Map<string, string>();
+  const first = page({ quote: [quoteOf(offer(LATER, []))], state: [{ status: 503, body: {} }] }, { "JAN-A": 1 }, VIEW_JANUARY, session);
+  await first.settle();
+  assert.equal(first.reloads.length, 1);
+  const second = page({ quote: [quoteOf(FIRST)] }, { "JAN-A": 1 }, VIEW_JANUARY, session);
+  await second.settle();
+  assert.equal(second.said(), BUNDLE_LINE); assert.equal(second.proceed.disabled, false);
+  const third = page({ quote: [quoteOf(FIRST)] }, { "JAN-A": 1 }, VIEW_JANUARY, session);
+  await third.settle();
+  assert.equal(third.said(), "");
+});
+
 test("other campaigns are unchanged: no state/ read, no review line, no dates", async () => {
   const p = page({ quote: [quoteOf(offer(LATER, []))] }, { "JAN-A": 1 }, VIEW_YEAR_END);
   await p.settle();
@@ -291,7 +311,9 @@ function files(dir: string): string[] {
 test("no served file, page source or mock carries the later offer of this sale", () => {
   const later = /2027-01-14|Jan(uary|\.)? 14\b|\b1,?332\b|\b133200\b|\b1,?506\b|\b150600\b/i;
   /* third-party minified libraries are full of unrelated numbers */
-  for (const f of [...files("public"), ...files("src"), ...files("dev")].filter((n) => !/\.min\.m?js$/.test(n))) assert.doesNotMatch(read(f), later, f);
+  /* and an SVG's path coordinates are numbers, not words */
+  const text = (f: string) => (f.endsWith(".svg") ? read(f).replace(/\s(d|viewBox|points|transform|x[12]?|y[12]?|c[xy]|r|offset)="[^"]*"/g, "") : read(f));
+  for (const f of [...files("public"), ...files("src"), ...files("dev")].filter((n) => !/\.min\.m?js$/.test(n))) assert.doesNotMatch(text(f), later, f);
   assert.doesNotMatch(JSON.stringify(VIEW_JANUARY), /70|lowest|last chance|biggest|14/i);
   assert.doesNotMatch(section(), /70%|1,332|1,506|1,680|January 14/);
 });

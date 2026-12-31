@@ -9,6 +9,7 @@ import vm from "node:vm";
 import * as sale1212 from "../src/app/dashboard/sale-1212/api/[...path]/route.ts";
 import * as saleXmas from "../src/app/dashboard/sale-xmas/api/[...path]/route.ts";
 import * as saleYearEnd from "../src/app/dashboard/sale-year-end/api/[...path]/route.ts";
+import * as saleJanuary from "../src/app/dashboard/sale-january/api/[...path]/route.ts";
 import * as shopRoute from "../src/app/dashboard/shop/api/[...path]/route.ts";
 import { purchasesTimeline } from "../src/views/sante/pack-purchases.ts";
 import type { ShopOrderRow } from "../src/lib/shop-types.ts";
@@ -22,11 +23,12 @@ const SCRIPT = readFileSync(path.join(import.meta.dirname, "../public/assets/san
 
 type Method = "GET" | "POST";
 type Handler = (request: Request, context: { params: Promise<{ path: string[] }> }) => unknown;
-type Kind = { list: "sales" | "xmas" | "yearend" | "shop"; api: string; django: string; route: Record<Method, unknown>; method: Method };
+type Kind = { list: "sales" | "xmas" | "yearend" | "january" | "shop"; api: string; django: string; route: Record<Method, unknown>; method: Method };
 const SALES: Kind[] = [
   { list: "sales", api: "/dashboard/sale-1212/api", django: "sale-1212", route: sale1212, method: "POST" },
   { list: "xmas", api: "/dashboard/sale-xmas/api", django: "sale-xmas", route: saleXmas, method: "POST" },
   { list: "yearend", api: "/dashboard/sale-year-end/api", django: "sale-year-end", route: saleYearEnd, method: "POST" },
+  { list: "january", api: "/dashboard/sale-january/api", django: "sale-january", route: saleJanuary, method: "POST" },
 ];
 const SHOP: Kind = { list: "shop", api: "/dashboard/shop/api", django: "member/shop", route: shopRoute, method: "GET" };
 

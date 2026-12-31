@@ -96,6 +96,9 @@
     if (lostLine(raw, D.bundles)) updated = "A bundle in your cart has been updated. Please add the new bundle to your cart.";
   } catch (e) { cart = []; }
   var review = "", redrawing = false, misses = 0; /* a live campaign: the line asking to review, whether the page is being redrawn, quotes in a row that still differ */
+  var CHANGED = "This bundle has changed. Please check what is included and your total before paying.";
+  /* The page was loaded again because the offer changed: the request to review survives that load, once. */
+  if (D.live) { try { if (window.sessionStorage.getItem(KEY + "_review")) { window.sessionStorage.removeItem(KEY + "_review"); review = CHANGED; } } catch (e) { /* storage may be blocked */ } }
   var quote = null, quoteKey = "", pending = false, seq = 0, timer = null, busy = false, drawerOpen = false, lastFocus = null, locked = {};
 
   function q(sel, root) { return (root || document).querySelector(sel); }
@@ -262,7 +265,10 @@
       if (r.status === 401) { window.location.assign("/"); return; }
       var fresh = r.ok && r.data && r.data.state === "during" && Array.isArray(r.data.bundles) ? r.data.bundles : null;
       var stale = !fresh || D.bundles.some(function (b) { var n = bundleOf(fresh, b.id); return !n || typeof n.price_centavos !== "number" || (b.sold_out && !n.sold_out); });
-      if (stale) { window.location.reload(); return; } /* the server draws the whole page again; the cart is kept */
+      if (stale) { /* the server draws the whole page again; the cart is kept */
+        try { window.sessionStorage.setItem(KEY + "_review", "1"); } catch (e) { /* storage may be blocked */ }
+        window.location.reload(); return;
+      }
       var gifts = why === "gifts", out = [];
       D.bundles.forEach(function (b) {
         var n = bundleOf(fresh, b.id);
@@ -273,7 +279,7 @@
       });
       markSoldOut({ fields: { bundles: out } });
       redrawCards();
-      review = gifts ? "This bundle has changed. Please check what is included and your total before paying." : "Prices have changed. Please review your new total before paying.";
+      review = gifts ? CHANGED : "Prices have changed. Please review your new total before paying.";
       redrawing = false;
       invalidate(); render();
     });

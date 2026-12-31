@@ -308,3 +308,11 @@ body.us-light .pb .footer-copyright, body.us-light .pb .footer-disclaimer { colo
 .us-pick-regular { display: inline-block; margin-top: .6rem; font-size: .875rem; min-height: 44px; line-height: 44px; }
 @media (min-width: 40rem) { .us-pick-list { grid-template-columns: 1fr 1fr; } }
 .us-pick-line { display: flex; align-items: center; gap: .75rem; padding: .75rem .9rem; border: 2px solid var(--sante-green-hover,#1a6207); border-radius: 14px; background: #f2f8ef; color: #000; }
+
+/* From January 2027: one offer card (ClickUp z8uq9mywgt). One card sits in the middle, the closing block has no date column, and the hero
+   canister shot is kept to a comfortable size. */
+.us-cards-one { grid-template-columns: minmax(0, 34rem); justify-content: center; }
+.us-hero-can { max-width: 26rem; margin-inline: auto; }
+@media (min-width: 48rem) {
+  .us-final-offer { grid-template-columns: 1.1fr 1fr; }
+}

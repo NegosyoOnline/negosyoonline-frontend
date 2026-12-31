@@ -53,6 +53,11 @@ const CANISTER_CARDS: [string, string][] = [
   [BEST_BEFORE, "Your canister is best before July 2027."],
 ];
 
+/** The canister offer in the hero: the product shot, and the shaker, supply line and best-before as text. */
+function offerChip(): Markup {
+  return html`<div class="pp-offer-chip">${canisterImage("pp-offer-chip-img", "6rem")}<p><strong>1 Canister + FREE Shaker</strong><span>${WHILE_SUPPLIES}</span><span>${BEST_BEFORE}</span></p></div>`;
+}
+
 export function landingContent(c: PackCtx): Markup {
   const cta = c.canister ? CANISTER_CTA : html`Get 2 Boxes &amp; Unlock My Discount`;
   return html`
@@ -64,7 +69,7 @@ export function landingContent(c: PackCtx): Markup {
     <div class="pp-hero-copy max-w-xl desk:max-w-[35rem]">
       <p class="pp-hero-label flex items-center gap-3 text-xs font-bold tracking-[0.06em] text-[#0b4f24] uppercase tab:text-sm"><svg viewBox="0 0 32 12" aria-hidden="true" class="h-3 w-8 shrink-0 text-[#157a38]"><path d="M2 2h28M2 10h28" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>For Regular Barley Consumers</p>
       <h1 class="pp-hero-h1 mt-5 text-[2.125rem] leading-[1.1] font-extrabold tracking-[-0.01em] text-ink-900 tab:text-[2.75rem] tab:mt-6 desk:text-[3.25rem]">Why Keep Paying the <span class="text-[#157a38]">Regular Price</span> for Your Barley?</h1>
-      <p class="pp-hero-lede mt-5 text-lg leading-8 text-[#1d5e33] tab:mt-6 tab:text-xl">${c.canister ? html`Get 1 canister of Santé Barley Powder with Stevia and a <strong class="font-bold">FREE shaker</strong>` : "Get 2 boxes of Santé Barley Powder"} from ${c.store_name} for <strong class="font-bold">only ${c.price}</strong> and unlock your <strong class="font-bold">Lifetime Membership</strong>.</p>
+      <p class="pp-hero-lede mt-5 text-lg leading-8 text-[#1d5e33] tab:mt-6 tab:text-xl">${c.canister ? html`Get 1 canister of Santé Barley Powder with Stevia and a <strong class="font-bold">FREE shaker</strong>` : "Get 2 boxes of Santé Barley Powder"} from ${c.store_name} for <strong class="font-bold">only ${c.price}</strong> and unlock your <strong class="font-bold">Lifetime Membership</strong>.</p>${c.canister ? offerChip() : ""}
 
       <ul class="pp-hero-certs">
         <li class="pp-cert"><img src="${asset("img/certifications/biogro-certified-organic.png")}" alt="" class="pp-cert-img" width="96" height="96"><span class="mt-2 text-center text-xs leading-snug font-medium text-ink-600">BioGro NZ Certified Organic</span></li>
@@ -96,10 +101,7 @@ export function landingContent(c: PackCtx): Markup {
   </div>
 
   <div class="pp-hero-photo relative mt-10 desk:[grid-area:1/1] desk:mt-0">
-    ${c.canister ? html`<div class="mx-auto max-w-[24rem] px-5 text-center desk:absolute desk:inset-y-0 desk:right-0 desk:flex desk:w-1/2 desk:max-w-none desk:flex-col desk:items-center desk:justify-center">
-      ${canisterImage("mx-auto h-auto w-full desk:max-w-[30rem]", "(min-width: 64rem) 30rem, 80vw", CANISTER_ALT, html` fetchpriority="high"`)}
-      <p class="mt-2 text-base font-bold text-[#157a38]">+ FREE shaker &middot; ${WHILE_SUPPLIES} &middot; ${BEST_BEFORE}</p>
-    </div>` : html`<picture><source media="(max-width: 63.99rem)" srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><img src="${asset("img/hero-nz-clean-2000.webp")}" srcset="${asset("img/hero-nz-clean-1400.webp")} 1400w, ${asset("img/hero-nz-clean-2000.webp")} 2000w" sizes="(min-width: 64rem) min(125vw, 139rem), 194vw" alt="Two boxes and two sachets of Santé Barley Powder with a glass of barley drink, in front of New Zealand mountains. Goodness from New Zealand. With stevia." width="2000" height="1200" fetchpriority="high" class="block desk:absolute desk:h-[var(--pp-h)] desk:w-[var(--pp-w)]"></picture>
+    ${c.canister ? "" : html`<picture><source media="(max-width: 63.99rem)" srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><img src="${asset("img/hero-nz-clean-2000.webp")}" srcset="${asset("img/hero-nz-clean-1400.webp")} 1400w, ${asset("img/hero-nz-clean-2000.webp")} 2000w" sizes="(min-width: 64rem) min(125vw, 139rem), 194vw" alt="Two boxes and two sachets of Santé Barley Powder with a glass of barley drink, in front of New Zealand mountains. Goodness from New Zealand. With stevia." width="2000" height="1200" fetchpriority="high" class="block desk:absolute desk:h-[var(--pp-h)] desk:w-[var(--pp-w)]"></picture>
     <span aria-hidden="true" class="pp-hero-blur hidden desk:block"><picture><source media="(max-width: 63.99rem)" srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><img src="${asset("img/hero-nz-clean-1400.webp")}" alt="" width="1400" height="840" loading="lazy"></picture></span>
     <span aria-hidden="true" class="pp-hero-fade-l hidden desk:block"></span>
     <span aria-hidden="true" class="pp-hero-fade-r hidden desk:block"></span>
@@ -377,6 +379,7 @@ export function landingDocument(c: PackCtx): Markup {
   return packDocument(c, {
     title: "Membership Pack",
     content: landingContent(c),
+    head: c.canister ? html`<link rel="stylesheet" href="${asset("css/pack-offer.css")}">` : undefined,
     afterShell: landingAfterShell(c),
     scripts: ["js/pack-visit.js", "js/funnel-player.js", "js/pack-landing.js"],
   });

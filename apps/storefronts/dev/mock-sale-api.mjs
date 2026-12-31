@@ -85,7 +85,7 @@ http.createServer(async (req, res) => {
   }
   if (route === "onboarding/state") {
     return json(res, 200, { step: "address", order_number: "MOCK-0001", buyer_first_name: "Juan", package: "regular", price_centavos: 148800,
-      item: contents === "canister_shaker" ? CANISTER_ITEM : "Santé Membership Package · 2 Boxes With Stevia, 20 Sachets", payment_method_label: "Bank transfer" });
+      item: contents === "canister_shaker" ? CANISTER_ITEM : "Santé Membership Package · 2 Boxes With Stevia, 20 Sachets", contents: contents === "canister_shaker" ? contents : "boxes", payment_method_label: "Bank transfer" });
   }
   return json(res, 404, {});
 }).listen(PORT, "127.0.0.1", () => console.log(`mock sale API on http://127.0.0.1:${PORT} (sale ${state})`));

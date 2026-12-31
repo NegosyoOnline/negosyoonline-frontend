@@ -376,6 +376,8 @@ export type OnboardingState = {
       when an older API does not send them: the summary then stays the regular one. */
   package: string;
   item: string;
+  /** "canister_shaker" or "boxes", the order's own (January 2027); "" from an older API. */
+  contents: string;
   price_centavos: number | null;
 };
 
@@ -414,6 +416,7 @@ export function parseOnboardingState(b: unknown): OnboardingState | null {
     expires_at: str(b.expires_at),
     package: str(b.package),
     item: str(b.item),
+    contents: str(b.contents),
     price_centavos: typeof b.price_centavos === "number" && Number.isInteger(b.price_centavos) && b.price_centavos >= 0 ? b.price_centavos : null,
   };
 }

@@ -611,8 +611,8 @@
   var PKG_TEXT = { regular: "Regular · ₱1,488", sale_a: "₱1,388 offer · Package A", sale_b: "₱1,688 offer · Package B" };
   /* The Item column (general, so promo products can sit beside packages later): a short code with no price (the price is in Total); the full name is the hover / screen-reader text. */
   var ITEM = { regular: ["SMP · Regular", "Santé Membership Package, Regular"], sale_a: ["SMP · Offer · Option A", "Santé Membership Package, Upgrade Sale Package A"], sale_b: ["SMP · Offer · Option B", "Santé Membership Package, Upgrade Sale Package B"] };
-  /* A January 2027 canister order is still the regular package; its own item line tells the packer what goes in the parcel. */
-  function isCanister(o) { return !!o && o.package === "regular" && /\b1 Canister\b.*\bShaker\b/i.test(o.item || ""); }
+  /* A January 2027 canister order is still the regular package; its `contents` tells it, and its item line tells the packer what goes in the parcel. */
+  function isCanister(o) { return !!o && o.package === "regular" && o.contents === "canister_shaker"; }
   var CANISTER_ITEM = ["SMP · Canister + Shaker", "Santé Membership Package, 1 Canister + FREE Shaker"];
   function itemCell(o) {
     var it = isCanister(o) ? CANISTER_ITEM : o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(ITEM, o.package) ? ITEM[o.package] : null;

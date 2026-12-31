@@ -11,7 +11,7 @@
      shown by cookie and by reference.
    Nothing here ever redirects to the plain checkout; a checkout opens only on "Try again" after Django confirmed the old
    invoice is expired and unpaid. A bank-transfer answer with a cookie goes to the onboarding page as before. */
-import { CHECKOUT, clearCookie } from "./cookies.ts";
+import { CHECKOUT, clearCookie, fromUpgradePage } from "./cookies.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import { postIsSameOrigin, redirect } from "./member.ts";
 import { consentGiven, hasPixel, onboardingPurchase } from "./meta.ts";
@@ -126,7 +126,9 @@ export async function returnPost(f: ObFlow, text: Record<string, string>): Promi
       const finished = own.kind === "unknown" || own.state === "none" || (own.state === "expired" && own.retry_ok);
       if (!finished) return redirect(RETURN_PATH);
     }
-    const response = redirect(r.package && r.package !== "regular" ? packageHref(r.package) : CHECKOUT_PATH);
+    /* The funnel the order came from (no_funnel, set when it was placed); the payment-status answer does not say it. */
+    const regular = fromUpgradePage(f.request) ? `${CHECKOUT_PATH}?funnel=upgrade_sale` : CHECKOUT_PATH;
+    const response = redirect(r.package && r.package !== "regular" ? packageHref(r.package) : regular);
     if (f.token) clearCookie(response, f.request, CHECKOUT); // the old token has placed its order: the new checkout needs a new one
     return response;
   }

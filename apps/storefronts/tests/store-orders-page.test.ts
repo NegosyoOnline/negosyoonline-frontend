@@ -84,6 +84,16 @@ test("the Item column holds a short code with no price, the full name on hover",
   assert.ok(!t.rows()[1].all((n) => n.classList.contains("po-pkg")).length, "no package chip under Total");
 });
 
+test("a canister order is told by the row's `contents`, in the Item column and in Show details", async () => {
+  const item = "Santé Membership Package · 1 Canister with Stevia (200g) + FREE Shaker";
+  const canister = { contents: "canister_shaker", item };
+  const t = await openPage({ orders: [order("o1", "SMP0001", canister), order("o2", "SMP0002", { contents: "boxes", item: "Santé Membership Package · 2 Boxes With Stevia, 20 Sachets" }), order("o3", "SMP0003", { item })], detail: canister });
+  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-pkg").textContent), ["SMP · Canister + Shaker", "SMP · Regular", "SMP · Regular"]);
+  assert.equal(t.cell(t.rows()[0], "c-pkg").getAttribute("title"), "Santé Membership Package, 1 Canister + FREE Shaker");
+  t.btns(t.cell(t.rows()[0], "ol-act")).filter((b) => b.getAttribute("aria-label") === "Show details")[0].fire("click"); await t.settle();
+  assert.ok(t.$("po-body").textContent.includes(item), "the packer reads the item line");
+});
+
 test("Help this member sign in is gone: not in a row, not in Show details, not in the script or the page's files", async () => {
   const members = { o1: { id: "m1", closed: false, has_signed_in: false } };
   const t = await openPage({ orders: ["o1", "o2"].map((id, i) => order(id, `SMP000${i + 1}`)), members });

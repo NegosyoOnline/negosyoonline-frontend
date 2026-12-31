@@ -12,7 +12,7 @@
    would block a post answered with a redirect off this host.
    Every refusal renders the same page with TWCinc's own words, never a status page. A 429 keeps its status. */
 import { randomBytes } from "node:crypto";
-import { CHECKOUT, CHECKOUT_MAX_AGE, MEMBER, clearCookie, readMemberCookie, setCookie } from "./cookies.ts";
+import { CHECKOUT, CHECKOUT_MAX_AGE, MEMBER, clearCookie, readMemberCookie, setCookie, FUNNEL, FUNNEL_MAX_AGE, fromUpgradePage } from "./cookies.ts";
 import { fetchPack, isAffiliate, memberMe, packContents, packMethods, salePackage, salePackages, SALE_CODES, type Pack, type PackPackage, type Site } from "./django.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import { redirect } from "./member.ts";
@@ -161,6 +161,14 @@ function forget(response: Response, flow: Flow): Response {
   return response;
 }
 
+/** An online order goes to the return page, whose "Try again" must open the funnel the order came from: remember the Upgrade page
+    (no_funnel), and forget it for any other order. */
+function rememberFunnel(response: Response, flow: Flow): Response {
+  if (!flow.chosen && flow.funnel === "upgrade_sale" && flow.pack.contents) setCookie(response, flow.request, FUNNEL, "upgrade_sale", FUNNEL_MAX_AGE);
+  else if (fromUpgradePage(flow.request)) clearCookie(response, flow.request, FUNNEL);
+  return response;
+}
+
 function unavailable(flow: Flow): Response {
   return htmlResponse(landingDocument(packContext(flow.site, { ...flow.pack, available: false }, flow.now)));
 }
@@ -282,7 +290,7 @@ async function place(
   }
   const placed = await checkoutPlace(placeForm(flow, token, text, proof, key), flow.calls);
   if (placed.state === "ok") {
-    if (method === "xendit") return slide(redirect(placed.pay_url ? PAY_PATH : RETURN_PATH), flow, token);
+    if (method === "xendit") return slide(rememberFunnel(redirect(placed.pay_url ? PAY_PATH : RETURN_PATH), flow), flow, token);
     return slide(redirect(ONBOARDING_PATH), flow, token);
   }
   if (placed.state === "unavailable") return unavailable(flow);

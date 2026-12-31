@@ -6,6 +6,7 @@ import { fetchPack, type Pack } from "../src/lib/django.ts";
 import { checkoutGet, checkoutPost, OFFER_CHANGED_LINE, type Flow } from "../src/lib/checkout-flow.ts";
 import { parseLinkPage } from "../src/lib/link-orders.ts";
 import { parseOnboardingState } from "../src/lib/pack-api.ts";
+import { returnPost } from "../src/lib/pack-pay-flow.ts";
 import { packContext } from "../src/views/sante/pack-page.ts";
 import { landingDocument, landingSeo } from "../src/views/sante/pack-landing.ts";
 import { checkoutDocument, checkoutModel } from "../src/views/sante/pack-checkout.ts";
@@ -101,9 +102,11 @@ test("the Upgrade page: the sale's two packages in December, one offer card once
 });
 
 test("an order keeps its own contents on the onboarding summary, whatever is on offer now", () => {
-  const state = (item: string) => parseOnboardingState({ step: "address", order_number: "SMP-1", package: "regular", item, price_centavos: 148800 })!;
+  const state = (item: string, contents?: string) => parseOnboardingState({ step: "address", order_number: "SMP-1", package: "regular", item, price_centavos: 148800, ...(contents ? { contents } : {}) })!;
   assert.equal(saleOf(state(BOXES_ITEM)), null);
-  const can = saleOf(state(CAN_ITEM))!;
+  assert.equal(saleOf(state(BOXES_ITEM, "boxes")), null);
+  assert.equal(saleOf(state(CAN_ITEM, "boxes")), null, "the server's `contents` says, not the words of the item line");
+  const can = saleOf(state(CAN_ITEM, "canister_shaker"))!;
   assert.equal(can.item, CAN_ITEM);
   const card = paidSummary(packContext(SITE, BOXES, NOW), "", can).value;
   assert.match(card, /upgrade-package-b-640/);
@@ -188,4 +191,32 @@ test("a step redrawn after the offer changed says so", async () => {
   const f = fake({ "checkout/code/verify": [ok({ status: "verified" })], "checkout/state": [STATE] });
   const page = await (await checkoutPost(flowOf(f, BOXES), { action: "verify", code: "123456", contents: "canister_shaker" }, null))!.text();
   assert.ok(page.includes(OFFER_CHANGED_LINE));
+});
+
+/* ---- "Try again" on the pay-return page keeps the funnel the checkout came from ---- */
+
+const XENDIT = { ...CANISTER, methods: { direct: false, xendit: true } };
+const PAY = ok({ order_number: "SMP-1", replay: false, pay_url: "https://checkout.xendit.co/web/abc" });
+const funnelCookie = async (funnel: string, o: { had?: boolean; pay_method?: string; pack?: Pack } = {}) => {
+  const f = fake({ "checkout/place": [PAY] });
+  const flow = flowOf(f, o.pack ?? XENDIT);
+  if (o.had) flow.request = new Request(URL0, { headers: { cookie: "no_funnel=upgrade_sale" } });
+  const response = await checkoutPost(flow, { ...PLACE, pay_method: o.pay_method ?? "xendit", contents: "canister_shaker", funnel }, null);
+  return response!.headers.getSetCookie().filter((c) => c.startsWith("no_funnel="));
+};
+
+test("an online order from the Upgrade page is remembered for the return page; any other order forgets it", async () => {
+  assert.deepEqual(await funnelCookie("upgrade_sale"), ["no_funnel=upgrade_sale; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax"]);
+  assert.deepEqual(await funnelCookie("pack_page"), [], "nothing to forget: no new cookie");
+  assert.deepEqual(await funnelCookie("pack_page", { had: true }), ["no_funnel=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"]);
+  assert.deepEqual(await funnelCookie("upgrade_sale", { pack: { ...OLD, methods: { direct: false, xendit: true } } }), [], "an older API: as before");
+  assert.deepEqual(await funnelCookie("upgrade_sale", { pay_method: "direct", pack: CANISTER }), [], "a bank transfer has no return page");
+});
+
+test("Try again opens the checkout of the funnel the order came from", async () => {
+  for (const [cookie, want] of [["no_funnel=upgrade_sale", "?funnel=upgrade_sale"], ["", ""], ["no_funnel=nonsense", ""]]) {
+    const f = fake({ "checkout/payment-status": [ok({ payment_status: "expired", via: "token", package: "regular", retry_ok: true, order_number: "SMP-1", pay_url: null })] });
+    const response = await returnPost({ ...flowOf(f, CANISTER), request: new Request(`${URL0}return/`, { headers: cookie ? { cookie } : {} }) }, { action: "again" });
+    assert.equal(response!.headers.get("location"), `/funnel/membership-pack/checkout/${want}`, cookie);
+  }
 });

@@ -104,12 +104,12 @@ function track(step: "onboarding" | "completed"): Markup {
 `;
 }
 
-/** The order's own sale package, from the API's onboarding state, or null for the regular pack (also an older API that sends none). */
 const CANISTER_CODE = "canister_shaker";
 
-export function saleOf(s: Pick<OnboardingState, "package" | "item" | "price_centavos">): { code: string; item: string; price: string } | null {
-  /* A canister order (January 2027) is told by its own item line; a 2-box order stays as it was. */
-  const canister = s.package === "regular" && /\b1 Canister\b.*\bShaker\b/i.test(s.item);
+/** The order's own sale package or canister pack, from the API's onboarding state, or null for the 2-box pack (also an older API that sends neither). */
+export function saleOf(s: Pick<OnboardingState, "package" | "item" | "price_centavos" | "contents">): { code: string; item: string; price: string } | null {
+  /* A canister order (January 2027) is told by its own `contents`; a 2-box order stays as it was. */
+  const canister = s.package === "regular" && s.contents === CANISTER_CODE;
   if ((s.package !== "sale_a" && s.package !== "sale_b" && !canister) || !s.item) return null;
   return { code: canister ? CANISTER_CODE : s.package, item: s.item, price: s.price_centavos === null ? "" : pesos(s.price_centavos) };
 }

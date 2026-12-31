@@ -12,6 +12,7 @@ import nextConfig from "../next.config.ts";
 import * as route from "../src/app/fraternity-site/[[...path]]/route.ts";
 import { FRATERNITY_ASSETS } from "../src/lib/fraternity/assets.ts";
 import { fraternityHosts } from "../src/lib/fraternity/hosts.ts";
+import { SWITCHES } from "../src/lib/fraternity/switches.ts";
 
 const HOST = "clan.example.test";
 const OTHER = "store.example.test";
@@ -552,9 +553,9 @@ test("account: a new batch asks for review, preferences are sent as booleans, a 
     assert.match(gate.text, /Security check/);
     assert.match(gate.text, /data-countdown="30"/);
     assert.match((await ask("account", { token: MEMBER, form: { action: "gate-verify", kind: "email", code: "123456" } })).text, /New email address/);
-    assert.match((await ask("account", { token: MEMBER, form: { action: "new-send", kind: "mobile", value: "09170000009" } })).text, /Confirm change/);
-    assert.equal(sent.at(-1)!.body.value, "+639170000009");
-    assert.equal((await ask("account", { token: MEMBER, form: { action: "new-verify", kind: "mobile", code: "123456" } })).headers.get("location"), "/account?done=contact");
+    assert.match((await ask("account", { token: MEMBER, form: { action: "new-send", kind: "email", value: "new@example.test" } })).text, /Confirm change/);
+    assert.deepEqual([sent.at(-1)!.body.kind, sent.at(-1)!.body.value], ["email", "new@example.test"]);
+    assert.equal((await ask("account", { token: MEMBER, form: { action: "new-verify", kind: "email", code: "123456" } })).headers.get("location"), "/account?done=contact");
 
     assert.equal((await ask("account", { token: MEMBER, form: { action: "signout-others" } })).headers.get("location"), "/account?done=devices");
   });
@@ -956,7 +957,49 @@ test("a claim that changed or is gone: the admin stays on the claims list with a
   }
 });
 
-test("account: an unconfirmed mobile shows as not confirmed, and that same number can be confirmed", async () => {
+/* The signed-in member as the API answers it, with a confirmed or an unconfirmed mobile. */
+function mobileVerified(verified: boolean): Override {
+  const stub = createStub() as Stub;
+  return (name, body) => {
+    if (name !== "me") return undefined;
+    const a = stub(name, body) as { status: number; body: { me: Record<string, unknown> } };
+    return { status: 200, body: { me: { ...a.body.me, mobile_verified: verified } } };
+  };
+}
+
+test("account: mobile changes are switched off: the number shows, with no control and no hidden form for it", async () => {
+  assert.equal(SWITCHES.mobileContactChange, false);
+  for (const verified of [true, false]) {
+    await withApi(async () => {
+      const page = (await ask("account", { token: MEMBER })).text;
+      assert.match(page, /\+639170000001/);
+      assert.match(page, verified ? /Verified\./ : /Not confirmed yet\./);
+      assert.doesNotMatch(page, /Confirm this number|confirm-mobile|change-mobile|name="kind" value="mobile"/);
+      /* The email keeps its button and its form. */
+      assert.match(page, /form="change-email">Change<\/button>/);
+      assert.match(page, /<form id="change-email"[^>]*>(<input[^>]*>)*<input type="hidden" name="kind" value="email">/);
+      assert.equal([...page.matchAll(/>Change<\/button>/g)].length, 1);
+    }, { override: mobileVerified(verified) });
+  }
+});
+
+test("account: a hand-made mobile post is refused before anything is asked, and never becomes an email change", async () => {
+  for (const action of ["gate-send", "gate-verify", "new-send", "new-verify"]) {
+    for (const kind of ["mobile", " mobile "]) {
+      await withApi(async (sent) => {
+        const res = await ask("account", { token: MEMBER, form: { action, kind, confirm: "1", code: "123456", value: "09170000009", masked: "a***" } });
+        assert.equal(res.status, 403, action);
+        assert.match(res.text, /That request was not allowed/);
+        /* Only the lookup of which fraternity this host serves, which every request makes. */
+        assert.deepEqual(sent.map((s) => s.route), ["site"], action);
+      });
+    }
+  }
+});
+
+test("account: an unconfirmed mobile shows as not confirmed, and that same number can be confirmed once mobile changes are switched on", async (t) => {
+  SWITCHES.mobileContactChange = true;
+  t.after(() => { SWITCHES.mobileContactChange = false; });
   const stub = createStub() as Stub;
   const unconfirmed: Override = (name, body) => {
     if (name !== "me") return undefined;

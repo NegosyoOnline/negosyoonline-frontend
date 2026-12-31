@@ -15,7 +15,7 @@ export const CANISTER_ALT = "A 200g canister of Santé Barley Powder with Stevia
 export const CANISTER_PACK = "1 canister of Santé Barley with Stevia and a free shaker";
 export const CANISTER_CTA = "Get My Canister & Unlock My Discount";
 export const CANISTER_HEADLINE = "Get 1 Canister + FREE Shaker.";
-export const CANISTER_SHARE_IMAGE = "img/sante-canister-share-1200x630.jpg";
+export const CANISTER_SHARE_IMAGE = "img/sante-canister-shaker-share-1200x630.jpg";
 
 export function canisterImage(cls: string, sizes: string, alt: string = CANISTER_ALT, attrs: Markup = html``): Markup {
   return html`<img class="${cls}" src="${asset("img/sante-canister-shaker-640.webp")}" srcset="${asset("img/sante-canister-shaker-640.webp")} 640w, ${asset("img/sante-canister-shaker-960.webp")} 960w" sizes="${sizes}" alt="${alt}" width="640" height="640"${attrs}>`;

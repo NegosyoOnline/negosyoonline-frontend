@@ -74,6 +74,7 @@ const VERSIONS: Record<string, string> = {
   "img/upgrade-package-a-960.webp": "8363aebf", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/upgrade-package-b-640.webp": "e5519e39", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/sante-canister-share-1200x630.jpg": "cdbee545", // the canister product shot centred on white, the share image while the canister pack is on offer (ClickUp z8uq9mywgt)
+  "img/sante-canister-shaker-share-1200x630.jpg": "6cfb566b", // the canister and the real shaker centred on white, the share image while the canister pack is on offer (ClickUp z8uq9mywgt)
   "img/upgrade-package-b-960.webp": "1addaa8b", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/sante-canister-shaker-640.webp": "cc8881b8", // the canister product shot and the real shaker photo side by side: the January canister pack (ClickUp z8uq9mywgt)
   "img/sante-canister-shaker-960.webp": "c717e9f0", // the canister product shot and the real shaker photo side by side: the January canister pack (ClickUp z8uq9mywgt)

@@ -180,6 +180,19 @@ test("December's Package B card keeps the plain canister picture", () => {
   assert.doesNotMatch(sale, /sante-canister-shaker|[Ss]haker/);
 });
 
+test("the share image shows the shaker too for the canister pack; the 2-box pack's is as it was", () => {
+  const shares = (page: string) => [...page.matchAll(/<meta (?:property|name)="(?:og|twitter):image" content="([^"?]*)/g)].map((m) => m[1]!.split("/").pop());
+  const hosts = ["www.santetest.com", "www.live4moreonline.store"];
+  const seo = (pack: Pack, host: string) => landingSeo(packContext(SITE, pack, NOW), host, pack).value;
+  const shared = (pack: Pack) => upgradeSaleDocument(packContext(SITE, pack, NOW), pack, NOW, "", "www.santetest.com").value;
+  const file = "sante-canister-shaker-share-1200x630.jpg";
+  for (const page of [...hosts.map((h) => seo(CANISTER, h)), shared(CANISTER)]) assert.deepEqual(shares(page), [file, file]);
+  for (const pack of [BOXES, OLD]) for (const host of hosts) assert.deepEqual(shares(seo(pack, host)), shares(seo(OLD, host)));
+  assert.deepEqual(shares(seo(BOXES, hosts[0]!)), ["sante-share-1200x630.jpg", "sante-share-1200x630.jpg"]);
+  assert.deepEqual(shares(seo(BOXES, hosts[1]!)), ["live4more-share-1200x630.jpg", "live4more-share-1200x630.jpg"]);
+  assert.deepEqual(shares(shared(BOXES)), ["sante-share-1200x630.jpg", "sante-share-1200x630.jpg"]);
+});
+
 /* ---- the checkout ---- */
 
 type Reply = { status: number; body: unknown };

@@ -116,7 +116,7 @@
     cart.sort(function (a, b) { return D.bundles.indexOf(bundleOf(D.bundles, a.id)) - D.bundles.indexOf(bundleOf(D.bundles, b.id)); });
     changed(); save(); invalidate(); render();
   }
-  function changed() { updated = ""; refused = ""; review = ""; dropEarlier(); }
+  function changed() { updated = ""; refused = ""; review = ""; dropEarlier(); if (paidCart && cartKey() !== paidCart) renewKey(submitKey); }
   function count() { return cart.reduce(function (n, l) { return n + l.qty; }, 0); }
   function cartKey() { return JSON.stringify(cart); }
 
@@ -399,6 +399,23 @@
   });
   var back = q("[data-s12-back]"); if (back) back.addEventListener("click", function () { view("cart"); });
   var form = views.checkout;
+  /* A live campaign: the submit_key names the buyer's current order, so it is kept beside the cart and a reload or a second tab names the same one. The page keeps the key it loaded with, whatever
+     another tab has stored since. It takes a new one after a placed order, or when the cart changes after the server said that order is paid. Blocked storage: data-idem, for this page view. */
+  var SLOT = KEY + "_submit", submitKey = "", paidCart = "";
+  function storedKey() { try { var k = window.localStorage.getItem(SLOT); return /^[A-Za-z0-9_-]{1,64}$/.test(k || "") ? k : ""; } catch (e) { return ""; } }
+  function keepKey(k) { try { window.localStorage.setItem(SLOT, k); } catch (e) { /* storage may be blocked */ } }
+  /* The stored key is removed or replaced only while it is still the one used; another tab's newer key is left, and taken. */
+  function dropKey(used) { if (storedKey() === used) try { window.localStorage.removeItem(SLOT); } catch (e) { /* storage may be blocked */ } }
+  function renewKey(used) {
+    var other = storedKey(); paidCart = "";
+    if (other && other !== used) { submitKey = other; return; }
+    submitKey = Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(24)), function (n) { return (n + 256).toString(16).slice(1); }).join("");
+    keepKey(submitKey);
+  }
+  if (D.live) {
+    submitKey = storedKey();
+    if (!submitKey) { submitKey = form.getAttribute("data-idem") || ""; keepKey(submitKey); }
+  }
   function val(id) { var n = document.getElementById(id); return n ? String(n.value || "").trim() : ""; }
   function errFor(name, text) { var n = q('[data-s12-err="' + name + '"]', form); if (n) { n.textContent = text || ""; n.hidden = !text; } }
   function clearErrors() { earlierShown = false; qa("[data-s12-err]", form).forEach(function (n) { n.textContent = ""; n.hidden = true; }); var c = q("[data-s12-co-err]", form); c.textContent = ""; c.hidden = true; }
@@ -435,8 +452,8 @@
     if (!val("s12-line")) { errFor("line", "Enter your street name, building or house number."); bad++; }
     if (!val("s12-landmark")) { errFor("landmark", "Enter a landmark near the address."); bad++; }
     if (bad) { var first = q("[data-s12-err]:not([hidden]), [data-s12-co-err]:not([hidden])", form); if (first && first.scrollIntoView) first.scrollIntoView({ block: "center" }); return; }
-    var fd = new FormData();
-    fd.append("submit_key", form.getAttribute("data-idem") || "");
+    var fd = new FormData(), used = D.live ? submitKey : form.getAttribute("data-idem") || "", sentCart = cartKey();
+    fd.append("submit_key", used);
     fd.append("fingerprint", quote.fingerprint || "");
     fd.append("lines", JSON.stringify(cart.map(function (l) { return { id: l.id, qty: l.qty }; })));
     fd.append("address", JSON.stringify({ line: val("s12-line"), barangay: a.barangay, city: a.city, province: a.province, zip: a.zip, landmark: val("s12-landmark") }));
@@ -447,7 +464,8 @@
       if (r.status === 401) { save(); window.location.assign("/"); return; }
       var d = r.data || {};
       if (r.ok && d.order_id && d.order_number) {
-        if (D.live && (d.earlier === "paid" || d.earlier === "open")) earlierOrder(d); else placed(d);
+        if (D.live && d.earlier === "paid") { dropKey(used); paidCart = sentCart; if (cartKey() !== sentCart) renewKey(used); }
+        if (D.live && (d.earlier === "paid" || d.earlier === "open")) earlierOrder(d); else { if (D.live) renewKey(used); placed(d); }
         return;
       }
       var e = errOf(r), fields = e.fields || {}, shown = 0;

@@ -5,7 +5,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { randomBytes } from "node:crypto";
+import { randomBytes, webcrypto } from "node:crypto";
 import { CAMPAIGNS, CAMPAIGN_JANUARY, CAMPAIGN_YEAR_END, parseState, saleApi, salePercent, type SaleState } from "../src/lib/sale-1212.ts";
 import { BUNDLE_PACKSHOTS, VIEW_1212, VIEW_JANUARY, VIEW_XMAS, VIEW_YEAR_END, saleSection, viewOf } from "../src/views/sante/sale-1212.ts";
 import { saleOrderPage, saleReturnPage } from "../src/lib/sale-orders-flow.ts";
@@ -180,7 +180,10 @@ const PRICES_CHANGED: Reply = { status: 409, body: { error: { code: "prices_chan
 const PRICE_LINE = "Prices have changed. Please review your new total before paying.";
 const BUNDLE_LINE = "This bundle has changed. Please check what is included and your total before paying.";
 
-function page(replies: Record<string, Reply[]>, saved: Record<string, number> = { "JAN-A": 1 }, view = VIEW_JANUARY, session = new Map<string, string>()) {
+const KEY = "idem-key-1";
+/* The browser the page runs in: `store` is its localStorage (shared by two pages that are two tabs, or a page and its reload), `idem` the data-idem this page view was served with. */
+type Browser = { store?: Map<string, string>; idem?: string; blocked?: boolean; touched?: string[] };
+function page(replies: Record<string, Reply[]>, saved: Record<string, number> = { "JAN-A": 1 }, view = VIEW_JANUARY, session = new Map<string, string>(), browser: Browser = {}) {
   const doc = makeDocument() as unknown as { createElement(tag: string): Node };
   const found = new Map<string, Node>();
   const get = (sel: string): Node => {
@@ -195,12 +198,17 @@ function page(replies: Record<string, Reply[]>, saved: Record<string, number> = 
   const adds = FIRST.map((b) => { const n = doc.createElement("button"); n.setAttribute("data-s12-add", b.id); return n; });
   const data = doc.createElement("script");
   data.textContent = section({}, view).match(/id="s12-data">([^]*?)<\/script>/)![1]!;
-  const store = new Map<string, string>([[view.storageKey, JSON.stringify(saved)]]);
+  const store = browser.store ?? new Map<string, string>();
+  store.set(view.storageKey, JSON.stringify(saved));
+  get("view:checkout").setAttribute("data-idem", browser.idem ?? KEY);
   const timers: ((() => void) | null)[] = [];
   const calls: string[] = [], placed: FormData[] = [];
   const reloads: number[] = [], assigned: string[] = [];
   const document = Object.assign(doc, { querySelector: (s: string) => get(s.replace(/^\[data-s12-view="(\w+)"\]$/, "view:$1")), querySelectorAll: (s: string) => (s === "[data-s12-add]" ? adds : /^\[data-s12-|^#s12-h$/.test(s) ? [get(s)] : []), getElementById: (id: string) => (id === "s12-data" ? data : get("#" + id)), documentElement: doc.createElement("html") });
-  const window = { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } }, sessionStorage: { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => { session.set(k, v); }, removeItem: (k: string) => { session.delete(k); } }, location: { assign: (to: string) => { assigned.push(to); }, reload: () => { reloads.push(1); } } };
+  const touch = (k: string): void => { browser.touched?.push(k); };
+  const localStorage = { getItem: (k: string) => { touch(k); return store.get(k) ?? null; }, setItem: (k: string, v: string) => { touch(k); store.set(k, v); }, removeItem: (k: string) => { touch(k); store.delete(k); } };
+  /* crypto as a plain-http page has it: getRandomValues only, no randomUUID */
+  const window = { crypto: { getRandomValues: (a: Uint8Array) => webcrypto.getRandomValues(a) }, get localStorage() { if (browser.blocked) throw new Error("SecurityError"); return localStorage; }, sessionStorage: { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => { session.set(k, v); }, removeItem: (k: string) => { session.delete(k); } }, location: { assign: (to: string) => { assigned.push(to); }, reload: () => { reloads.push(1); } } };
   const fetch = (url: string, init: { body: unknown }) => {
     const kind = url.endsWith("/quote") ? "quote" : url.endsWith("/state") ? "state" : "place";
     calls.push(kind);
@@ -267,7 +275,6 @@ test("prices_changed on placement: back to the cart with the new figures; the ne
   const later = offer(LATER, []);
   const p = page({ quote: [quoteOf(FIRST), quoteOf(later)], place: [PRICES_CHANGED, { status: 200, body: { order_id: "o", order_number: "JAN-1", invoice_url: "" } }], state: [{ status: 200, body: BODY({ bundles: later }) }] });
   await p.settle();
-  p.form.setAttribute("data-idem", "idem-key-1");
   p.fill(); p.proceed.fire("click"); assert.equal(p.form.hidden, false);
   p.form.fire("submit"); await p.settle();
   assert.deepEqual(p.calls, ["quote", "place", "state", "quote"]);
@@ -309,13 +316,11 @@ test("other campaigns are unchanged: no state/ read, no review line, no dates", 
 });
 
 /* ---- a second Place Order: the server's "earlier" (January only) ---- */
-const KEY = "idem-key-1";
 const PLACED = { order_id: "ord_1", order_number: "JAN-0001", replay: false, invoice_url: "https://checkout.xendit.co/web/x" };
 const earlierReply = (earlier: string): Reply => ({ status: 200, body: { ...PLACED, replay: true, invoice_url: null, earlier } });
 type Tree = Node & { childNodes: (Node & { textContent: string })[] };
-async function order(replies: Record<string, Reply[]>, view = VIEW_JANUARY) {
-  const p = page(replies, { "JAN-A": 1 }, view);
-  p.form.setAttribute("data-idem", KEY);
+async function order(replies: Record<string, Reply[]>, view = VIEW_JANUARY, browser: Browser = {}) {
+  const p = page(replies, { "JAN-A": 1 }, view, new Map(), browser);
   await p.settle();
   p.fill(); p.proceed.fire("click");
   const box = p.get("view:checkout [data-s12-co-err]") as Tree;
@@ -371,6 +376,143 @@ test("Year-End ignores \"earlier\": it goes on to payment as before", async () =
   assert.equal(p.box.textContent, ""); assert.equal(p.get("[data-s12-placed-no]").textContent, "JAN-0001");
   assert.deepEqual(p.assigned, ["/dashboard/purchases/#order-ord_1"]); assert.equal(p.cart(), "{}");
 });
+
+/* ---- the submit_key is kept beside the cart (January only): a reload or a second tab still names the same order ---- */
+const SLOT = `${VIEW_JANUARY.storageKey}_submit`;
+const LOST: Reply = { status: 0, body: {} };
+const OK: Reply = { status: 200, body: PLACED };
+const ONE = quoteOf(FIRST), TWO = quoteOf(FIRST, { "JAN-A": 2 });
+const keyOf = (f: FormData) => f.get("submit_key") as string;
+type Opened = Awaited<ReturnType<typeof order>>;
+/** The buyer changes the cart, waits for the quote and goes to the checkout again. */
+const change = async (p: Opened) => { p.adds[0]!.fire("click"); await p.settle(); p.proceed.fire("click"); };
+const fresh = (key: string, ...old: string[]) => { assert.match(key, /^[A-Za-z0-9_-]{1,64}$/); for (const o of old) assert.notEqual(key, o); };
+
+test("a reload after a lost answer sends the same key", async () => {
+  const store = new Map<string, string>();
+  const first = await order({ quote: [ONE], place: [LOST] }, VIEW_JANUARY, { store });
+  await first.send();
+  const reloaded = await order({ quote: [ONE], place: [OK] }, VIEW_JANUARY, { store, idem: "idem-key-2" });
+  await reloaded.send();
+  assert.equal(keyOf(first.placed[0]!), KEY); assert.equal(keyOf(reloaded.placed[0]!), KEY);
+});
+
+test("two pages open on the same storage send the same key; the second still sends it after the first placed its order, and the next page view has a new one", async () => {
+  const store = new Map<string, string>();
+  const a = await order({ quote: [ONE], place: [OK] }, VIEW_JANUARY, { store });
+  const b = await order({ quote: [ONE], place: [LOST, LOST] }, VIEW_JANUARY, { store, idem: "idem-key-2" });
+  await b.send();
+  await a.send();
+  await b.send();
+  assert.deepEqual([keyOf(a.placed[0]!), keyOf(b.placed[0]!), keyOf(b.placed[1]!)], [KEY, KEY, KEY]);
+  fresh(store.get(SLOT)!, KEY, "idem-key-2");
+  const next = await order({ quote: [ONE], place: [OK] }, VIEW_JANUARY, { store, idem: "idem-key-3" });
+  const kept = store.get(SLOT)!;
+  await next.send();
+  assert.equal(keyOf(next.placed[0]!), kept);
+});
+
+test("after a placed order the same page takes a new key and keeps it", async () => {
+  const store = new Map<string, string>();
+  const p = await order({ quote: [ONE, ONE], place: [OK, LOST] }, VIEW_JANUARY, { store });
+  await p.send(); await change(p); await p.send();
+  fresh(keyOf(p.placed[1]!), KEY); assert.equal(store.get(SLOT), keyOf(p.placed[1]!));
+});
+
+test("after a placed order another tab's newer key is taken, not overwritten", async () => {
+  const store = new Map<string, string>();
+  const p = await order({ quote: [ONE, ONE], place: [OK, LOST] }, VIEW_JANUARY, { store });
+  store.set(SLOT, "other-tab-key");
+  await p.send();
+  assert.equal(store.get(SLOT), "other-tab-key");
+  await change(p); await p.send();
+  assert.equal(keyOf(p.placed[1]!), "other-tab-key");
+});
+
+test("after \"paid\": the message and the cart stay, pressing again unchanged sends the same key, a changed cart takes a new one", async () => {
+  const store = new Map<string, string>();
+  const p = await order({ quote: [ONE, TWO], place: [earlierReply("paid"), earlierReply("paid"), LOST] }, VIEW_JANUARY, { store });
+  await p.send();
+  assert.equal(store.has(SLOT), false); assert.match(p.box.textContent, /already paid/); assert.equal(p.cart(), JSON.stringify({ "JAN-A": 1 }));
+  await p.send();
+  assert.equal(keyOf(p.placed[1]!), KEY); assert.match(p.box.textContent, /already paid/); assert.equal(store.has(SLOT), false);
+  await change(p); await p.send();
+  fresh(keyOf(p.placed[2]!), KEY); assert.equal(store.get(SLOT), keyOf(p.placed[2]!));
+});
+
+test("after \"paid\", a reload takes a new key, so the buyer can order again", async () => {
+  const store = new Map<string, string>();
+  const p = await order({ quote: [ONE], place: [earlierReply("paid")] }, VIEW_JANUARY, { store });
+  await p.send();
+  const reloaded = await order({ quote: [ONE], place: [OK] }, VIEW_JANUARY, { store, idem: "idem-key-2" });
+  await reloaded.send();
+  assert.equal(keyOf(reloaded.placed[0]!), "idem-key-2"); assert.deepEqual(reloaded.assigned, [PLACED.invoice_url]);
+});
+
+test("a cart changed while the \"paid\" answer was on its way takes a new key", async () => {
+  const p = await order({ quote: [ONE, TWO], place: [earlierReply("paid"), LOST] });
+  p.form.fire("submit"); p.adds[0]!.fire("click"); await p.settle();
+  p.proceed.fire("click"); await p.send();
+  fresh(keyOf(p.placed[1]!), KEY);
+});
+
+test("\"paid\" in one tab leaves another tab's newer key in storage", async () => {
+  const store = new Map<string, string>();
+  const p = await order({ quote: [ONE, TWO], place: [earlierReply("paid"), LOST] }, VIEW_JANUARY, { store });
+  store.set(SLOT, "other-tab-key");
+  await p.send();
+  assert.equal(store.get(SLOT), "other-tab-key");
+  await change(p); await p.send();
+  assert.equal(keyOf(p.placed[1]!), "other-tab-key");
+});
+
+for (const [title, reply] of [
+  ["earlier open", earlierReply("open")], ["a lost answer", LOST], ["prices changed", PRICES_CHANGED],
+  ["sold out", { status: 409, body: { error: { code: "sold_out", message: "Sold out." } } }],
+  ["sale ended", { status: 409, body: { error: { code: "sale_ended", message: "Ended." } } }],
+  ["not eligible", { status: 403, body: { error: { code: "not_eligible", message: "No." } } }],
+  ["a field refusal", { status: 400, body: { error: { code: "invalid", fields: { line: "Too long." } } } }],
+] as const) {
+  test(`the key stays after ${title}, even with a changed cart and a reload`, async () => {
+    const store = new Map<string, string>();
+    const p = await order({ quote: [ONE, TWO, TWO], place: [reply, LOST], state: [{ status: 200, body: BODY() }] }, VIEW_JANUARY, { store });
+    await p.send();
+    assert.equal(store.get(SLOT), KEY);
+    await p.settle(); await change(p); await p.send();
+    assert.equal(keyOf(p.placed[1]!), KEY); assert.equal(store.get(SLOT), KEY);
+  });
+}
+
+test("blocked storage: the page's data-idem is sent, and ordering works", async () => {
+  const p = page({ quote: [ONE], place: [LOST, OK] }, { "JAN-A": 1 }, VIEW_JANUARY, new Map(), { blocked: true });
+  p.adds[0]!.fire("click"); await p.settle();
+  p.fill(); p.proceed.fire("click");
+  p.form.fire("submit"); await p.settle(); p.form.fire("submit"); await p.settle();
+  assert.deepEqual(p.placed.map(keyOf), [KEY, KEY]); assert.deepEqual(p.assigned, [PLACED.invoice_url]);
+});
+
+test("a stored value that is not a key is replaced by the page's own", async () => {
+  const store = new Map([[SLOT, "x".repeat(65)]]);
+  const p = await order({ quote: [ONE], place: [LOST] }, VIEW_JANUARY, { store });
+  await p.send();
+  assert.equal(keyOf(p.placed[0]!), KEY); assert.equal(store.get(SLOT), KEY);
+});
+
+test("no randomUUID: it does not exist on plain http", () => {
+  assert.doesNotMatch(read("public/assets/sante/js/sale-1212.js"), /randomUUID/);
+});
+
+for (const view of [VIEW_1212, VIEW_XMAS, VIEW_YEAR_END]) {
+  test(`${view.title}: no kept key is read or written, data-idem is sent as today`, async () => {
+    const slot = `${view.storageKey}_submit`, touched: string[] = [], store = new Map([[slot, "not-for-this-campaign"]]);
+    const p = await order({ quote: [ONE, ONE], place: [earlierReply("paid"), LOST] }, view, { store, touched });
+    await p.send(); await change(p);
+    p.form.setAttribute("data-idem", "idem-as-served-now");
+    await p.send();
+    assert.deepEqual(p.placed.map(keyOf), [KEY, "idem-as-served-now"]);
+    assert.deepEqual([...new Set(touched)], [view.storageKey]); assert.equal(store.get(slot), "not-for-this-campaign");
+  });
+}
 
 /* ---- nothing served says what comes later ---- */
 function files(dir: string): string[] {

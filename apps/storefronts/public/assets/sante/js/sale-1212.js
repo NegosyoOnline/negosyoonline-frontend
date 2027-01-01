@@ -100,6 +100,7 @@
   /* The page was loaded again because the offer changed: the request to review survives that load, once. */
   if (D.live) { try { if (window.sessionStorage.getItem(KEY + "_review")) { window.sessionStorage.removeItem(KEY + "_review"); review = CHANGED; } } catch (e) { /* storage may be blocked */ } }
   var quote = null, quoteKey = "", pending = false, seq = 0, timer = null, busy = false, drawerOpen = false, lastFocus = null, locked = {};
+  var leaving = false, reloadDue = false; /* a placed order's page is on its way to payment; a countdown's reload that is waiting */
 
   function q(sel, root) { return (root || document).querySelector(sel); }
   function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -128,7 +129,17 @@
   var cells = { d: q("[data-s12-d]"), h: q("[data-s12-h]"), m: q("[data-s12-m]"), s: q("[data-s12-s]") };
   var target = phase === "before" ? D.starts_at : phase === "during" ? D.ends_at : "";
   function two(n) { return n < 10 ? "0" + n : String(n); }
+  /* The countdown's reload. A live campaign never loads the page again under an order being placed, on its way to payment, or under the server's answer about an earlier order: it waits, and
+     tick() asks again. A cart kept across that load is to be reviewed (its offer may be another one now). */
+  function reloadPage() {
+    reloadDue = !!D.live && (busy || leaving || earlierShown);
+    if (reloadDue) return;
+    if (D.live && phase === "during" && cart.length) askReview();
+    window.location.reload();
+  }
+  function askReview() { try { window.sessionStorage.setItem(KEY + "_review", "1"); } catch (e) { /* storage may be blocked */ } }
   function tick() {
+    if (reloadDue) reloadPage();
     if (!target || !cells.s) return;
     var p = countdownParts(target, Date.now() + offset);
     cells.d.textContent = two(p.d); cells.h.textContent = two(p.h); cells.m.textContent = two(p.m); cells.s.textContent = two(p.s);
@@ -137,7 +148,9 @@
       var last = 0;
       try { last = Number(window.sessionStorage.getItem("no_s12_reload") || 0); window.sessionStorage.setItem("no_s12_reload", String(Date.now())); } catch (e) { last = 0; }
       target = "";
-      if (Date.now() - last > 15000) setTimeout(function () { window.location.reload(); }, 1200);
+      /* a live campaign's second zero inside that time waits it out rather than being dropped */
+      var soon = Date.now() - last <= 15000;
+      if (!soon || D.live) setTimeout(reloadPage, soon ? 15000 : 1200);
     }
   }
   var labelEl = q("[data-s12-label]");
@@ -264,10 +277,11 @@
     post("/state", {}).then(function (r) {
       if (r.status === 401) { window.location.assign("/"); return; }
       var fresh = r.ok && r.data && r.data.state === "during" && Array.isArray(r.data.bundles) ? r.data.bundles : null;
-      var stale = !fresh || D.bundles.some(function (b) { var n = bundleOf(fresh, b.id); return !n || typeof n.price_centavos !== "number" || (b.sold_out && !n.sold_out); });
+      /* an answer from after this page's end belongs to a page drawn differently: the server draws it */
+      var stale = !fresh || Date.parse(r.data.server_now) >= Date.parse(D.ends_at) || D.bundles.some(function (b) { var n = bundleOf(fresh, b.id); return !n || typeof n.price_centavos !== "number" || (b.sold_out && !n.sold_out); });
       if (stale) { /* the server draws the whole page again; the cart is kept */
-        try { window.sessionStorage.setItem(KEY + "_review", "1"); } catch (e) { /* storage may be blocked */ }
-        window.location.reload(); return;
+        askReview();
+        reloadPage(); return; /* held like the countdown's: `redrawing` stays set while it waits, so nothing is paid at the old figures */
       }
       var gifts = why === "gifts", out = [];
       D.bundles.forEach(function (b) {
@@ -295,6 +309,8 @@
       var words = giftText(b.gifts);
       n = at("gift"); if (n) n.hidden = !words;
       n = at("gift-text"); if (n) n.textContent = words;
+      /* the gift with a picture: shown only while the server sends that very gift; otherwise the gift icon stands (css) */
+      n = at("gift-pic"); if (n) n.hidden = !(b.gifts || []).some(function (g) { return g.code === D.giftPic; });
     });
     var p = salePercent(D.bundles);
     function live(t) { return p ? t[0].split("{p}").join(String(p)) : t[1]; }
@@ -349,6 +365,7 @@
     var f = q("[data-s12-close]", drawer); if (f) f.focus();
   }
   function closeDrawer() {
+    if (reloadDue) dropEarlier(); /* closing puts the earlier-order message away, so a reload waiting on it can go */
     drawerOpen = false; drawer.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); scrim.hidden = true; document.documentElement.classList.remove("s12-lock"); render();
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
@@ -483,9 +500,12 @@
     view("placed"); set("[data-s12-placed-no]", String(o.order_number));
     var target = typeof o.invoice_url === "string" && /^https:\/\//.test(o.invoice_url) ? o.invoice_url : "/dashboard/purchases/#order-" + encodeURIComponent(String(o.order_id)); /* My Purchases at the order's card (MYPURCHASES-ORDER-CARDS) */
     var a = q("[data-s12-placed-link]"); if (a) a.setAttribute("href", target);
+    leaving = true;
     setTimeout(function () { window.location.assign(target); }, 700);
   }
 
+  /* Back from the payment page with this one restored as it was: it is no longer on its way anywhere. */
+  if (window.addEventListener) window.addEventListener("pageshow", function (e) { if (e.persisted) { leaving = false; tick(); } });
   render();
   if (updated) { save(); say(""); } /* the cleaned cart is kept, so the notice does not come back on a later load */
   if (D.eligible && phase === "during" && cart.length) invalidate();

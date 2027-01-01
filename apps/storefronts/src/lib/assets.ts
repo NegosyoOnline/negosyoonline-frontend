@@ -48,12 +48,14 @@ const VERSIONS: Record<string, string> = {
   "img/sale-year-end/bundle-a.webp": "63df6b39", // Coach Ed's supplied Year-End Mega Clearance Sale art (ClickUp z8uq9mykg1), shown as is
   "img/sale-year-end/bundle-b.webp": "14a7cd21", // Coach Ed's supplied Year-End Mega Clearance Sale art (ClickUp z8uq9mykg1), shown as is
   "img/sale-year-end/bundle-c.webp": "7fb592df", // Coach Ed's supplied Year-End Mega Clearance Sale art (ClickUp z8uq9mykg1), shown as is
-  "img/sale-january/hero-banner-2000x667.webp": "678cd6ce", // January Stock-Up Sale banner: Coach Ed's own Year-End banner art with the new name and dates, no percent (parent task z8uq9mywgt)
+  "img/sale-january/hero-banner-2000x667.webp": "48282d61", // January Stock-Up Sale banner: Coach Ed's own Year-End banner art with the new name and dates, no percent (parent task z8uq9mywgt)
+  "img/sale-january/hero-banner-b-2000x667.webp": "404fa6dd", // the same banner with the second part's dates (JANUARY-SALE-DATES-BY-PART)
+  "img/sale-january/shaker.webp": "8b49924f", // the real free shaker, beside the gift words on the January cards (z8uq9mywgt)
   "img/sale-year-end/bundle-a6.webp": "81e64040", // Year-End bundle picture made from Coach Ed's own art for the new bundle (ClickUp z8uq9mywgv)
   "img/sale-year-end/bundle-b3.webp": "46a0a674", // Year-End bundle picture made from Coach Ed's own art for the new bundle (ClickUp z8uq9mywgv)
   "img/12-12-mega-sale-hero-2000x667.webp": "24084386", // Coach Ed's supplied 2000x667 hero banner, 12.12 Mega Sale (ClickUp z8uq9mr0fk), shown as is
-  "js/sale-1212.js": "4942dbf8", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
-  "css/sale-1212.css": "ed72914b", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
+  "js/sale-1212.js": "4d532e94", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
+  "css/sale-1212.css": "e68b572c", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
   "css/twc-home-prompt.css": "00acd838", // this storefront's own file: the "Add TWC to your Home Screen" popup (ClickUp z8uq9mwzz3)
   "js/hls.min.js": "257fe640", // hls.js 1.5.20 (pinned in package.json, copied from its dist/), self-hosted for the TWC popup video (ClickUp z8uq9mwzz3, TWC-HOME-FIX-8): iPhone plays HLS only through MediaSource, and its native HLS gets no Referer from the video CDN
   "js/twc-home-prompt.js": "6eef35c9", // this storefront's own file: its behaviour, Android "Install app" with the appinstalled confirm, the X for this visit, "I already added it" and the silent confirm from the Home Screen app (ClickUp z8uq9mwzz3)

@@ -35,6 +35,15 @@ export const PACK_INCLUSIONS: string[] = [
   "No renewal fees, monthly quotas, or maintenance purchases",
 ];
 
+/** The same lines while the pack is the canister and free shaker (ClickUp z8uq9mywgt). */
+export const CANISTER_INCLUSIONS: string[] = [
+  "1 canister of Santé Barley with Stevia (200g)",
+  "FREE shaker, while supplies last",
+  ...PACK_INCLUSIONS.slice(2),
+];
+
+const inclusions = (offer: TwcOffer | null): string[] => (offer?.canister ? CANISTER_INCLUSIONS : PACK_INCLUSIONS);
+
 const PACK_NOT_AVAILABLE = "The Membership Pack is not open for orders right now. Send us a message and we will let you know when it is.";
 
 /** The primary call to action of a section: Join when the pack can be bought now, otherwise a link to the Help page. */
@@ -91,6 +100,10 @@ const STARTER_PATH: { n: string; title: string; text: string }[] = [
   { n: "4", title: "Learn With the Team", text: "Follow the guided steps, join the live trainings and ask the community." },
 ];
 
+const starterPath = (offer: TwcOffer | null): typeof STARTER_PATH => (offer?.canister
+  ? STARTER_PATH.map((s) => (s.n === "2" ? { ...s, text: "Your canister of Santé Barley with Stevia and your free shaker are shipped to you, free nationwide." } : s))
+  : STARTER_PATH);
+
 const PROOF: { title: string; text: string }[] = [
   { title: "Live trainings", text: "Real sessions with real people on the team." },
   { title: "Filipino-built", text: "Made by Filipinos, for Filipinos, in our own words." },
@@ -98,12 +111,13 @@ const PROOF: { title: string; text: string }[] = [
   { title: "Santé Barley team", text: "A recognized team of independent distributors." },
 ];
 
-export function faqList(price: string | null): { q: string; a: string }[] {
+export function faqList(price: string | null, canister = false): { q: string; a: string }[] {
+  const pack = canister ? "1 canister of Santé Barley with Stevia and a free shaker, while supplies last," : "2 boxes of Santé Barley 10’s with Stevia,";
   const priced = price ? `${price} ` : "";
   return [
     { q: "Is TWC part of Santé?", a: "No. TWC is a team of independent Santé distributors. We are not a Santé branch." },
-    { q: "What is the Preferred Membership?", a: `It is the TWC membership: a ${priced}one-time payment for the Membership Pack of 2 boxes of Santé Barley 10’s with Stevia, which unlocks Lifetime Membership.` },
-    { q: "Is the price a joining fee?", a: "No. The price is payment for your Membership Pack of 2 boxes of Santé Barley 10’s with Stevia. Your qualifying purchase unlocks Lifetime Membership, with no separate membership joining fee." },
+    { q: "What is the Preferred Membership?", a: `It is the TWC membership: a ${priced}one-time payment for the Membership Pack of ${pack} which unlocks Lifetime Membership.` },
+    { q: "Is the price a joining fee?", a: `No. The price is payment for your Membership Pack of ${canister ? "1 canister of Santé Barley with Stevia and a free shaker" : "2 boxes of Santé Barley 10’s with Stevia"}. Your qualifying purchase unlocks Lifetime Membership, with no separate membership joining fee.` },
     { q: "Is shipping included?", a: "Yes. Free nationwide shipping in the Philippines is included with the Membership Pack." },
     { q: "Do I need to renew my membership?", a: "No. Your Lifetime Membership does not require an annual or recurring membership renewal fee, monthly quotas or maintenance purchases." },
     { q: "Where do I buy Santé products after I join?", a: "At the Santé partner store. Orders are placed and paid there." },
@@ -118,7 +132,7 @@ function priceCard(offer: TwcOffer): Markup {
   <div class="twc-price-card">
     <p class="twc-price-name">Preferred Membership</p>
     <p class="twc-price"><span>${offer.price}</span> one-time</p>
-    <ul class="twc-checks">${PACK_INCLUSIONS.map((i) => html`<li>${tick}${i}</li>`)}</ul>
+    <ul class="twc-checks">${inclusions(offer).map((i) => html`<li>${tick}${i}</li>`)}</ul>
     ${offer.checkout ? html`<p><a class="twc-btn gold lg block" href="${offer.checkout}">Join for ${offer.price}</a></p>` : html`<p class="twc-note">${PACK_NOT_AVAILABLE}</p>`}
     <p class="twc-note">One-time payment for the Membership Pack. No renewal fee.</p>
   </div>
@@ -179,7 +193,7 @@ export function homeBody(v: HomeModel, offer: TwcOffer | null): Markup {
 <section class="twc-sec" id="starter-path"><div class="twc-wrap">
   <div class="twc-head"><p class="twc-kicker">Your starter path</p><h2>Start in 4 Steps</h2>
   <p>The Preferred Membership gives you one clear way in: the Membership Pack, your member dashboard and the team.</p></div>
-  <ol class="twc-grid four steps">${STARTER_PATH.map((s) => html`<li class="twc-card step"><b class="twc-num round">${s.n}</b><h3>${s.title}</h3><p>${s.text}</p></li>`)}</ol>
+  <ol class="twc-grid four steps">${starterPath(offer).map((s) => html`<li class="twc-card step"><b class="twc-num round">${s.n}</b><h3>${s.title}</h3><p>${s.text}</p></li>`)}</ol>
 </div></section>
 
 <section class="twc-sec alt" id="what-you-get"><div class="twc-wrap twc-split">
@@ -187,7 +201,7 @@ export function homeBody(v: HomeModel, offer: TwcOffer | null): Markup {
     <p class="twc-kicker">What you get</p>
     <h2>Everything in the Membership Pack${offer ? html` for ${offer.price}` : ""}</h2>
     <p>One purchase. A clear list of what you receive, with nothing hidden.</p>
-    <ul class="twc-checks">${PACK_INCLUSIONS.map((i) => html`<li>${tick}${i}</li>`)}</ul>
+    <ul class="twc-checks">${inclusions(offer).map((i) => html`<li>${tick}${i}</li>`)}</ul>
     <p class="twc-note">${TWC_STANCE}</p>
   </div>
   <div class="twc-photo-wrap"><img src="${asset("img/twc-why.webp")}" alt="A live TWC training with members holding their certificates" width="800" height="500" loading="lazy"></div>
@@ -203,7 +217,7 @@ ${offer ? priceCard(offer) : ""}
 
 <section class="twc-sec${offer ? "" : " alt"}" id="faq"><div class="twc-wrap narrow">
   <div class="twc-head"><p class="twc-kicker">Questions</p><h2>Frequently Asked Questions</h2></div>
-  ${faqList(offer?.price ?? null).map((f, i) => html`<details class="twc-faq"${i === 0 ? html` open` : ""}><summary>${f.q}</summary><p>${f.a}</p></details>`)}
+  ${faqList(offer?.price ?? null, offer?.canister).map((f, i) => html`<details class="twc-faq"${i === 0 ? html` open` : ""}><summary>${f.q}</summary><p>${f.a}</p></details>`)}
   <p class="twc-center">More questions? <a href="${PAGE_PATH.help}">Contact the team</a>.</p>
 </div></section>
 
@@ -298,7 +312,7 @@ export function helpBody(v: HomeModel, offer: TwcOffer | null): Markup {
     <input id="cf-${key}" type="${type}" name="${key}" value="${f.values[key]}" maxlength="${max}"${f.errors[key] ? html` class="bad" aria-invalid="true"` : ""}>
     ${f.errors[key] ? html`<div class="sf-contact-error">${f.errors[key]}</div>` : ""}</div>`;
   const hasContact = v.dist.name || v.biz.contact_email || v.biz.contact_mobile || v.socials.facebook || v.socials.instagram || v.socials.tiktok;
-  const faq = faqList(offer?.price ?? null).slice(0, 4);
+  const faq = faqList(offer?.price ?? null, offer?.canister).slice(0, 4);
   return html`
 ${pageHead("Help and contact", "How Can We Help?", "Send the team a message. We read every one.")}
 <section class="twc-sec"><div class="twc-wrap twc-split">

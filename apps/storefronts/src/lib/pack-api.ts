@@ -262,6 +262,7 @@ export function checkoutPaymentStatus(args: Base & { token: string; order_ref?: 
         via: b.via === "token" || b.via === "ref" ? b.via : "",
         package: typeof b.package === "string" && /^[a-z0-9_]{1,32}$/.test(b.package) ? b.package : "",
         retry_ok: b.retry_ok === true,
+        funnel: funnelOf(b.funnel) ?? "", // the funnel the order came from; "" when not said (an older API)
         paid: b.payment_status === "paid" ? paidInfo(b.paid) : null,
       } : null),
     c,
@@ -376,6 +377,8 @@ export type OnboardingState = {
       when an older API does not send them: the summary then stays the regular one. */
   package: string;
   item: string;
+  /** "canister_shaker" or "boxes", the order's own (January 2027); "" from an older API. */
+  contents: string;
   price_centavos: number | null;
 };
 
@@ -414,6 +417,7 @@ export function parseOnboardingState(b: unknown): OnboardingState | null {
     expires_at: str(b.expires_at),
     package: str(b.package),
     item: str(b.item),
+    contents: str(b.contents),
     price_centavos: typeof b.price_centavos === "number" && Number.isInteger(b.price_centavos) && b.price_centavos >= 0 ? b.price_centavos : null,
   };
 }

@@ -272,10 +272,11 @@ export function partnershipFrame(f: Frame, o: { page: string; active: MenuKey; l
 /* Referral Links (ClickUp z8uq9mq94d; compact, ClickUp z8uq9m92fv REFERRAL-LINKS-COMPACT): each shareable page of Santé with this member's own link (the hub's referral link, same host and ?ref=<username>).
    The name and description (may wrap) on the left; on the right one input group: the full URL (https://..., one line, ellipsis, in its title too) with the icon-only Copy and Open buttons attached to its right end (no Share: it did the same as Copy, Coach Ed).
    Without a link the card says NO_LINK and no row has buttons. Wired by js/pack-partnership.js (data-phq-copy). */
-function referralRow(page: (typeof REFERRAL_PAGES)[number], base: string): Markup {
+function referralRow(page: (typeof REFERRAL_PAGES)[number], base: string, canister: boolean): Markup {
   const link = referralLinkFor(base, page.path);
+  const description = canister ? page.canisterDescription : page.description;
   return html`<li class="rl-row" data-referral="${page.key}">
-    <div class="rl-info"><div class="rl-name">${page.name}</div><p class="rl-desc" title="${page.description}">${page.description}</p></div>
+    <div class="rl-info"><div class="rl-name">${page.name}</div><p class="rl-desc" title="${description}">${description}</p></div>
     ${link
       ? html`<div class="rl-group"><div class="rl-link tnum" title="${link}">${link}</div><button class="phq-btn phq-btn-sm rl-icon" type="button" data-phq-copy="${link}" data-phq-msg="Link copied." aria-label="Copy link" title="Copy link">${SVG(I.copy, 16)}</button><a class="phq-btn phq-btn-sm phq-btn-ghost rl-icon" href="${link}" target="_blank" rel="noopener" aria-label="Open page" title="Open page">${SVG(I.open, 16)}</a></div>`
       : html`<div class="rl-link rl-none">${NO_LINK}</div>`}
@@ -283,8 +284,8 @@ function referralRow(page: (typeof REFERRAL_PAGES)[number], base: string): Marku
 }
 
 /** The body of /dashboard/partnership/referral-links/: one row per page in REFERRAL_PAGES. */
-export function referralLinksContent(hub: Hub): Markup {
-  return html`<section class="phq-card phq-store">${cardHead(I.link, "Referral Links", "Your personal links to share")}<ul class="rl-list" data-phq="referral-links">${REFERRAL_PAGES.map((p) => referralRow(p, hub.referral_link))}</ul></section>`;
+export function referralLinksContent(hub: Hub, canister = false): Markup {
+  return html`<section class="phq-card phq-store">${cardHead(I.link, "Referral Links", "Your personal links to share")}<ul class="rl-list" data-phq="referral-links">${REFERRAL_PAGES.map((p) => referralRow(p, hub.referral_link, canister))}</ul></section>`;
 }
 
 /** The Academy card holding one lesson (PARTNER-UI-UPDATE-1-FIX-3 H8): the same frame as the Academy tab (hero and menu stay), only the card body is the lesson. */

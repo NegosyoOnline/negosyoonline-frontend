@@ -161,7 +161,7 @@ export async function homePage(d: Dash): Promise<Response> {
     /* The 12.12 Membership Upgrade promo (ClickUp z8uq9mrcv8), at the very top: only inside its window by the server clock (or the dev preview), else nothing at all. */
     const up = upgradeVisible(d.now ?? new Date());
     return htmlResponse(homeDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), s.member.full_name, affiliateHomeBody({
-      saleOpen: pack !== null && saleOpen(pack), first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "", notAllowed: url.searchParams.get("notice") === "not-allowed",
+      saleOpen: pack !== null && saleOpen(pack), canister: pack?.contents === "canister_shaker", first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "", notAllowed: url.searchParams.get("notice") === "not-allowed",
       upgradePromo: up ? upgradePromo(up.phase, up.now) : undefined,
     }), up ? UPGRADE_SCRIPTS : [], up ? UPGRADE_STYLES : []));
   }

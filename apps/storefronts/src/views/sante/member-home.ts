@@ -177,6 +177,7 @@ export function quantityOf(c: OrderCard): string {
   const text = [...c.item_lines.map((l) => l.name), c.headline].join(" ");
   const n = (re: RegExp, one: string, many: string): string => { const m = re.exec(text); return m ? `${m[1]} ${m[1] === "1" ? one : many}` : ""; };
   const parts = [n(/(\d+)\s*box(?:es)?\b/i, "box", "boxes"), n(/(\d+)\s*sachets?\b/i, "sachet", "sachets")].filter(Boolean);
+  if (!parts.length && /\b1 Canister\b.*\bFREE Shaker\b/i.test(text)) return "1 canister, free shaker"; // the January 2027 pack
   return parts.length ? parts.join(", ") : itemSummary(c);
 }
 

@@ -233,7 +233,7 @@ test("Load cards: preview counts, a package choice when there is more than one, 
 });
 
 test("Load cards: a refused file shows the server's words (row numbers only) and offers no Confirm; a wrong or huge file is not sent", async () => {
-  const t = await openCards((m, p) => (p === "/pack/activation-cards/load/" ? { status: 422, body: { error: { code: "invalid", message: "Row 3: empty PIN." } } } : undefined));
+  const t = await openCards((m, p) => (p === "/pack/activation-cards/load/" ? { status: 422, body: { error: { code: "invalid_file", message: "The card list could not be used.", fields: { csv: ["Row 3: empty PIN."] } } } } : undefined));
   await choose(t);
   assert.match(t.text(), /Row 3: empty PIN\./);
   assert.ok(!t.buttons().some((b) => b.textContent === "Confirm"));

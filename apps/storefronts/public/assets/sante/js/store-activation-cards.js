@@ -16,6 +16,11 @@
   function str(v) { return typeof v === "string" ? v : ""; }
   function num(v) { return typeof v === "number" && isFinite(v) ? String(v) : "0"; }
   function msg(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
+  /* Django words a refusal in "fields" (the card file: fields.csv names the rows; never a value): that first, else the message */
+  function why(res, fallback) {
+    var f = res && res.data && res.data.fields, k = f && Object.keys(f)[0], v = k ? [].concat(f[k])[0] : "";
+    return typeof v === "string" && v ? v : msg(res, fallback);
+  }
   function cardPath(row, tail) { return "/sites/me/pack/registrations/" + encodeURIComponent(row.id) + "/card/" + tail; }
   function since(iso) {
     var d = new Date(iso);
@@ -50,7 +55,7 @@
         sx.close(false);
         if (r) D.toast(o.done);
         o.after();
-      }, function (r) { go.removeAttribute("aria-busy"); D.toast("That did not work", msg(r, "We could not save this. Please try again."), "error"); });
+      }, function (r) { go.removeAttribute("aria-busy"); D.toast("That did not work", why(r, "We could not save this. Please try again."), "error"); });
     });
     add(sx.dlg, h("p", "", o.text), add(h("div", "po-actions"), go));
   }
@@ -90,7 +95,7 @@
       else {
         add(box, h("p", "ac-note", "No card is held for " + row.name + " yet."), btn("Get a card", "no-btn-primary ac-get", function (b) {
           b.setAttribute("aria-busy", "true");
-          send(cardPath(row, ""), {}, function () { after(hooks); }, function (r) { b.removeAttribute("aria-busy"); D.toast("That did not work", msg(r, "We could not get a card. Please try again."), "error"); });
+          send(cardPath(row, ""), {}, function () { after(hooks); }, function (r) { b.removeAttribute("aria-busy"); D.toast("That did not work", why(r, "We could not get a card. Please try again."), "error"); });
         }));
       }
     }
@@ -176,7 +181,7 @@
           D.call("POST", CARDS + "load/", { csv: csv, confirm: false }, true).then(function (r) {
             busy = false;
             if (!live() || r.status === 401) return;
-            if (!r.ok) { csv = ""; return fail(msg(r, "We could not read that file. Please try again.")); }
+            if (!r.ok) { csv = ""; return fail(why(r, "We could not read that file. Please try again.")); }
             preview(r.data || {});
           });
         }, function () { busy = false; fail("We could not read that file. Please try again."); });
@@ -210,7 +215,7 @@
           D.call("POST", CARDS + "load/", body, true).then(function (r) {
             busy = false; go.removeAttribute("aria-busy");
             if (r.status === 401) return;
-            if (!r.ok) { note.appendChild(error(msg(r, "We could not load the cards. Please try again."))); return; }
+            if (!r.ok) { note.appendChild(error(why(r, "We could not load the cards. Please try again."))); return; }
             csv = ""; D.toast("Cards loaded");
             if (live()) main();
           });

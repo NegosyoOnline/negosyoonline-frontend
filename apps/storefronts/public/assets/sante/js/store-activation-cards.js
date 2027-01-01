@@ -90,7 +90,7 @@
       add(box, h("h4", "", "Activation card for this buyer"), dl, bad, h("p", "ac-note", "Held for " + row.name + ". No one else will get this card."));
       var links = h("div", "ac-links"), shell = hooks && hooks.shell;
       if (shell && working) links.appendChild(btn("This card does not work", "ac-link", function (b) {
-        confirmPop(shell, b, { title: "This card does not work?", text: "Card " + str(ac.id_number) + " is set aside" + (unreadable(ac) ? "." : " and the next free card is held for " + row.name + "."), label: "Yes, set it aside", done: "Card set aside",
+        confirmPop(shell, b, { title: "This card does not work?", text: "Card " + str(ac.id_number) + " is set aside" + (unreadable(ac) || ac.needed === false ? "." : " and the next free card is held for " + row.name + "."), label: "Yes, set it aside", done: "Card set aside",
           path: cardPath(row, "not-working/"), body: { card_id: ac.card_id, confirm: true }, after: function () { after(hooks); } });
       }));
       if (shell) links.appendChild(btn("Put this card back", "ac-link", function (b) {

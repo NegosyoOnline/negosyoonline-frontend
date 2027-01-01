@@ -440,3 +440,12 @@ test("needed: false: the line is gone once the buyer is registered", async () =>
   assert.equal(t.cls("ac").length, 0);
   assert.ok(!t.text().includes("No activation card is needed"));
 });
+
+test("This card does not work: no next card is promised when the buyer needs none; with needed true or missing it is", async () => {
+  for (const [needed, want] of [[false, "Card TEST-000123 is set aside."], [true, "Card TEST-000123 is set aside and the next free card is held for Sample Buyer."], [undefined, "Card TEST-000123 is set aside and the next free card is held for Sample Buyer."]] as const) {
+    const t = await page({ reg: reg("in_registration", { ...held, needed }) });
+    await t.attention();
+    await t.press("This card does not work");
+    assert.ok(t.slot().all((n) => n.tagName === "P").some((n) => n.textContent === want), `${needed}: ${t.text()}`);
+  }
+});

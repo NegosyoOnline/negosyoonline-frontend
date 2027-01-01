@@ -1,5 +1,5 @@
 /* Activation cards (ClickUp z8uq9n2utk, ruling ACTIVATION-CARD-IN-REGISTRATION): the card box of the Registration card (drawn for store-registrations.js) and the
-   "Activation cards" pop-up of the Package orders screen. Reads the registration row's "activation_card" block {state: held|none|used, card_id, id_number, pin, free_left, needed};
+   "Activation cards" pop-up of the Package orders screen. Reads the registration row's "activation_card" block {state: held|none|used, card_id, id_number, pin, free_left, needed, pin_unreadable};
    with no block (the switch is off, or an older API) nothing is drawn. The PIN is only text on the page: never in an address, storage, title, attribute, log or toast,
    and it is gone when the pop-up that shows it closes. API strings reach the page through textContent or D.el only. Plain ES5. */
 (function () {
@@ -8,6 +8,7 @@
   var CARDS = "/sites/me/pack/activation-cards/";
   var STALE = "This card changed. It was reloaded, try again.";
   var NOT_NEEDED = "No activation card is needed for this buyer.";
+  var UNREADABLE = "The PIN cannot be read. Do not use this card. Tell support.";
   var CSV_MAX = 1200000; /* the proxy takes 1,300,000 characters; 5,000 rows fit well under this */
 
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
@@ -31,6 +32,9 @@
 
   /* No card held and the buyer needs one. An answer without "needed" (an older API) means needed; a held or used card is always shown. */
   function wanted(ac) { return !!ac && ac.state === "none" && ac.needed !== false; }
+
+  /* The held card's PIN cannot be read: the card must not be used (said only by a one-registration answer) */
+  function unreadable(ac) { return !!ac && ac.state === "held" && ac.pin_unreadable === true; }
 
   /* After a card write: back to the pop-up the card was in, or read the order again where the card is. */
   function after(hooks) { if (hooks && hooks.back) hooks.back(); else if (hooks && hooks.reload) hooks.reload(); }
@@ -80,11 +84,13 @@
     } else if (ac.state === "held") {
       var dl = h("dl", "rg-facts"), pin = working ? str(ac.pin) : ""; /* a PIN only while the buyer is being registered */
       fact(dl, "ID number", str(ac.id_number), entry.copy);
-      if (pin) fact(dl, "PIN", pin, entry.copy);
-      add(box, h("h4", "", "Activation card for this buyer"), dl, h("p", "ac-note", "Held for " + row.name + ". No one else will get this card."));
+      if (pin && !unreadable(ac)) fact(dl, "PIN", pin, entry.copy);
+      var bad = null;
+      if (working && unreadable(ac)) { bad = h("p", "ac-note ac-bad", UNREADABLE); bad.setAttribute("role", "alert"); }
+      add(box, h("h4", "", "Activation card for this buyer"), dl, bad, h("p", "ac-note", "Held for " + row.name + ". No one else will get this card."));
       var links = h("div", "ac-links"), shell = hooks && hooks.shell;
       if (shell && working) links.appendChild(btn("This card does not work", "ac-link", function (b) {
-        confirmPop(shell, b, { title: "This card does not work?", text: "Card " + str(ac.id_number) + " is set aside and the next free card is held for " + row.name + ".", label: "Yes, set it aside", done: "Card set aside",
+        confirmPop(shell, b, { title: "This card does not work?", text: "Card " + str(ac.id_number) + " is set aside" + (unreadable(ac) ? "." : " and the next free card is held for " + row.name + "."), label: "Yes, set it aside", done: "Card set aside",
           path: cardPath(row, "not-working/"), body: { card_id: ac.card_id, confirm: true }, after: function () { after(hooks); } });
       }));
       if (shell) links.appendChild(btn("Put this card back", "ac-link", function (b) {
@@ -94,7 +100,7 @@
       box.appendChild(links);
     } else {
       if (ac.state !== "none") return;
-      if (!wanted(ac)) add(box, h("p", "ac-note ac-none", NOT_NEEDED));
+      if (!wanted(ac)) { if (row.status === "registered") return; add(box, h("p", "ac-note ac-none", NOT_NEEDED)); } /* the line only until the buyer is registered */
       else if (!working) return; /* before Start there is nothing to show: Start holds the card */
       else add(box, h("h4", "", "Activation card for this buyer"));
       if (!wanted(ac)) { /* the one line is all there is */ }
@@ -262,5 +268,5 @@
     main();
   }
 
-  window.NOCards = { wanted: wanted, box: box, refresh: refresh, available: available, open: open, reset: function () { C.busy = false; C.slots = {}; } };
+  window.NOCards = { wanted: wanted, unreadable: unreadable, box: box, refresh: refresh, available: available, open: open, reset: function () { C.busy = false; C.slots = {}; } };
 })();

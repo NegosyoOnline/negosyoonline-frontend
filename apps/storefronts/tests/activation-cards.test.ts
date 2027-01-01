@@ -155,7 +155,7 @@ test("Mark registered with a held card says which card is used; the PIN is not t
   assert.match(t.text(), /Card used: TEST-000123.*Saving marks this card as used by Sample Buyer\. The PIN is then hidden\./);
   assert.ok(!t.doc.body.textContent.includes(PIN));
   await t.press("Continue");
-  assert.deepEqual(t.posts()[0].body, { assigned_username: "desired", state_version: 7 });
+  assert.deepEqual(t.posts()[0].body, { assigned_username: "desired", card_id: "c1", state_version: 7 });
 });
 
 test("Mark registered with no card needs the tick box; ticked, it sends without_card: true; a 422 on without_card is shown", async () => {
@@ -369,4 +369,74 @@ test("Load cards: a late answer after every box is unticked stays ignored; a fai
   x.waiting[1].answer({ status: 500, body: { error: { code: "error", message: "Could not count." } } }); await x.t.settle();
   assert.match(x.t.text(), /Could not count\./);
   assert.equal(x.confirm().disabled, true);
+});
+
+const registered409 = (code: string, message: string): Ans => ({ status: 409, body: { error: { code, message } } });
+
+test("Mark registered sends the card on the screen; 409 stale says the card changed, reads the order again and shows the new card", async () => {
+  const fresh = { ...held, card_id: "c2", id_number: "TEST-000456", pin: "2222-3333" };
+  const t = await page({ reg: reg("in_registration", held), answers: (m, p) => { if (!p.endsWith("/registered/")) return undefined; t.state.reg = reg("in_registration", fresh); return registered409("stale", "x"); } });
+  await t.attention();
+  await t.press("Mark registered");
+  const reads = () => t.calls.filter((c) => c.url === "/pack/orders/a/").length;
+  const before = reads();
+  await t.press("Continue");
+  assert.equal(t.posts()[0].body.card_id, "c1");
+  assert.equal(t.posts().length, 1, "nothing is saved again by itself");
+  assert.ok(reads() > before);
+  assert.match(t.doc.body.textContent, /This card or registration changed\. It was reloaded, check the card before you save\./);
+  assert.match(t.cls("ac")[0].textContent, /TEST-000456.*2222-3333/);
+  await t.press("Mark registered");
+  assert.match(t.text(), /Card used: TEST-000456/);
+});
+
+test("the screen showed no card and one is held now: no card_id is sent, and stale opens the order with that card", async () => {
+  const t = await page({ reg: reg("in_registration", none), answers: (m, p) => { if (!p.endsWith("/registered/")) return undefined; t.state.reg = reg("in_registration", held); return registered409("stale", "A card is held for this buyer."); } });
+  await t.attention();
+  await t.press("Mark registered");
+  const box = t.slot().all((n) => n.tagName === "INPUT" && n.attrs.type === "checkbox")[0];
+  box.checked = true; box.fire("change");
+  await t.press("Continue");
+  assert.ok(!("card_id" in t.posts()[0].body));
+  assert.match(t.cls("ac")[0].textContent, /TEST-000123/);
+});
+
+const unreadable = { ...held, pin: null, pin_unreadable: true };
+const WORDS = "The PIN cannot be read. Do not use this card. Tell support.";
+
+test("unreadable PIN: the warning in place of the PIN, Put this card back stays, Mark registered is off and saves nothing", async () => {
+  const t = await page({ reg: reg("in_registration", unreadable) });
+  await t.attention();
+  assert.equal(t.cls("ac-bad")[0].textContent, WORDS);
+  assert.deepEqual(t.cls("ac")[0].all((n) => n.classList.contains("rg-copy")).map((b) => b.attrs["aria-label"]), ["Copy ID number"]);
+  assert.ok(t.buttons().some((b) => b.textContent === "Put this card back"));
+  const mark = t.buttons().filter((b) => b.textContent === "Mark registered")[0];
+  assert.equal(mark.attrs.disabled, "disabled");
+  mark.fire("click"); await t.settle();
+  assert.ok(!t.buttons().some((b) => b.textContent === "Continue"), "no Mark as Registered pop-up");
+  assert.equal(t.posts().length, 0);
+  await t.press("This card does not work");
+  assert.match(t.text(), /Card TEST-000123 is set aside\./);
+  assert.ok(!t.text().includes("next free card"));
+});
+
+test("a readable held card leaves Mark registered on", async () => {
+  const t = await page({ reg: reg("in_registration", { ...held, pin_unreadable: false }) });
+  await t.attention();
+  assert.equal(t.cls("ac-bad").length, 0);
+  assert.equal(t.buttons().filter((b) => b.textContent === "Mark registered")[0].attrs.disabled, undefined);
+});
+
+test("Get a card answered 409 card_unreadable shows the server's message", async () => {
+  const t = await page({ reg: reg("in_registration", none), answers: (m, p) => (p === "/pack/registrations/m1/card/" ? registered409("card_unreadable", "The card PINs cannot be read right now. Tell support.") : undefined) });
+  await t.attention();
+  await t.press("Get a card");
+  assert.match(t.doc.body.textContent, /The card PINs cannot be read right now\. Tell support\./);
+});
+
+test("needed: false: the line is gone once the buyer is registered", async () => {
+  const t = await page({ reg: reg("registered", notNeeded) });
+  await t.attention();
+  assert.equal(t.cls("ac").length, 0);
+  assert.ok(!t.text().includes("No activation card is needed"));
 });

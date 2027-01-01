@@ -1326,7 +1326,7 @@
           any = true; add(dlg, h("h3", "po-reason-h", reasonLabel(o, "registration", "For user registration")));
           var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell, back: function () { delete S.details[id]; attnDialog(id, opener); } }, true) : null;
           var ent = regEntryOf(d); /* OWNER-REG-ENTRY (z8uq9mtbpw): the API says when the owner may fill in the member's registration */
-          if (rg) { var rw = h("div", "pk-reg"); add(dlg, add(rw, rg)); var rb = REG().button(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }); if (rb) two.push(rb); if (ent) two.push(regEntryBtn(id)); }
+          if (rg) { var rw = h("div", "pk-reg"); add(dlg, add(rw, rg)); var rb = REG().button(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell, back: function () { delete S.details[id]; attnDialog(id, opener); } }); if (rb) two.push(rb); if (ent) two.push(regEntryBtn(id)); }
           else if (ent) { add(dlg, card("Registration", "This member is not registered in Santé yet.")); two.push(regEntryBtn(id)); }
           else add(dlg, add(card("Registration", "This member is not registered in Santé yet."), h("p", "po-sub", "The registration form is not available for this order.")));
         }

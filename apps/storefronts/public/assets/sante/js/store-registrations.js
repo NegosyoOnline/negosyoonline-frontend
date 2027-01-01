@@ -12,6 +12,7 @@
   var D = window.NOOwner;
   var R = { busy: false, form: null, hooks: null, chips: {} };
   var STALE = "This registration changed. It was reloaded, try again.";
+  var CARD_STALE = "This card or registration changed. It was reloaded, check the card before you save.";
   var CHIPS = { ready_to_register: ["chip chip-info", "Ready to register"], in_registration: ["chip chip-warn", "In registration"], registered: ["chip chip-ok", "Registered"] };
   var ERR_TEXT = { no_verified_email: "The member's email is not verified.", email_not_sent: "The email service did not accept it.", site_closed: "The store is closed.", bad_sender: "The store's sender address is not valid.", error: "Something went wrong." };
 
@@ -101,8 +102,11 @@
       if (r.ok) { R.form = null; if (ui.done) ui.done(); D.toast(kind === "start" ? "Registration started" : "Marked as registered", kind === "start" ? "" : "The member is being emailed."); if (ui.ok) { ui.ok(r); return; } return reload(); }
       if (r.status === 409) { /* "stale" = an old state_version; any other 409 code is a different conflict, so show the server's own message */
         R.form = null; if (ui.done) ui.done();
-        if (r.data && r.data.code === "stale") D.toast(STALE, "", "error"); else D.toast("That did not work", msg(r, "That cannot be done now. Reload and try again."), "error");
-        return reload();
+        var stale = !!r.data && r.data.code === "stale", carded = kind === "registered" && !!row.activation_card;
+        if (stale) D.toast(carded ? CARD_STALE : STALE, "", "error"); else D.toast("That did not work", msg(r, "That cannot be done now. Reload and try again."), "error");
+        /* a changed card: read the order again and open it again, so the new card is seen before saving */
+        var back = stale && carded && R.hooks && R.hooks.back;
+        return back ? Promise.resolve(reload()).then(back) : reload();
       }
       if (r.status === 422 && onInvalid) { onInvalid(r); if (ui.again) ui.again(); else redraw(); return; }
       D.toast("That did not work", msg(r, "We could not save this. Please try again."), "error");
@@ -135,6 +139,7 @@
   function openDialog(row, kind, opener) {
     var shell = R.hooks && R.hooks.shell;
     if (!shell) { if (kind === "start") write(row, "start"); return; }
+    if (kind !== "start" && CARDS() && CARDS().unreadable(row.activation_card)) return;
     var sx = shell(opener), f = { value: "", err: "", choice: "desired", choiceErr: "", other: "", otherErr: "", without: false, withoutErr: "" }, busy = false, ui = { done: function () { sx.close(false); }, again: function () { busy = false; paint(); } };
     var d = row.details || {};
     /* The username choice is radios only: the first and second choice the member sent (when there are some) and "Another username"; the input shows only when that third radio is picked. */
@@ -154,7 +159,7 @@
       }
       if (!opts.some(function (o) { return o[0] === f.choice; })) f.choice = opts[0][0];
       function submit() {
-        if (busy) return;
+        if (busy || (CARDS() && CARDS().unreadable(row.activation_card))) return;
         f.err = ""; f.choiceErr = ""; f.otherErr = ""; f.withoutErr = "";
         /* activation cards on, one needed and none held: the owner must say the account was made without a card from the list */
         var noCard = !!CARDS() && CARDS().wanted(row.activation_card);
@@ -162,6 +167,7 @@
         busy = true;
         var body = { assigned_username: f.choice };
         if (noCard) body.without_card = true;
+        var shown = row.activation_card; if (shown && shown.state === "held") body.card_id = shown.card_id; /* the card on the screen, never another one */
         if (f.choice === "other") body.other_username = an(f.other);
         write(row, "registered", body, function (r) {
           var fl = r.data.fields || {};
@@ -240,7 +246,10 @@
     if (!row || typeof row !== "object") return null;
     R.hooks = hooks || R.hooks;
     if (row.status === "ready_to_register") return btn("Start registration", "no-btn-primary", function (b) { startNow(row, b); });
-    if (row.status === "in_registration") { var m = btn("Mark registered", "no-btn-primary", function (b) { openDialog(row, "registered", b); }); m.setAttribute("id", "rg-open"); return m; }
+    if (row.status === "in_registration") { var m = btn("Mark registered", "no-btn-primary", function (b) { openDialog(row, "registered", b); }); m.setAttribute("id", "rg-open");
+      if (CARDS() && CARDS().unreadable(row.activation_card)) { m.disabled = true; m.setAttribute("disabled", "disabled"); } /* off while a card with an unreadable PIN is held */
+      return m;
+    }
     return null;
   }
   /* The Diamond this member's account goes under (ClickUp z8uq9mqwt1, ORDER-REG-SHOW-DIAMOND); owner-only, display only. Names the API did not find stay out; nothing is guessed. */

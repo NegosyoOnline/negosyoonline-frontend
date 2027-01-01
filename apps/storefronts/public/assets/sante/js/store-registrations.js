@@ -15,6 +15,7 @@
   var CHIPS = { ready_to_register: ["chip chip-info", "Ready to register"], in_registration: ["chip chip-warn", "In registration"], registered: ["chip chip-ok", "Registered"] };
   var ERR_TEXT = { no_verified_email: "The member's email is not verified.", email_not_sent: "The email service did not accept it.", site_closed: "The store is closed.", bad_sender: "The store's sender address is not valid.", error: "Something went wrong." };
 
+  function CARDS() { return window.NOCards || null; } /* store-activation-cards.js: the activation card box (ClickUp z8uq9n2utk) */
   function byId(id) { return document.getElementById(id); }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
   function add(parent) { for (var i = 1; i < arguments.length; i++) { if (arguments[i]) parent.appendChild(arguments[i]); } return parent; }
@@ -134,7 +135,7 @@
   function openDialog(row, kind, opener) {
     var shell = R.hooks && R.hooks.shell;
     if (!shell) { if (kind === "start") write(row, "start"); return; }
-    var sx = shell(opener), f = { value: "", err: "", choice: "desired", choiceErr: "", other: "", otherErr: "" }, busy = false, ui = { done: function () { sx.close(false); }, again: function () { busy = false; paint(); } };
+    var sx = shell(opener), f = { value: "", err: "", choice: "desired", choiceErr: "", other: "", otherErr: "", without: false, withoutErr: "" }, busy = false, ui = { done: function () { sx.close(false); }, again: function () { busy = false; paint(); } };
     var d = row.details || {};
     /* The username choice is radios only: the first and second choice the member sent (when there are some) and "Another username"; the input shows only when that third radio is picked. */
     var opts = [];
@@ -154,14 +155,20 @@
       if (!opts.some(function (o) { return o[0] === f.choice; })) f.choice = opts[0][0];
       function submit() {
         if (busy) return;
-        f.err = ""; f.choiceErr = ""; f.otherErr = ""; busy = true;
+        f.err = ""; f.choiceErr = ""; f.otherErr = ""; f.withoutErr = "";
+        /* activation cards on and none held: the owner must say the account was made without a card from the list */
+        var noCard = !!row.activation_card && row.activation_card.state === "none";
+        if (noCard && !f.without) { f.withoutErr = "Tick the box to save without a card."; paint(); return; }
+        busy = true;
         var body = { assigned_username: f.choice };
+        if (noCard) body.without_card = true;
         if (f.choice === "other") body.other_username = an(f.other);
         write(row, "registered", body, function (r) {
           var fl = r.data.fields || {};
           f.choiceErr = fl.assigned_username || "";
           f.otherErr = fl.other_username || "";
-          f.err = f.choiceErr || f.otherErr ? "" : msg(r, "We could not save this. Please try again.");
+          f.withoutErr = fl.without_card || "";
+          f.err = f.choiceErr || f.otherErr || f.withoutErr ? "" : msg(r, "We could not save this. Please try again.");
         }, ui);
       }
       var grp = h("div", "rg-radios"), gl = h("p", "rg-radio-title", "Username Santé assigned"), ow = h("div", "rg-other");
@@ -191,9 +198,17 @@
         ri.addEventListener("change", function () { if (ri.checked) { f.choice = o[0]; drawOther(true); } });
         add(line, ri, rl); grp.appendChild(line);
       });
+      var card = row.activation_card;
+      if (card && card.state === "held") add(box, add(h("div", "ac ac-used"), h("h4", "", "Card used: " + card.id_number), h("p", "ac-note", "Saving marks this card as used by " + row.name + ". The PIN is then hidden.")));
       add(box, gl, grp);
       if (f.choiceErr) { var ce = h("p", "rg-err", f.choiceErr); ce.setAttribute("id", "rg-un-err"); ce.setAttribute("role", "alert"); box.appendChild(ce); }
       drawOther(false); box.appendChild(ow);
+      if (card && card.state === "none") {
+        var wl = h("label", "ac-check"), wi = D.el("input", { type: "checkbox", id: "rg-nocard" });
+        wi.checked = f.without; wi.addEventListener("change", function () { f.without = wi.checked; });
+        add(box, add(wl, wi, h("span", "", "Registered without a card from the list")));
+        if (f.withoutErr) { var we = h("p", "rg-err", f.withoutErr); we.setAttribute("role", "alert"); box.appendChild(we); }
+      }
       add(box, h("p", "rg-hint", "The member gets one email from your store when you save."));
       if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-form-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
       var go = btn("Continue", "no-btn-primary", submit);
@@ -216,6 +231,7 @@
       ok: function (r) {
         var v = r && r.data && typeof r.data.state_version === "number" ? r.data.state_version : row.state_version + 1;
         row.status = "in_registration"; row.state_version = v;
+        if (CARDS() && r && r.data && r.data.activation_card) { row.activation_card = r.data.activation_card; CARDS().refresh(row); }
         setTimeout(function () { var cs = R.chips[row.id], ch = CHIPS.in_registration; if (cs) { cs.setAttribute("class", ch[0]); cs.textContent = ch[1]; } var m = openBtn(row); if (m && b.parentNode) { b.parentNode.insertBefore(m, b); b.parentNode.removeChild(b); } }, SWITCH_MS);
       }
     });
@@ -267,6 +283,7 @@
     add(head, add(h("div", "rg-who"), h("h3", "", "Registration"), h("p", "rg-sub", "Santé account set-up for " + row.name)), (R.chips[row.id] = chip ? h("span", chip[0], chip[1]) : null));
     c.appendChild(head);
     if (row.status !== "registered") { var uv = unverified(row); if (uv) c.appendChild(uv); }
+    var ac = CARDS() ? CARDS().box(row, R.hooks, copyBtn) : null; if (ac) c.appendChild(ac);
     var d = row.status === "registered" ? null : row.details; /* sent only while the row is ready_to_register or in_registration */
     if (d || row.status === "registered") { c.appendChild(formFacts(row, d)); c.appendChild(h("hr", "rg-rule")); }
     c.appendChild(restFacts(row, d));
@@ -286,5 +303,5 @@
     return card(row, noActions);
   }
 
-  window.NORegistrations = { section: section, button: openBtn, reset: function () { R.form = null; R.busy = false; R.hooks = null; } };
+  window.NORegistrations = { section: section, button: openBtn, reset: function () { R.form = null; R.busy = false; R.hooks = null; if (CARDS()) CARDS().reset(); } };
 })();

@@ -571,3 +571,34 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 @media (prefers-reduced-motion:reduce){.sms-app .po-spin{animation-duration:2.4s}}
 .sms-app .po-dialog[tabindex="-1"]:focus,.sms-app .po-dialog[tabindex="-1"]:focus-visible{outline:none;box-shadow:none}
 .sms-app .po-dialog p.po-jnt-error{color:var(--err-h)}
+
+/* ---- Activation cards (ClickUp z8uq9n2utk): the card box of the Registration card and the Activation cards pop-up. Every control here is at least 44px; focus is the house green, for the keyboard only. ---- */
+.sms-app .ac{margin:14px 0 0;padding:14px 16px;border:1px solid var(--chip-ok);border-radius:10px;background:var(--chip-ok-bg);min-width:0}
+.sms-app .ac h4{margin:0;font-size:15px;color:var(--text);overflow-wrap:anywhere}
+.sms-app .ac .rg-facts{margin-top:10px}
+.sms-app .ac .rg-v{font-size:18px;letter-spacing:.04em}
+.sms-app .ac .rg-copy{min-height:44px;min-width:64px}
+.sms-app .po-dialog p.ac-note,.sms-app .ac-note{margin:10px 0 0;font-size:13px;color:var(--text-2)}
+.sms-app .ac-links{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
+.sms-app .no-btn.ac-link{justify-content:flex-start;padding:0;min-height:44px;font-size:14px;color:var(--link);text-decoration:underline;background:transparent}
+.sms-app .no-btn.ac-get{margin-top:10px}
+.sms-app .ac-used{margin:0 0 18px}
+.sms-app .ac-check{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--text);cursor:pointer}
+.sms-app .rg-form label.ac-check{margin-top:14px;font-size:16px;font-weight:400;color:var(--text)}
+.sms-app .ac-check input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--primary)}
+.sms-app .ac-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sms-app .ac-count{display:flex;flex-direction:column;gap:2px;padding:10px 8px;border:1px solid var(--card-line);border-radius:10px;text-align:center}
+.sms-app .ac-count strong{font-size:22px;color:var(--text)}
+.sms-app .ac-count span{font-size:13px;color:var(--text-2)}
+@media (max-width:559.98px){ .sms-app .ac-counts{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.sms-app .po-dialog h3.ac-h{margin:20px 0 4px;font-size:16px;color:var(--text)}
+.sms-app .ac-list{list-style:none;margin:0;padding:0}
+.sms-app .ac-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 0;border-top:1px solid var(--card-line)}
+.sms-app .ac-who{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 180px}
+.sms-app .ac-who span{font-size:14px;color:var(--text-2)}
+.sms-app .ac-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.sms-app .ac-pick{width:100%;box-sizing:border-box}
+.sms-app .ac-file:focus-visible + .ac-pick{outline:2px solid var(--pk-focus,#03572d);outline-offset:2px}
+.sms-app .ac-packs{border:0;margin:12px 0 0;padding:0;min-width:0}
+.sms-app .ac-packs legend{padding:0;margin:0 0 4px;font-weight:600;color:var(--text-2)}
+.sms-app .ac .no-btn:focus-visible,.sms-app .ac-pop .no-btn:focus-visible,.sms-app .ac-check input:focus-visible,.sms-app .ac-open:focus-visible{box-shadow:none;outline:2px solid var(--pk-focus,#03572d);outline-offset:2px}

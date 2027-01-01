@@ -156,8 +156,8 @@
       function submit() {
         if (busy) return;
         f.err = ""; f.choiceErr = ""; f.otherErr = ""; f.withoutErr = "";
-        /* activation cards on and none held: the owner must say the account was made without a card from the list */
-        var noCard = !!row.activation_card && row.activation_card.state === "none";
+        /* activation cards on, one needed and none held: the owner must say the account was made without a card from the list */
+        var noCard = !!CARDS() && CARDS().wanted(row.activation_card);
         if (noCard && !f.without) { f.withoutErr = "Tick the box to save without a card."; paint(); return; }
         busy = true;
         var body = { assigned_username: f.choice };
@@ -168,7 +168,7 @@
           f.choiceErr = fl.assigned_username || "";
           f.otherErr = fl.other_username || "";
           f.withoutErr = fl.without_card || "";
-          f.err = f.choiceErr || f.otherErr || f.withoutErr ? "" : msg(r, "We could not save this. Please try again.");
+          f.err = f.choiceErr || f.otherErr || (noCard && f.withoutErr) ? "" : msg(r, "We could not save this. Please try again.");
         }, ui);
       }
       var grp = h("div", "rg-radios"), gl = h("p", "rg-radio-title", "Username Santé assigned"), ow = h("div", "rg-other");
@@ -203,7 +203,7 @@
       add(box, gl, grp);
       if (f.choiceErr) { var ce = h("p", "rg-err", f.choiceErr); ce.setAttribute("id", "rg-un-err"); ce.setAttribute("role", "alert"); box.appendChild(ce); }
       drawOther(false); box.appendChild(ow);
-      if (card && card.state === "none") {
+      if (CARDS() && CARDS().wanted(card)) {
         var wl = h("label", "ac-check"), wi = D.el("input", { type: "checkbox", id: "rg-nocard" });
         wi.checked = f.without; wi.addEventListener("change", function () { f.without = wi.checked; });
         add(box, add(wl, wi, h("span", "", "Registered without a card from the list")));

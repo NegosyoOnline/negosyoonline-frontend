@@ -23,7 +23,7 @@ const held = { state: "held", card_id: "c1", id_number: "TEST-000123", pin: PIN,
 const none = { state: "none", card_id: null, id_number: null, pin: null, free_left: 4 };
 const reg = (status: string, card?: unknown) => ({ id: "m1", name: "Sample Buyer", status, order_number: "SMP1", state_version: 7, sante_member_id: "", registered_at: null, email: null, first_name: "Sample", last_name: "Buyer", details: status === "registered" ? undefined : { desired_username: "sample1", mobile: "+639000000000", temp_password: "x", date_of_birth: "1990-01-15" }, ...(card === undefined ? {} : { activation_card: card }) });
 
-async function page(o: { reg: unknown; answers?: (method: string, p: string, body: Record<string, unknown>) => Ans | undefined; cards?: Ans }) {
+async function page(o: { reg: unknown; answers?: (method: string, p: string, body: Record<string, unknown>) => Ans | Promise<Ans> | undefined; cards?: Ans }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders"); doc.body.appendChild(app);
   for (const [tag, id] of [["div", "view-pack-orders"], ["h1", "h-orders"], ["p", "po-sub"], ["div", "po-body"], ["div", "po-dlg-slot"]] as const) { const n = doc.createElement(tag); n.setAttribute("id", id); app.appendChild(n); }
@@ -35,12 +35,12 @@ async function page(o: { reg: unknown; answers?: (method: string, p: string, bod
   const fetch = (url: string, init: { method: string; body?: string }) => {
     const p = url.replace(API, "").replace(/\?.*/, ""), body = JSON.parse(init.body ?? "{}");
     calls.push({ method: init.method, url: p, body });
-    let ans: Ans | undefined = o.answers?.(init.method, p, body);
+    let ans: Ans | Promise<Ans> | undefined = o.answers?.(init.method, p, body);
     if (!ans && init.method === "GET" && p === "/pack/orders/") ans = { status: 200, body: { orders: [order] } };
     if (!ans && init.method === "GET" && p === "/pack/orders/a/") ans = { status: 200, body: { ...order, submissions: [], events: [], registration: state.reg } };
     if (!ans && init.method === "GET" && p === "/pack/activation-cards/") ans = o.cards;
     const a = ans ?? { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
-    return Promise.resolve({ ok: a.status < 300, status: a.status, json: () => Promise.resolve(JSON.parse(JSON.stringify(a.body))) });
+    return Promise.resolve(a).then((r) => ({ ok: r.status < 300, status: r.status, json: () => Promise.resolve(JSON.parse(JSON.stringify(r.body))) }));
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, open() {} };
   const log = (...a: unknown[]) => { logged.push(a.map(String).join(" ")); };
@@ -220,15 +220,15 @@ test("Load cards: preview counts, a package choice when there is more than one, 
   const t = await openCards((m, p, body) => (p === "/pack/activation-cards/load/" ? { status: 200, body: { added: 3, already_loaded: 2, free: 2, used: 1, packages: ["Basic", "Other"], loaded: body.confirm === true } } : undefined));
   await choose(t);
   assert.deepEqual(t.posts().map((c) => c.body), [{ csv: CSV, confirm: false }]);
-  assert.match(t.text(), /New cards to add3Of these, free2Of these, already used1Already loaded \(left as they are\)2/);
   assert.ok(!t.doc.body.textContent.includes(PIN) && !t.attrs().includes(PIN));
   await t.press("Confirm");
-  assert.match(t.text(), /Tick at least one package\./);
+  assert.match(t.text(), /Tick a package to see the counts\./);
   assert.equal(t.posts().length, 1);
   const first = t.slot().all((n) => n.tagName === "INPUT" && n.attrs.type === "checkbox")[0];
-  first.checked = true; first.fire("change");
+  first.checked = true; first.fire("change"); await t.settle();
+  assert.match(t.text(), /New cards to add3Of these, free2Of these, already used1Already loaded \(left as they are\)2/);
   await t.press("Confirm");
-  assert.deepEqual(t.posts()[1].body, { csv: CSV, confirm: true, packages: ["Basic"] });
+  assert.deepEqual(t.posts().map((c) => c.body).slice(1), [{ csv: CSV, confirm: false, packages: ["Basic"] }, { csv: CSV, confirm: true, packages: ["Basic"] }]);
   assert.equal(t.cls("ac-count").length, 4);
 });
 
@@ -261,4 +261,112 @@ test("the proxy passes exactly the card routes, and the card file gets the long 
 test("card controls are at least 44px high in the sheet", () => {
   const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
   for (const rule of [/\.ac \.rg-copy\{min-height:44px/, /\.no-btn\.ac-link\{[^}]*min-height:44px/, /\.ac-check\{[^}]*min-height:44px/]) assert.match(css, rule);
+});
+
+const notNeeded = { ...none, needed: false };
+
+test("needed: false with no card: one plain line and nothing else; Mark registered asks for nothing extra and sends no without_card", async () => {
+  for (const free_left of [4, 0]) {
+    const t = await page({ reg: reg("in_registration", { ...notNeeded, free_left }), answers: (m, p) => (p.endsWith("/registered/") ? ok : undefined) });
+    await t.attention();
+    assert.equal(t.cls("ac")[0].textContent, "No activation card is needed for this buyer.");
+    assert.equal(t.cls("ac")[0].all((n) => n.tagName === "BUTTON" || n.tagName === "INPUT").length, 0);
+    assert.ok(!/No free card|Get a card|TEST-|PIN/.test(t.text()));
+    await t.press("Mark registered");
+    assert.equal(t.cls("ac-check").length + t.cls("ac").length, 0);
+    assert.ok(!/Registered without a card|Card used/.test(t.text()));
+    await t.press("Continue");
+    assert.deepEqual(t.posts().map((c) => c.body), [{ assigned_username: "desired", state_version: 7 }]);
+  }
+});
+
+test("needed: false shows its line before Start too, and from the Start answer", async () => {
+  const t = await page({ reg: reg("ready_to_register", notNeeded), answers: (m, p) => (p.endsWith("/start/") ? { status: 200, body: { status: "in_registration", state_version: 8, activation_card: notNeeded } } : undefined) });
+  await t.attention();
+  assert.equal(t.cls("ac")[0].textContent, "No activation card is needed for this buyer.");
+  await t.press("Start registration");
+  assert.deepEqual(t.cls("ac").map((n) => n.textContent), ["No activation card is needed for this buyer."]);
+});
+
+test("a held card wins over needed: false", async () => {
+  const t = await page({ reg: reg("in_registration", { ...held, needed: false }) });
+  await t.attention();
+  assert.match(t.cls("ac")[0].textContent, /TEST-000123.*0000-1111/);
+  assert.ok(!t.text().includes("No activation card is needed"));
+});
+
+test("needed: true is the same as no needed: Get a card and the tick box", async () => {
+  const t = await page({ reg: reg("in_registration", { ...none, needed: true }) });
+  await t.attention();
+  assert.ok(t.buttons().some((b) => b.textContent === "Get a card"));
+  await t.press("Mark registered");
+  assert.match(t.text(), /Registered without a card from the list/);
+});
+
+test("Get a card answered 409 card_not_needed: says so and reads the order again", async () => {
+  const t = await page({ reg: reg("in_registration", none), answers: (m, p) => { if (p !== "/pack/registrations/m1/card/") return undefined; t.state.reg = reg("in_registration", notNeeded); return { status: 409, body: { error: { code: "card_not_needed", message: "x" } } }; } });
+  await t.attention();
+  await t.press("Get a card");
+  assert.deepEqual(t.cls("ac").map((n) => n.textContent), ["No activation card is needed for this buyer."]);
+  assert.ok(!t.buttons().some((b) => b.textContent === "Get a card"));
+  assert.match(t.doc.body.textContent, /No activation card is needed/);
+});
+
+/* a card file with two packages: every count request waits here until the test answers it */
+async function twoPacks() {
+  const waiting: { body: Record<string, unknown>; answer: (a: Ans) => void }[] = [];
+  const counts = (added: number, over: object = {}): Ans => ({ status: 200, body: { added, already_loaded: 0, free: added, used: 0, packages: ["Basic", "Other"], loaded: false, ...over } });
+  const t = await openCards((m, p, body) => (p !== "/pack/activation-cards/load/" ? undefined : body.confirm === true ? counts(1, { loaded: true }) : body.packages ? new Promise<Ans>((answer) => { waiting.push({ body, answer }); }) : counts(9)));
+  await choose(t);
+  const tickers = () => t.slot().all((n) => n.tagName === "INPUT" && n.attrs.type === "checkbox");
+  const tickPack = async (i: number, on: boolean) => { const b = tickers()[i]; b.checked = on; b.fire("change"); await t.settle(); };
+  const confirm = () => t.buttons().filter((b) => b.textContent === "Confirm")[0] as unknown as { disabled: boolean };
+  const numbers = () => t.cls("ac-numbers")[0].textContent;
+  const loads = () => t.posts().filter((c) => c.body.confirm === true);
+  return { t, waiting, counts, tickPack, confirm, numbers, loads };
+}
+
+test("Load cards with two packages: nothing ticked shows no counts and Confirm is off; a tick asks for those counts, Confirm off until they come", async () => {
+  const x = await twoPacks();
+  assert.equal(x.numbers(), "Tick a package to see the counts.");
+  assert.equal(x.confirm().disabled, true);
+  await x.tickPack(1, true);
+  assert.deepEqual(x.waiting[0].body, { csv: CSV, confirm: false, packages: ["Other"] });
+  assert.equal(x.numbers(), "Counting…");
+  assert.equal(x.confirm().disabled, true);
+  await x.t.press("Confirm");
+  assert.equal(x.loads().length, 0);
+  x.waiting[0].answer(x.counts(3)); await x.t.settle();
+  assert.match(x.numbers(), /New cards to add3Of these, free3/);
+  assert.equal(x.confirm().disabled, false);
+  await x.tickPack(1, false);
+  assert.equal(x.numbers(), "Tick a package to see the counts.");
+  assert.equal(x.confirm().disabled, true);
+  assert.equal(x.waiting.length, 1, "nothing ticked asks nothing");
+});
+
+test("Load cards: an older count answer that arrives late is ignored", async () => {
+  const x = await twoPacks();
+  await x.tickPack(0, true);
+  await x.tickPack(1, true);
+  assert.deepEqual(x.waiting.map((w) => w.body.packages), [["Basic"], ["Basic", "Other"]]);
+  x.waiting[1].answer(x.counts(8)); await x.t.settle();
+  x.waiting[0].answer(x.counts(2)); await x.t.settle();
+  assert.match(x.numbers(), /New cards to add8/);
+  assert.equal(x.confirm().disabled, false);
+  await x.t.press("Confirm");
+  assert.deepEqual(x.loads().map((c) => c.body), [{ csv: CSV, confirm: true, packages: ["Basic", "Other"] }]);
+});
+
+test("Load cards: a late answer after every box is unticked stays ignored; a failed count keeps Confirm off", async () => {
+  const x = await twoPacks();
+  await x.tickPack(0, true);
+  await x.tickPack(0, false);
+  x.waiting[0].answer(x.counts(2)); await x.t.settle();
+  assert.equal(x.numbers(), "Tick a package to see the counts.");
+  assert.equal(x.confirm().disabled, true);
+  await x.tickPack(0, true);
+  x.waiting[1].answer({ status: 500, body: { error: { code: "error", message: "Could not count." } } }); await x.t.settle();
+  assert.match(x.t.text(), /Could not count\./);
+  assert.equal(x.confirm().disabled, true);
 });

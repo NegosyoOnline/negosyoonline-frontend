@@ -1,5 +1,5 @@
 /* Activation cards (ClickUp z8uq9n2utk, ruling ACTIVATION-CARD-IN-REGISTRATION): the card box of the Registration card (drawn for store-registrations.js) and the
-   "Activation cards" pop-up of the Package orders screen. Reads the registration row's "activation_card" block {state: held|none|used, card_id, id_number, pin, free_left};
+   "Activation cards" pop-up of the Package orders screen. Reads the registration row's "activation_card" block {state: held|none|used, card_id, id_number, pin, free_left, needed};
    with no block (the switch is off, or an older API) nothing is drawn. The PIN is only text on the page: never in an address, storage, title, attribute, log or toast,
    and it is gone when the pop-up that shows it closes. API strings reach the page through textContent or D.el only. Plain ES5. */
 (function () {
@@ -7,6 +7,7 @@
   var C = { busy: false, slots: {} };
   var CARDS = "/sites/me/pack/activation-cards/";
   var STALE = "This card changed. It was reloaded, try again.";
+  var NOT_NEEDED = "No activation card is needed for this buyer.";
   var CSV_MAX = 1200000; /* the proxy takes 1,300,000 characters; 5,000 rows fit well under this */
 
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
@@ -27,6 +28,9 @@
     if (isNaN(d.getTime())) return "";
     try { return new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric" }).format(d); } catch (e) { return ""; }
   }
+
+  /* No card held and the buyer needs one. An answer without "needed" (an older API) means needed; a held or used card is always shown. */
+  function wanted(ac) { return !!ac && ac.state === "none" && ac.needed !== false; }
 
   /* After a card write: back to the pop-up the card was in, or read the order again where the card is. */
   function after(hooks) { if (hooks && hooks.back) hooks.back(); else if (hooks && hooks.reload) hooks.reload(); }
@@ -89,13 +93,19 @@
       }));
       box.appendChild(links);
     } else {
-      if (ac.state !== "none" || !working) return; /* before Start there is nothing to show: Start holds the card */
-      add(box, h("h4", "", "Activation card for this buyer"));
-      if (ac.free_left === 0) add(box, h("p", "ac-note", "No free card left. Load more cards, or register without one."));
+      if (ac.state !== "none") return;
+      if (!wanted(ac)) add(box, h("p", "ac-note ac-none", NOT_NEEDED));
+      else if (!working) return; /* before Start there is nothing to show: Start holds the card */
+      else add(box, h("h4", "", "Activation card for this buyer"));
+      if (!wanted(ac)) { /* the one line is all there is */ }
+      else if (ac.free_left === 0) add(box, h("p", "ac-note", "No free card left. Load more cards, or register without one."));
       else {
         add(box, h("p", "ac-note", "No card is held for " + row.name + " yet."), btn("Get a card", "no-btn-primary ac-get", function (b) {
           b.setAttribute("aria-busy", "true");
-          send(cardPath(row, ""), {}, function () { after(hooks); }, function (r) { b.removeAttribute("aria-busy"); D.toast("That did not work", why(r, "We could not get a card. Please try again."), "error"); });
+          send(cardPath(row, ""), {}, function () { after(hooks); }, function (r) {
+            if (r.status === 409 && r.data && r.data.code === "card_not_needed") { D.toast(NOT_NEEDED); after(hooks); return; }
+            b.removeAttribute("aria-busy"); D.toast("That did not work", why(r, "We could not get a card. Please try again."), "error");
+          });
         }));
       }
     }
@@ -162,7 +172,7 @@
 
     /* Load cards: pick the file, see counts only, confirm. The text is kept only in this function and sent twice (preview, then load). */
     function load() {
-      var csv = "", busy = false;
+      var csv = "", busy = false, seq = 0; /* seq: only the newest count answer is drawn */
       stamp++;
       var dlg = head(), out = h("div", "ac-load"), pick = D.el("input", { type: "file", id: "ac-file", accept: ".csv,text/csv", "class": "ac-file" }), lab = h("label", "no-btn no-btn-ghost ac-pick", "Choose the card file");
       lab.setAttribute("for", "ac-file");
@@ -174,7 +184,7 @@
         if (!f || busy) return;
         if (!/\.csv$/i.test(f.name || "")) return fail("Choose a .csv file.");
         if (f.size > CSV_MAX) return fail("That file is too large.");
-        busy = true; add(clear(out), h("p", "po-sub", "Checking the file…"));
+        seq++; busy = true; add(clear(out), h("p", "po-sub", "Checking the file…"));
         f.text().then(function (text) {
           if (JSON.stringify(text).length > CSV_MAX) { busy = false; return fail("That file is too large."); }
           csv = text;
@@ -194,37 +204,63 @@
         return dl;
       }
       function preview(d) {
-        var values = (Array.isArray(d.packages) ? d.packages : []).filter(function (v) { return typeof v === "string"; }), chosen = [];
-        clear(out).appendChild(counts(d));
-        if (values.length > 1) {
+        var values = (Array.isArray(d.packages) ? d.packages : []).filter(function (v) { return typeof v === "string"; }), chosen = [], boxes = [], sending = false;
+        var several = values.length > 1, ready = !several; /* ready: the counts on screen are for what Confirm would load */
+        var numbers = h("div", "ac-numbers"), note = h("div");
+        function picked() { return values.filter(function (v) { return chosen.indexOf(v) >= 0; }); }
+        function able(on) { ready = on; go.disabled = !on; if (on) go.removeAttribute("disabled"); else go.setAttribute("disabled", "disabled"); }
+        function show(x) { clear(numbers).appendChild(counts(x)); }
+        function ask() { add(clear(numbers), h("p", "po-sub", "Tick a package to see the counts.")); }
+        /* a tick changed: the counts for the ticked packages are asked again (nothing is saved); a late older answer is dropped */
+        function recount() {
+          var mine = ++seq;
+          able(false); clear(note);
+          if (!chosen.length) { ask(); return; }
+          add(clear(numbers), h("p", "po-sub", "Counting…"));
+          D.call("POST", CARDS + "load/", { csv: csv, confirm: false, packages: picked() }, true).then(function (r) {
+            if (mine !== seq || !live() || r.status === 401) return;
+            if (!r.ok) { clear(numbers); note.appendChild(error(why(r, "We could not count those cards. Please try again."))); return; }
+            show(r.data || {}); able(true);
+          });
+        }
+        clear(out);
+        if (several) {
           var fs = h("fieldset", "ac-packs"); fs.appendChild(h("legend", "", "The file has more than one Package. Which ones are for this pack?"));
           values.forEach(function (v) {
             var l = h("label", "ac-check"), i = D.el("input", { type: "checkbox" });
-            i.addEventListener("change", function () { if (i.checked) chosen.push(v); else chosen.splice(chosen.indexOf(v), 1); });
+            i.addEventListener("change", function () {
+              if (sending) return;
+              var at = chosen.indexOf(v);
+              if (i.checked && at < 0) chosen.push(v); else if (!i.checked && at >= 0) chosen.splice(at, 1);
+              recount();
+            });
+            boxes.push(i);
             add(fs, add(l, i, h("span", "", v || "(empty)")));
           });
           out.appendChild(fs);
-        }
-        var note = h("div"), go = btn("Confirm", "no-btn-primary", function () {
-          if (busy || !csv) return;
+          ask();
+        } else show(d);
+        function hold(on) { sending = on; boxes.forEach(function (i) { i.disabled = on; }); }
+        var go = btn("Confirm", "no-btn-primary", function () {
+          if (busy || !ready || !csv) return;
           clear(note);
-          if (values.length > 1 && !chosen.length) { note.appendChild(error("Tick at least one package.")); return; }
-          busy = true; go.setAttribute("aria-busy", "true");
+          busy = true; hold(true); go.setAttribute("aria-busy", "true");
           var body = { csv: csv, confirm: true };
-          if (values.length > 1) body.packages = values.filter(function (v) { return chosen.indexOf(v) >= 0; });
+          if (several) body.packages = picked();
           D.call("POST", CARDS + "load/", body, true).then(function (r) {
-            busy = false; go.removeAttribute("aria-busy");
+            busy = false; hold(false); go.removeAttribute("aria-busy");
             if (r.status === 401) return;
             if (!r.ok) { note.appendChild(error(why(r, "We could not load the cards. Please try again."))); return; }
             csv = ""; D.toast("Cards loaded");
             if (live()) main();
           });
         });
-        add(out, note, add(h("div", "po-actions"), go));
+        able(ready);
+        add(out, numbers, note, add(h("div", "po-actions"), go));
       }
     }
     main();
   }
 
-  window.NOCards = { box: box, refresh: refresh, available: available, open: open, reset: function () { C.busy = false; C.slots = {}; } };
+  window.NOCards = { wanted: wanted, box: box, refresh: refresh, available: available, open: open, reset: function () { C.busy = false; C.slots = {}; } };
 })();

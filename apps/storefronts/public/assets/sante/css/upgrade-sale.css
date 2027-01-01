@@ -120,6 +120,10 @@ html:has(#us-page) body { background: #ffffff; }
 .us-pkg-pic { position: relative; width: 100%; aspect-ratio: 1 / 1; }
 #us-page .us-pkg-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .us-pkg-pic:not(.us-pkg-pic-a) img { transform: scale(1.2); transform-origin: 50% 55%; filter: drop-shadow(0 10px 10px rgb(8 43 25 / .22)); }
+/* The 2-box pack's picture is a whole photograph, not a cut-out shot: enlarged, it covers the card's edge and the words beside it. */
+.us-pkg-pic.us-pkg-pic-boxes img { transform: none; }
+/* The canister and shaker already span the square: enlarged, they cover the card's edge and the words beside them. */
+.us-pkg-pic.us-pkg-pic-pair img { transform: none; }
 .us-box { position: absolute; display: block; width: 67%; aspect-ratio: 1 / 1; filter: drop-shadow(0 6px 7px rgb(8 43 25 / .28)); }
 .us-b1 { left: -4%; top: -2%; z-index: 1; transform: rotate(-5deg); }
 .us-b2 { right: -4%; top: -2%; z-index: 2; transform: rotate(5deg); }
@@ -308,3 +312,12 @@ body.us-light .pb .footer-copyright, body.us-light .pb .footer-disclaimer { colo
 .us-pick-regular { display: inline-block; margin-top: .6rem; font-size: .875rem; min-height: 44px; line-height: 44px; }
 @media (min-width: 40rem) { .us-pick-list { grid-template-columns: 1fr 1fr; } }
 .us-pick-line { display: flex; align-items: center; gap: .75rem; padding: .75rem .9rem; border: 2px solid var(--sante-green-hover,#1a6207); border-radius: 14px; background: #f2f8ef; color: #000; }
+
+/* From January 2027: one offer card (ClickUp z8uq9mywgt). One card sits in the middle, the closing block has no date column, and the hero
+   canister shot is kept to a comfortable size. */
+.us-cards-one { grid-template-columns: minmax(0, 34rem); justify-content: center; }
+/* The canister and shaker are wide in a square file: the box crops the empty top and bottom, and stays inside the hero's faded edges. */
+#us-page .us-hero-can { max-width: min(28rem, 92%); margin-inline: auto; aspect-ratio: 6 / 5; object-fit: cover; }
+@media (min-width: 48rem) {
+  .us-final-offer { grid-template-columns: 1.1fr 1fr; }
+}

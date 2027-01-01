@@ -1,0 +1,9 @@
+/* This storefront's own file: the canister offer in the Membership Pack page's hero (ClickUp z8uq9mywgt). */
+.pp-offer-chip { display: flex; align-items: center; gap: .9rem; margin-top: 1.25rem; padding: .6rem 1.1rem .6rem .6rem; width: fit-content; max-width: 100%; border: 1px solid #cfe3d3; border-radius: 18px; background: #fff; }
+.pp-offer-chip-img { width: 6rem; height: 5.5rem; flex: none; object-fit: cover; }
+.pp-offer-chip p { display: grid; gap: .1rem; font-size: .9375rem; line-height: 1.4; color: #1d5e33; }
+.pp-offer-chip strong { font-size: 1.125rem; font-weight: 800; color: #0b4f24; }
+/* Phone and tablet: the hero is one flex column in css/pack-focus.css order; the chip follows the lede. */
+@media (max-width: 63.99rem) {
+  .pp-offer-chip { order: 4; margin-left: 1.25rem; margin-right: 1.25rem; }
+}

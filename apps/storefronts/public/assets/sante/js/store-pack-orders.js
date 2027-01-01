@@ -611,14 +611,18 @@
   var PKG_TEXT = { regular: "Regular · ₱1,488", sale_a: "₱1,388 offer · Package A", sale_b: "₱1,688 offer · Package B" };
   /* The Item column (general, so promo products can sit beside packages later): a short code with no price (the price is in Total); the full name is the hover / screen-reader text. */
   var ITEM = { regular: ["SMP · Regular", "Santé Membership Package, Regular"], sale_a: ["SMP · Offer · Option A", "Santé Membership Package, Upgrade Sale Package A"], sale_b: ["SMP · Offer · Option B", "Santé Membership Package, Upgrade Sale Package B"] };
+  /* A January 2027 canister order is still the regular package; its `contents` tells it, and its item line tells the packer what goes in the parcel. */
+  function isCanister(o) { return !!o && o.package === "regular" && o.contents === "canister_shaker"; }
+  var CANISTER_ITEM = ["SMP · Canister + Shaker", "Santé Membership Package, 1 Canister + FREE Shaker"];
   function itemCell(o) {
-    var it = o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(ITEM, o.package) ? ITEM[o.package] : null;
+    var it = isCanister(o) ? CANISTER_ITEM : o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(ITEM, o.package) ? ITEM[o.package] : null;
     var c = h("div", "c-pkg ol-pkg", it ? it[0] : ""); if (it) { c.setAttribute("title", it[1]); c.setAttribute("aria-label", it[1]); } return c;
   }
-  function pkgText(o) { return o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(PKG_TEXT, o.package) ? PKG_TEXT[o.package] : ""; }
+  function pkgText(o) { return isCanister(o) ? "Canister + Shaker · ₱1,488" : o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(PKG_TEXT, o.package) ? PKG_TEXT[o.package] : ""; }
   function packageCard(d, o) {
     var rows = [], src = isSale(d) ? d : o, member = typeof d.sante_member_id === "string" && d.sante_member_id ? d.sante_member_id : typeof o.sante_member_id === "string" ? o.sante_member_id : "";
     if (isSale(src)) { rows.push(["Package", saleLabel(src)]); if (typeof src.item === "string" && src.item) rows.push(["Item", src.item]); }
+    if (isCanister(src)) rows.push(["Item", src.item]);
     if (member) rows.push(["Santé member ID", member]);
     return rows.length ? add(card("Package"), facts(rows)) : null;
   }

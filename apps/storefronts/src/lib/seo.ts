@@ -40,6 +40,8 @@ export type SeoArgs = {
   jsonLd: unknown[];
   /** The brand's own icons and share image (asset keys), for a site that is not shown as Santé (the TWC team site, ClickUp z8uq9mte7t). */
   brand?: { favicon: string; touch: string; share: string; shareAlt: string };
+  /** The page's own share image for the pack on offer now; a brand's image still wins. */
+  share?: { file: string; alt: string };
 };
 
 /** The one store-specific share image: served host (lower-case, no port) -> file and alt text (ClickUp z8uq9mhbcq). */
@@ -59,7 +61,7 @@ export function seoHead(a: SeoArgs): Markup {
   const origin = `https://${a.host}`;
   const canonical = `${origin}${a.path}`; // no query string: utm and fbclid never reach it
   const key = a.host.toLowerCase().replace(/:\d+$/, "");
-  const own = a.brand ? { file: a.brand.share, alt: a.brand.shareAlt } : Object.hasOwn(SHARE_IMAGE_BY_HOST, key) ? SHARE_IMAGE_BY_HOST[key] : undefined;
+  const own = a.brand ? { file: a.brand.share, alt: a.brand.shareAlt } : a.share ? a.share : Object.hasOwn(SHARE_IMAGE_BY_HOST, key) ? SHARE_IMAGE_BY_HOST[key] : undefined;
   const image = `${origin}${asset(own ? own.file : "img/sante-share-1200x630.jpg")}`;
   const imageAlt = own ? own.alt : `${a.storeName} logo over a New Zealand barley grass farm`;
   return html`
@@ -89,10 +91,10 @@ ${a.jsonLd.map((d) => safe(`<script type="application/ld+json">${jsonLdText(d)}<
     included. No description, canonical or JSON-LD. "" when the request has no plain host to build absolute addresses from. */
 export const UPGRADE_SALE_PATH = "/funnel/upgrade-sale/";
 export const UPGRADE_SALE_IMAGE_ALT = "Santé Business Upgrade Sale";
-export function upgradeSaleShareHead(host: string, title: string): Markup {
+export function upgradeSaleShareHead(host: string, title: string, file = "img/upgrade-sale-share-1200x630.jpg"): Markup {
   if (!host) return html``;
   const origin = `https://${host}`;
-  const image = `${origin}${asset("img/upgrade-sale-share-1200x630.jpg")}`;
+  const image = `${origin}${asset(file)}`;
   return html`
 <meta property="og:type" content="website">
 <meta property="og:title" content="${title}">
@@ -152,12 +154,12 @@ export function organizationLd(host: string, storeName: string, logoFile = "img/
 }
 
 /** The Membership Pack as a Product. The price and currency are the pack's own (the API's answer), never a literal. */
-export function productLd(host: string, pack: { price_centavos: number; currency: string; available: boolean }): Record<string, unknown> {
+export function productLd(host: string, pack: { price_centavos: number; currency: string; available: boolean }, image = "img/bundle-1.webp"): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
     name: "Membership Pack",
-    image: [`https://${host}${asset("img/bundle-1.webp")}`],
+    image: [`https://${host}${asset(image)}`],
     offers: {
       "@type": "Offer",
       price: (pack.price_centavos / 100).toFixed(2),

@@ -77,10 +77,22 @@ test("another price from the server is another percent, with nothing typed in th
   assert.match(mixed, /data-s12-hero-pct hidden/); assert.match(mixed, /data-s12-live="discount">January Discount</);
 });
 
+/* A no-gift card shows no gift wording, icon or picture: the one gift paragraph is hidden (the sheet then shows nothing of it), has no words and a hidden picture; the rest of the card has none. */
+function noGiftShown(out: string): void {
+  assert.doesNotMatch(out, /FREE Shaker|FREE gifts? shaker/i);
+  assert.match(read("public/assets/sante/css/sale-1212.css"), /\.s12-january \.s12-gift\[hidden\][^{}]*\{ display: none; \}/);
+  for (const id of ["JAN-A", "JAN-B", "JAN-C"]) {
+    const card = cardOf(out, id), hidden = new RegExp(`<p class="s12-gift" data-s12-gift="${id}" hidden>[^]*?</p>`);
+    const para = card.match(hidden)![0];
+    assert.ok(para.includes(`<span data-s12-gift-text="${id}"></span>`), `${id}: no words`); assert.equal(picOf(out, id)![1], " hidden", id);
+    assert.doesNotMatch(card.replace(hidden, ""), /gift|shaker|FREE/i, id);
+  }
+}
+
 test("gifts show when the server sends them and are gone when it does not; the gift words are never typed in the page", () => {
   for (const id of ["JAN-A", "JAN-B", "JAN-C"]) assert.match(cardOf(section(), id), /<p class="s12-gift" data-s12-gift="JAN-.">[^]*FREE Shaker/);
   const none = section({ bundles: offer(NOW, []) });
-  assert.doesNotMatch(none, /FREE Shaker|FREE gifts? shaker/i);
+  noGiftShown(none);
   assert.equal((none.match(/<p class="s12-gift" data-s12-gift="JAN-." hidden>/g) ?? []).length, 3);
   /* the script's one typed sentence is Coach Ed's shaker rule; every gift name still comes from the server */
   for (const f of ["public/assets/sante/js/sale-1212.js", "public/assets/sante/css/sale-1212.css"]) assert.doesNotMatch(read(f).replace(NO_SHAKER, ""), /shaker/i, f);
@@ -140,6 +152,18 @@ for (const [title, later, hidden] of [
     assert.equal(pic.hidden, false);
   });
 }
+
+test("a page left open, the gift goes and comes back: card, cart and checkout show nothing of it in between", async () => {
+  const none = offer(NOW, []), two = { "JAN-A": 2 };
+  const p = page({ quote: [quoteOf(none), quoteOf(none), quoteOf(FIRST, two), quoteOf(FIRST, two)], state: [{ status: 200, body: BODY({ bundles: none }) }, { status: 200, body: BODY() }] });
+  const card = (id: string) => [p.get(`[data-s12-gift="${id}"]`).hidden, p.get(`[data-s12-gift-text="${id}"]`).textContent, p.get(`[data-s12-gift-pic="${id}"]`).hidden];
+  await p.settle();
+  for (const id of ["JAN-A", "JAN-B", "JAN-C"]) assert.deepEqual(card(id), [true, "", true], id);
+  assert.deepEqual(shakerNodes(p), []); assert.doesNotMatch(p.lines() + p.review(), /FREE|shaker/i);
+  p.adds[0]!.fire("click"); await p.settle();
+  for (const id of ["JAN-A", "JAN-B", "JAN-C"]) assert.deepEqual(card(id), [false, "FREE Shaker", false], id);
+  assert.match(p.lines(), /FREE Shaker/); assert.match(p.review(), /FREE 2 x Shaker/);
+});
 
 /* ---- the Home, the proxy and My Purchases ---- */
 type Reply = { status: number; body: unknown; wait?: Promise<void> };
@@ -283,6 +307,11 @@ function page(replies: Record<string, Reply[]>, saved: Record<string, number> = 
     },
   };
 }
+
+/* The cart's and the checkout summary's own elements that would show a gift: its words' holder, or a picture of the shaker. */
+type Drawn = { src?: string; classList: { contains(c: string): boolean } };
+const shakerNodes = (p: { get(sel: string): unknown }): Drawn[] => ["[data-s12-lines]", "[data-s12-review]"].flatMap((s) => (p.get(s) as { all(): Drawn[] }).all())
+  .filter((n) => n.classList.contains("s12-line-gift") || n.classList.contains("s12-gift-pic") || n.classList.contains("s12-ico-gift") || /shaker/i.test(n.src ?? ""));
 
 test("cart and checkout summary: best-before and the gift on each line before paying", async () => {
   const all = { "JAN-A": 1, "JAN-B": 2, "JAN-C": 1 };
@@ -589,6 +618,7 @@ test("gifts_out: no shaker on any line, the one sentence in cart and checkout ab
   assert.deepEqual(p.calls, ["quote"]); assert.equal(p.said(), ""); assert.equal(p.proceed.disabled, false);
   assert.equal(notice(p), NO_SHAKER);
   for (const text of [p.lines(), p.review()]) { assert.doesNotMatch(text, /FREE/); assert.ok(text.includes(BOXDATE)); }
+  assert.deepEqual(shakerNodes(p), []);
   const review = p.review();
   assert.equal(review.split(NO_SHAKER).length - 1, 1); assert.ok(review.indexOf(NO_SHAKER) < review.indexOf("Total to pay"));
   p.fill(); p.proceed.fire("click"); p.form.fire("submit"); await p.settle();
@@ -674,7 +704,8 @@ test("a changed price on a quote with gifts_out is still a difference: read stat
 test("a card whose bundle has no gifts is on sale, not sold out, and names no shaker", () => {
   const out = section({ bundles: offer(NOW, []) });
   assert.equal((out.match(/<span>Buy Now<\/span>/g) ?? []).length, 3);
-  assert.doesNotMatch(out, /Sold Out|shaker/i);
+  assert.doesNotMatch(out, /Sold Out/i);
+  noGiftShown(out);
 });
 
 test("other campaigns ignore gifts_out", async () => {

@@ -15,7 +15,7 @@ export function isTwcSite(site: Pick<Site, "id">): Promise<boolean> {
 
 /** The Membership Pack as the team pages offer it: the price from the existing pack read (never written here) and, when the pack can be
     bought now, the existing checkout path. null when the pack is off or the read failed: the pages then show no price and no join button. */
-export type TwcOffer = { price: string; checkout: string | null };
+export type TwcOffer = { price: string; checkout: string | null; canister?: boolean };
 
 /** "₱1,488.00" as "₱1,488"; a price with centavos keeps them. */
 export function pricePhrase(centavos: number): string {
@@ -25,5 +25,5 @@ export function pricePhrase(centavos: number): string {
 export async function twcOffer(host: string): Promise<TwcOffer | null> {
   const pack = await fetchPack(host, storefrontEnv()).catch(() => null);
   if (!pack) return null;
-  return { price: pricePhrase(pack.price_centavos), checkout: pack.available ? CHECKOUT_PATH : null };
+  return { price: pricePhrase(pack.price_centavos), checkout: pack.available ? CHECKOUT_PATH : null, ...(pack.contents === "canister_shaker" ? { canister: true } : {}) };
 }

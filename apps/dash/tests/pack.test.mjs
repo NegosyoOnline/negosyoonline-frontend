@@ -765,6 +765,22 @@ test("sale orders: the detail shows the package, the item line and the Santé me
   assert.deepEqual(reg.cls(reg.body, "po-pkg"), []);
 });
 
+/* January 2027 (ClickUp z8uq9mywgt): an order keeps its own contents, and the packer reads it on the order, whatever is on offer now. */
+test("canister orders: the detail's Package card names the item; a 2-box order shows no card, as before", async () => {
+  const CAN = "Santé Membership Package · 1 Canister with Stevia (200g) + FREE Shaker";
+  const open = async (extra) => {
+    const r = { ...ROWS[0], package: "regular", price_centavos: 148800, sante_member_id: "", ...extra };
+    const d = boot({ rows: [r], detail: { ord_42: { ...DETAIL.ord_42, ...r } } });
+    await d.show();
+    d.press(d.cls(d.body, "mc-ticket")[0], "Details ▾").fire("click");
+    await settle();
+    return d.cls(d.body, "po-card").find((c) => c.all((x) => x.tagName === "H3")[0].textContent === "Package");
+  };
+  assert.equal((await open({ contents: "canister_shaker", item: CAN })).textContent, "PackageItem" + CAN);
+  assert.equal(await open({ contents: "boxes", item: "Santé Membership Package · 2 Boxes With Stevia, 20 Sachets" }), undefined);
+  assert.equal(await open({}), undefined, "an older API");
+});
+
 /* Delivery card, real payment method and the Xendit Payment card (ClickUp PACK-ORDER-DELIVERY-CARD). */
 const xrow = (o) => row({ id: "ord_60", order_number: "SMP00060", buyer_name: "Ana Reyes", method: "xendit", payment_method_label: "Credit / Debit Card / GCash / Maya", payment_status: "awaiting_xendit", price_centavos: 148800, ...o });
 const ADDR = { receiver_name: "Maria Santos", receiver_mobile: "+639171234567", line: "12 Rizal St", barangay: "Poblacion", city: "Naga", province: "Camarines Sur", zip: "4400", landmark: "Near the plaza" };

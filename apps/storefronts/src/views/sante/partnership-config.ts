@@ -39,8 +39,10 @@ export function referralLink(host: string, username: string): string {
 /** The pages on the Referral Links page (ClickUp z8uq9mq94d, Coach Ed: "Referral Links"). Both carry the visitor's `?ref=<username>` (js/pack-visit.js and js/upgrade-sale.js send it with the visit begin),
     so a link is the member's referral link with the page's own path. Sources: src/lib/seo.ts (LANDING_PATH), src/views/sante/upgrade-sale.ts (UPGRADE_SALE_PATH; its FAQ gives the audience). */
 export const REFERRAL_PAGES = [
-  { key: "membership-pack", name: "Membership Pack", path: "/funnel/membership-pack/", description: "For anyone new to Santé. They get 2 boxes of Santé Barley and unlock a lifetime membership, and they join your team." },
-  { key: "upgrade-sale", name: "Upgrade Sale", path: "/funnel/upgrade-sale/", description: "For TWC affiliates who are not yet Santé Members. They can upgrade to a Santé membership during the limited-time Upgrade Sale." },
+  { key: "membership-pack", name: "Membership Pack", path: "/funnel/membership-pack/", description: "For anyone new to Santé. They get 2 boxes of Santé Barley and unlock a lifetime membership, and they join your team.",
+    canisterDescription: "For anyone new to Santé. They get 1 canister of Santé Barley with Stevia and a free shaker, unlock a lifetime membership, and they join your team. While supplies last." },
+  { key: "upgrade-sale", name: "Upgrade Sale", path: "/funnel/upgrade-sale/", description: "For TWC affiliates who are not yet Santé Members. They can upgrade to a Santé membership during the limited-time Upgrade Sale.",
+    canisterDescription: "For TWC affiliates who are not yet Santé Members. They can upgrade to a Santé membership with 1 canister and a free shaker, while supplies last." },
 ] as const;
 
 /** A page's personal link: the member's referral link (same host, same `?ref=<username>`) with that page's path. "" when the member has no referral link yet. */

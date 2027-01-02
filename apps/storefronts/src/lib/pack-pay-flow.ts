@@ -41,7 +41,7 @@ function asked(request: Request): Asked {
   return { has: q.has("o"), ref: referenceOf(q.get("o")), failed: q.get("r") === "failed" };
 }
 
-type Answer = { kind: "ok"; state: PayState; pay_url: string; package: string; byRef: boolean; retry_ok: boolean; paid: PaidInfo | null };
+type Answer = { kind: "ok"; state: PayState; pay_url: string; package: string; funnel: string; byRef: boolean; retry_ok: boolean; paid: PaidInfo | null };
 type Read = Answer | { kind: "unknown" } | { kind: "busy"; status: number } | { kind: "none" };
 
 async function read(f: ObFlow, ref: string, ask: { retry?: boolean; recheck?: boolean } = {}): Promise<Read> {
@@ -50,7 +50,7 @@ async function read(f: ObFlow, ref: string, ask: { retry?: boolean; recheck?: bo
   if (answer.state === "ok") {
     /* An older API sends no `via` and ignores the reference: with one asked, it must not count as the cookie's own order. */
     const via = answer.via || (ref ? "ref" : "token");
-    return { kind: "ok", state: answer.payment_status, pay_url: answer.pay_url, package: answer.package, byRef: via !== "token", retry_ok: answer.retry_ok, paid: answer.paid };
+    return { kind: "ok", state: answer.payment_status, pay_url: answer.pay_url, package: answer.package, funnel: answer.funnel, byRef: via !== "token", retry_ok: answer.retry_ok, paid: answer.paid };
   }
   if (answer.state === "unavailable") return { kind: "none" };
   if (answer.state === "refused") return answer.code === "checkout_expired" ? { kind: "unknown" } : { kind: "busy", status: answer.status === 429 ? 429 : 200 };
@@ -126,7 +126,8 @@ export async function returnPost(f: ObFlow, text: Record<string, string>): Promi
       const finished = own.kind === "unknown" || own.state === "none" || (own.state === "expired" && own.retry_ok);
       if (!finished) return redirect(RETURN_PATH);
     }
-    const response = redirect(r.package && r.package !== "regular" ? packageHref(r.package) : CHECKOUT_PATH);
+    const regular = r.funnel === "upgrade_sale" ? `${CHECKOUT_PATH}?funnel=upgrade_sale` : CHECKOUT_PATH;
+    const response = redirect(r.package && r.package !== "regular" ? packageHref(r.package) : regular);
     if (f.token) clearCookie(response, f.request, CHECKOUT); // the old token has placed its order: the new checkout needs a new one
     return response;
   }

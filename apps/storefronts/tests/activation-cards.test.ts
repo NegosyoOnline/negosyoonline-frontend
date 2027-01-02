@@ -460,7 +460,8 @@ function layout(t: Awaited<ReturnType<typeof page>>, box: [number, number]) {
   const proto = Object.getPrototypeOf(doc.body);
   proto.getBoundingClientRect = function (this: Laid) {
     const onPage = (n: Laid | null): boolean => !!n && (n === (this.doc.body as unknown) || onPage(n.parentNode));
-    const [top, bottom] = !onPage(this) ? [0, 0] : this.classList.contains("po-dialog") ? [16, 616] : this.classList.contains("po-dhead") ? [16, 88] : this.classList.contains("ac") ? this.doc.box! : [100, 120];
+    const at = (this as Laid & { at?: [number, number] }).at;
+    const [top, bottom] = !onPage(this) ? [0, 0] : at ? at : this.classList.contains("po-dialog") ? [16, 616] : this.classList.contains("po-dhead") ? [16, 88] : this.classList.contains("ac") ? this.doc.box! : [100, 120];
     return { top, bottom, height: bottom - top };
   };
   proto.scrollIntoView = function (this: Laid, o: unknown) { this.doc.seen!.push({ node: this, o }); };
@@ -532,4 +533,58 @@ test("Start with a card box drawn: about 5 seconds later the chip and the button
   assert.ok(!t.buttons().some((b) => b.textContent === "Start registration"));
   assert.match(t.cls("rg-head")[0].textContent, /In registration/);
   assert.match(t.cls("ac")[0].textContent, /TEST-000123.*0000-1111/);
+});
+
+/* Inline Show details: no pop-up, the page is the scroller. The window is 800 high (page() above); the member site's bar (.pdn) sticks to its top and,
+   up to 1024px wide, the bottom menu (.mbn) is fixed at its bottom. The menu measures as nothing where it is hidden. */
+async function inline(before: unknown, after: unknown, box: [number, number], bars: { top: number; nav?: [number, number] } = { top: 72 }) {
+  const t = await page({ reg: reg("ready_to_register", before), answers: startAns(after) });
+  await t.press("Show details", t.$("po-body"));
+  const seen = layout(t, box);
+  const bar = (cls: string, at: [number, number]) => { const n = t.doc.createElement("nav") as unknown as Laid & { at: [number, number] }; n.setAttribute("class", cls); n.at = at; t.doc.body.appendChild(n); return n; };
+  const found: Record<string, unknown> = { ".pdn": bar("pdn", [0, bars.top]), ".mbn": bar("mbn", bars.nav ?? [0, 0]) };
+  (t.doc as unknown as { querySelector: (s: string) => unknown }).querySelector = (s) => found[s] ?? null;
+  const press = () => t.press("Start registration", t.$("po-body"));
+  return { t, seen, press };
+}
+
+test("Start from inline Show details: a box above the page's view is scrolled to at once, clear of the measured top bar, and focus stays", async () => {
+  for (const [top, margin] of [[72, "80px"], [56, "64px"]] as const) {
+    const x = await inline(none, held, [-1119, -919], { top });
+    const focused = (x.t.doc as unknown as { activeElement: unknown }).activeElement;
+    await x.press();
+    assert.equal(x.seen.length, 1);
+    assert.ok((x.seen[0].node as Laid).classList.contains("ac"));
+    assert.deepEqual({ ...(x.seen[0].o as object) }, { block: "start", behavior: "instant" });
+    assert.equal((x.seen[0].node as Laid).style.scrollMarginTop, margin);
+    assert.equal((x.t.doc as unknown as { activeElement: unknown }).activeElement, focused);
+    assert.ok(!x.t.attrs().includes(PIN));
+  }
+});
+
+test("Start from inline Show details: under the top bar, behind the bottom menu or past the window counts as out of view; fully between them does not", async () => {
+  const phone = { top: 56, nav: [732, 800] as [number, number] };
+  const scrolls = async (box: [number, number], bars: { top: number; nav?: [number, number] }) => { const x = await inline(none, held, box, bars); await x.press(); return x.seen.length; };
+  assert.equal(await scrolls([40, 240], phone), 1, "under the top bar");
+  assert.equal(await scrolls([600, 760], phone), 1, "behind the bottom menu");
+  assert.equal(await scrolls([700, 900], { top: 72 }), 1, "past the window");
+  assert.equal(await scrolls([600, 760], { top: 72 }), 0, "no bottom menu: in view");
+  assert.equal(await scrolls([56, 732], phone), 0, "just fits");
+});
+
+test("Start from inline Show details: nothing moves when the buyer needs no card or there is no card block", async () => {
+  for (const [before, after] of [[notNeeded, notNeeded], [undefined, undefined]]) {
+    const x = await inline(before, after, [-476, -276]);
+    await x.press();
+    assert.equal(x.seen.length, 0);
+  }
+});
+
+test("Start pressed in the pop-up while the same row's Show details is open behind it: only the pop-up scrolls", async () => {
+  const x = await inline(none, held, [-476, -276]);
+  await x.t.attention();
+  await x.t.press("Start registration");
+  assert.equal(x.t.$("po-body").all((n) => n.classList.contains("ac")).length, 1, "the box behind is drawn too");
+  assert.equal(x.seen.length, 1);
+  assert.equal(x.seen[0].node, x.t.cls("ac")[0]);
 });

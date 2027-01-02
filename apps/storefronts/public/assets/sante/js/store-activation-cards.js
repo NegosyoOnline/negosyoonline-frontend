@@ -125,18 +125,32 @@
     draw(entry);
     return entry.slot;
   }
-  /* After Start the box is drawn at the top of the card while the pop-up is still scrolled down at the button: bring it into view, below the sticky head.
-     Instant, because Start opens another tab and a smooth scroll can stall on a page in the background. Focus stays. A slot no longer on the page measures as nothing. */
+  /* After Start the box is drawn at the top of the card while the screen is still down at the button: bring it into view. In a pop-up the view is the pop-up below its sticky head;
+     in Show details it is the window, below the member site's top bar (.pdn) and above its bottom menu (.mbn, nothing where it is hidden). Both are measured, their heights change with the width.
+     Instant, because Start opens another tab and a smooth scroll can stall on a page in the background. Focus stays. A slot that is hidden or off the page measures as nothing. */
+  function popOf(entry) { return entry.slot.closest && entry.slot.closest(".po-dialog"); }
+  function sizeOf(node) { return node && node.getBoundingClientRect ? node.getBoundingClientRect() : null; }
   function reveal(entry) {
-    var ac = entry.row.activation_card, box = entry.slot.firstChild, dlg = entry.slot.closest && entry.slot.closest(".po-dialog");
-    if (!box || !dlg || !(ac.state === "held" || wanted(ac)) || !box.getBoundingClientRect || !box.scrollIntoView) return;
-    var r = box.getBoundingClientRect(), area = dlg.getBoundingClientRect(), head = dlg.querySelector(".po-dhead"), top = head ? head.getBoundingClientRect().bottom : area.top;
-    if (!r.height || (r.top >= top && r.bottom <= area.bottom)) return;
-    box.style.scrollMarginTop = (top - area.top + 8) + "px";
+    var ac = entry.row.activation_card, box = entry.slot.firstChild, r = sizeOf(box), dlg = popOf(entry), top, bottom, margin;
+    if (!(ac.state === "held" || wanted(ac)) || !r || !r.height || !box.scrollIntoView) return;
+    if (dlg) {
+      var area = dlg.getBoundingClientRect(), head = sizeOf(dlg.querySelector(".po-dhead"));
+      top = head ? head.bottom : area.top; bottom = area.bottom; margin = top - area.top;
+    } else {
+      var bar = sizeOf(document.querySelector(".pdn")), menu = sizeOf(document.querySelector(".mbn"));
+      margin = top = bar ? bar.height : 0; bottom = menu && menu.height ? menu.top : window.innerHeight;
+    }
+    if (r.top >= top && r.bottom <= bottom) return;
+    box.style.scrollMarginTop = (margin + 8) + "px";
     box.scrollIntoView({ block: "start", behavior: "instant" });
   }
-  /* Draw every box of this row again (after Start, from its answer, without a reload), then show the one in the pop-up. */
-  function refresh(row) { (C.slots[row.id] || []).forEach(function (entry) { draw(entry); reveal(entry); }); }
+  /* Draw every box of this row again (after Start, from its answer, without a reload), then show one: the pop-up's if the row has one on the page (the page behind it stays put). */
+  function refresh(row) {
+    var all = C.slots[row.id] || [];
+    all.forEach(draw);
+    var popped = all.filter(function (entry) { var r = popOf(entry) && sizeOf(entry.slot.firstChild); return !!(r && r.height); });
+    (popped.length ? popped : all).forEach(reveal);
+  }
 
   /* ---- the "Activation cards" pop-up ---- */
   /* true when the store has activation cards switched on (the list answers 200); anything else hides the button */

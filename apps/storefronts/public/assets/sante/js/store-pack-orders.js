@@ -30,6 +30,7 @@
   function SH() { return window.NOShopOrders || null; } /* store-shop-orders.js: the Affiliate Shop's product orders, merged into this table */
   function REG() { return window.NORegistrations || null; } /* registrations.js: the Registration card of the order detail (ORDERS-PAGE-REWORK, ClickUp z8uq9mq7zw) */
 
+  function AC() { return window.NOCards || null; } /* store-activation-cards.js (ClickUp z8uq9n2utk) */
   function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, addr: {}, contact: {}, price: {}, dlg: null, modal: null, page: 1, busy: false }; }
   S = fresh();
 
@@ -139,6 +140,7 @@
       S.site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
       reloadList(mine, false);
       if (PP) PP.load();
+      if (AC()) AC().available().then(function (on) { if (mine === token && on) { S.cardsOn = true; render(); } }); /* the Activation cards button shows only when the store has them */
     });
   }
   function reloadList(mine, quiet) {
@@ -759,7 +761,7 @@
     inp.addEventListener("input", function () { S.draft = inp.value; if (!inp.value && S.q) run(); });
     inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
     go.addEventListener("click", run);
-    return add.apply(null, [box, add(wrap, lab, attr(icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"), { "class": "ol-si" }), inp), go].concat(S.filter === "shipped" ? [btn("Download shipped orders", "no-btn-ghost", downloadStatus), btn("Upload delivery status", "no-btn-ghost", uploadStatus)] : [btn("Download J&T file", "no-btn-ghost", downloadJnt), btn("Upload J&T tracking", "no-btn-ghost", uploadJnt)]));
+    return add.apply(null, [box, add(wrap, lab, attr(icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"), { "class": "ol-si" }), inp), go].concat(S.filter === "shipped" ? [btn("Download shipped orders", "no-btn-ghost", downloadStatus), btn("Upload delivery status", "no-btn-ghost", uploadStatus)] : [btn("Download J&T file", "no-btn-ghost", downloadJnt), btn("Upload J&T tracking", "no-btn-ghost", uploadJnt)]).concat(S.cardsOn ? [btn("Activation cards", "no-btn-ghost ac-open", function (b) { AC().open(shell, b); })] : []));
   }
   /* The J&T bulk file (ClickUp z8uq9mrmka): the .xls of every Ready-to-ship order, to upload in the J&T dashboard. Nothing ready answers 422 with a message, shown as a toast, never an empty file. */
   /* Upload J&T tracking (ClickUp z8uq9mrmrc): the exported file with a tracking column added, as multipart to the proxy (the one place the browser sends a file here).
@@ -1322,9 +1324,9 @@
         var any = false, two = [];
         if (o.registration_pending === true) {
           any = true; add(dlg, h("h3", "po-reason-h", reasonLabel(o, "registration", "For user registration")));
-          var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }, true) : null;
+          var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell, back: function () { delete S.details[id]; attnDialog(id, opener); } }, true) : null;
           var ent = regEntryOf(d); /* OWNER-REG-ENTRY (z8uq9mtbpw): the API says when the owner may fill in the member's registration */
-          if (rg) { var rw = h("div", "pk-reg"); add(dlg, add(rw, rg)); var rb = REG().button(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }); if (rb) two.push(rb); if (ent) two.push(regEntryBtn(id)); }
+          if (rg) { var rw = h("div", "pk-reg"); add(dlg, add(rw, rg)); var rb = REG().button(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell, back: function () { delete S.details[id]; attnDialog(id, opener); } }); if (rb) two.push(rb); if (ent) two.push(regEntryBtn(id)); }
           else if (ent) { add(dlg, card("Registration", "This member is not registered in Santé yet.")); two.push(regEntryBtn(id)); }
           else add(dlg, add(card("Registration", "This member is not registered in Santé yet."), h("p", "po-sub", "The registration form is not available for this order.")));
         }

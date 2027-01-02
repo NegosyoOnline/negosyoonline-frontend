@@ -588,3 +588,12 @@ test("Start pressed in the pop-up while the same row's Show details is open behi
   assert.equal(x.seen.length, 1);
   assert.equal(x.seen[0].node, x.t.cls("ac")[0]);
 });
+
+test("Start from inline Show details after the buyer's pop-up was opened and closed: the inline box is scrolled to, the closed pop-up does not count", async () => {
+  const x = await inline(none, held, [-476, -276]);
+  await x.t.attention();
+  x.t.doc.fire("keydown", { key: "Escape" }); await x.t.settle();
+  await x.press();
+  assert.equal(x.seen.length, 1);
+  assert.equal(x.seen[0].node, x.t.$("po-body").all((n) => n.classList.contains("ac"))[0]);
+});

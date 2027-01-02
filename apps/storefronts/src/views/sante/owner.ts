@@ -14,7 +14,7 @@ export const OWNER_STYLES = ["css/pack-sms-base.css", "css/pack-picker.css", "cs
 /** The load order matters: the shim first, the registration piece before the Package screen that asks for them, the boot script last.
     ORDERS-PAGE-REWORK (z8uq9mq7zw) took Product Orders (store-shop-orders.js) off this page; the Affiliate Shop (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B) put it back as a section of its own. ONE-ORDERS-LIST (z8uq9mqquh, Coach Ed 2026-12-08):
     the section and the Shop settings card are gone from this page; store-shop-orders.js only feeds its rows and dialogs to store-pack-orders.js (one table). The Shop settings are the store owner's, in the NegosyoOnline dashboard (not in this app). */
-export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-registrations.js", "js/pack-select.js", "js/pack-address.js", "js/order-address.js", "js/contact-editor.js", "js/order-contact.js", "js/store-payment-problems.js", "js/store-pack-orders.js", "js/store-shop-orders.js", "js/store-boot.js"]
+export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-activation-cards.js", "js/store-registrations.js", "js/pack-select.js", "js/pack-address.js", "js/order-address.js", "js/contact-editor.js", "js/order-contact.js", "js/store-payment-problems.js", "js/store-pack-orders.js", "js/store-shop-orders.js", "js/store-boot.js"]
 
 /** The data files and ZIP route of the address picker (the buyer pages' own; /checkout/zip/ needs only the store host, so a signed-in dashboard page can reach it). Read by order-address.js from this
     frame; it is not a data-pp-address element, so pack-address.js never starts on the frame itself. */

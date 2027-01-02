@@ -71,6 +71,10 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (POST && m(`pack/payment-problems/${ID}/(${PROBLEM_KINDS.join("|")})`)) return to(rest, b);
   if (GET && rest === "pack/registrations") return to("pack/registrations", filter());
   if (POST && m(`pack/registrations/${ID}/(start|registered)`)) return to(rest, b);
+  // Activation cards (ClickUp z8uq9n2utk): get, set aside or put back a registration's card; the owner's counts list, a card back to free, and the card file (preview, then load)
+  if (POST && m(`pack/registrations/${ID}/card(/not-working|/put-back)?`)) return to(rest, b);
+  if (GET && rest === "pack/activation-cards") return to("pack/activation-cards");
+  if (POST && (rest === "pack/activation-cards/load" || m(`pack/activation-cards/${ID}/restore`))) return to(rest, b);
   // Product orders
   if (GET && rest === "shop/orders") return to("shop/orders", filter());
   if (GET && m(`shop/orders/${ID}`)) return to(`shop/orders/${segments[2]}`);
@@ -406,7 +410,7 @@ const TIMEOUT_MS = 10000;
 /** The two CSV writes (the Legacy Distributor list import and the Store Contacts upload save) walk a whole file on the backend and can take longer than
     10 s; they alone wait up to this long. It must stay under maxDuration of the store api route (60 s). contacts/upload/check stays at TIMEOUT_MS. */
 export const CSV_WRITE_TIMEOUT_MS = 55000;
-const CSV_WRITES = new Set(["members/distributors/import", "contacts/upload/save"]);
+const CSV_WRITES = new Set(["members/distributors/import", "contacts/upload/save", "pack/activation-cards/load"]);
 /** Connect and disconnect wait on Facebook (up to two 10 s calls of the backend's own), so they get the long wait too; so do the picture uploads (memberOwnerUpload). */
 const PROVIDER_WRITES = new Set(["inquiries/messenger/connect", "inquiries/messenger/disconnect"]);
 export const timeoutFor = (path: string): number => (CSV_WRITES.has(path) || PROVIDER_WRITES.has(path) ? CSV_WRITE_TIMEOUT_MS : TIMEOUT_MS);

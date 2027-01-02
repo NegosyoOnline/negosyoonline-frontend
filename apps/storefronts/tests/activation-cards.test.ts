@@ -449,3 +449,87 @@ test("This card does not work: no next card is promised when the buyer needs non
     assert.ok(t.slot().all((n) => n.tagName === "P").some((n) => n.textContent === want), `${needed}: ${t.text()}`);
   }
 });
+
+/* The stand-in document has no layout: give its nodes made-up rectangles. The pop-up shows y 16 to 616 with a sticky head down to 88; a card box sits at o.box.
+   A node that is no longer on the page measures as nothing, as in a browser. */
+type Seen = { node: N; o: unknown };
+type Laid = N & { parentNode: Laid | null; style: Record<string, string>; doc: Doc & { box?: [number, number]; seen?: Seen[] } };
+function layout(t: Awaited<ReturnType<typeof page>>, box: [number, number]) {
+  const doc = t.doc as Laid["doc"];
+  doc.box = box; doc.seen = [];
+  const proto = Object.getPrototypeOf(doc.body);
+  proto.getBoundingClientRect = function (this: Laid) {
+    const onPage = (n: Laid | null): boolean => !!n && (n === (this.doc.body as unknown) || onPage(n.parentNode));
+    const [top, bottom] = !onPage(this) ? [0, 0] : this.classList.contains("po-dialog") ? [16, 616] : this.classList.contains("po-dhead") ? [16, 88] : this.classList.contains("ac") ? this.doc.box! : [100, 120];
+    return { top, bottom, height: bottom - top };
+  };
+  proto.scrollIntoView = function (this: Laid, o: unknown) { this.doc.seen!.push({ node: this, o }); };
+  return doc.seen;
+}
+const startAns = (card?: unknown) => (m: string, p: string): Ans | undefined => (p === "/pack/registrations/m1/start/" ? { status: 200, body: { status: "in_registration", state_version: 8, ...(card === undefined ? {} : { activation_card: card }) } } : undefined);
+async function started(before: unknown, after: unknown, box: [number, number]) {
+  const t = await page({ reg: reg("ready_to_register", before), answers: startAns(after) });
+  await t.attention();
+  const seen = layout(t, box);
+  await t.press("Start registration");
+  return { t, seen };
+}
+
+test("Start: a card box above the pop-up's view is scrolled to at once, clear of the sticky head, and focus stays", async () => {
+  for (const card of [held, { ...none, free_left: 0 }]) {
+    const t = await page({ reg: reg("ready_to_register", none), answers: startAns(card) });
+    await t.attention();
+    const seen = layout(t, [-476, -276]);
+    const focused = (t.doc as unknown as { activeElement: unknown }).activeElement;
+    await t.press("Start registration");
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].node, t.cls("ac")[0]);
+    assert.deepEqual({ ...(seen[0].o as object) }, { block: "start", behavior: "instant" });
+    assert.equal((seen[0].node as Laid).style.scrollMarginTop, "80px");
+    assert.equal((t.doc as unknown as { activeElement: unknown }).activeElement, focused);
+    assert.ok(!t.attrs().includes(PIN));
+  }
+});
+
+test("Start: a card box partly under the sticky head or past the bottom is scrolled to", async () => {
+  for (const box of [[60, 260], [500, 700]] as [number, number][]) assert.equal((await started(none, held, box)).seen.length, 1, String(box));
+});
+
+test("Start: nothing moves when the box is fully in view, when the buyer needs no card, or when there is no card block", async () => {
+  assert.equal((await started(none, held, [100, 300])).seen.length, 0, "in view");
+  assert.equal((await started(notNeeded, notNeeded, [-476, -400])).seen.length, 0, "not needed");
+  assert.equal((await started(undefined, undefined, [-476, -276])).seen.length, 0, "no block");
+});
+
+test("Start after the pop-up was closed and opened again: only the box on the page is scrolled to, not the old one", async () => {
+  const t = await page({ reg: reg("ready_to_register", none), answers: startAns(held) });
+  await t.attention();
+  t.doc.fire("keydown", { key: "Escape" }); await t.settle();
+  await t.attention();
+  const seen = layout(t, [-476, -276]);
+  await t.press("Start registration");
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].node, t.cls("ac")[0]);
+});
+
+test("opening the pop-up and Get a card never scroll", async () => {
+  const t = await page({ reg: reg("in_registration", none), answers: (m, p) => { if (p !== "/pack/registrations/m1/card/") return undefined; t.state.reg = reg("in_registration", held); return ok; } });
+  const seen = layout(t, [-476, -276]);
+  await t.attention();
+  await t.press("Get a card");
+  assert.match(t.text(), /TEST-000123/);
+  assert.equal(seen.length, 0);
+});
+
+test("Start with a card box drawn: about 5 seconds later the chip and the button switch, and the card stays", async (ctx) => {
+  ctx.mock.timers.enable({ apis: ["setTimeout"] });
+  const { t } = await started(none, held, [-476, -276]);
+  const marks = () => t.buttons().filter((b) => b.textContent === "Mark registered").length;
+  ctx.mock.timers.tick(4999);
+  assert.equal(marks(), 0);
+  ctx.mock.timers.tick(1);
+  assert.equal(marks(), 1);
+  assert.ok(!t.buttons().some((b) => b.textContent === "Start registration"));
+  assert.match(t.cls("rg-head")[0].textContent, /In registration/);
+  assert.match(t.cls("ac")[0].textContent, /TEST-000123.*0000-1111/);
+});

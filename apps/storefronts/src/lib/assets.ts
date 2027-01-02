@@ -164,7 +164,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-distributors.css": "0e3415a5", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-distributors.js": "974d799e", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)
   "data/distributors-sample.csv": "98454dcb", // the sample CSV of the Legacy Distributor upload (apps/dash samples/distributors-sample.csv)
-  "js/store-activation-cards.js": "1186973d", // the activation card box and the Activation cards pop-up (ClickUp z8uq9n2utk)
+  "js/store-activation-cards.js": "1250b429", // the activation card box and the Activation cards pop-up (ClickUp z8uq9n2utk)
   "js/store-registrations.js": "2225663c", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
   "js/store-training.js": "406f4a6d", // ported from apps/dash training.js: the store owner's Training editor in the Command Center (ClickUp z8uq9m92fv, 2b)
   "css/pack-store-training.css": "671b5068", // ported from apps/dash training.css (tr-* renamed te-*): the Training editor look (ClickUp z8uq9m92fv, 2b)

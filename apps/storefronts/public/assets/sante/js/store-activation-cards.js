@@ -125,8 +125,18 @@
     draw(entry);
     return entry.slot;
   }
-  /* Draw every box of this row again (after Start, from its answer, without a reload). */
-  function refresh(row) { (C.slots[row.id] || []).forEach(draw); }
+  /* After Start the box is drawn at the top of the card while the pop-up is still scrolled down at the button: bring it into view, below the sticky head.
+     Instant, because Start opens another tab and a smooth scroll can stall on a page in the background. Focus stays. A slot no longer on the page measures as nothing. */
+  function reveal(entry) {
+    var ac = entry.row.activation_card, box = entry.slot.firstChild, dlg = entry.slot.closest && entry.slot.closest(".po-dialog");
+    if (!box || !dlg || !(ac.state === "held" || wanted(ac)) || !box.getBoundingClientRect || !box.scrollIntoView) return;
+    var r = box.getBoundingClientRect(), area = dlg.getBoundingClientRect(), head = dlg.querySelector(".po-dhead"), top = head ? head.getBoundingClientRect().bottom : area.top;
+    if (!r.height || (r.top >= top && r.bottom <= area.bottom)) return;
+    box.style.scrollMarginTop = (top - area.top + 8) + "px";
+    box.scrollIntoView({ block: "start", behavior: "instant" });
+  }
+  /* Draw every box of this row again (after Start, from its answer, without a reload), then show the one in the pop-up. */
+  function refresh(row) { (C.slots[row.id] || []).forEach(function (entry) { draw(entry); reveal(entry); }); }
 
   /* ---- the "Activation cards" pop-up ---- */
   /* true when the store has activation cards switched on (the list answers 200); anything else hides the button */

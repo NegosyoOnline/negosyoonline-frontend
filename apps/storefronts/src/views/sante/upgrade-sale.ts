@@ -9,6 +9,7 @@ import { asset } from "../../lib/assets.ts";
 import { upgradeSaleShareHead } from "../../lib/seo.ts";
 import { salePackages, type Pack, type PackPackage } from "../../lib/django.ts";
 import { CHECKOUT_PATH, LANDING_PATH, packDocument, pesos, type PackCtx } from "./pack-page.ts";
+import { BEST_BEFORE, CANISTER, CANISTER_ALT, CANISTER_SHARE_IMAGE, WHILE_SUPPLIES, canisterImage } from "./pack-offer.ts";
 
 export const UPGRADE_SALE_PATH = "/funnel/upgrade-sale/";
 
@@ -253,11 +254,11 @@ const STEPS: [string, string][] = [
   ["Get Your Santé Membership", "Once your payment is verified, our team will register your Santé membership so you can start enjoying your lifetime benefits."],
 ];
 
-function howItWorks(buy: boolean): Markup {
+function howItWorks(buy: boolean, steps: [string, string][] = STEPS): Markup {
   return html`
   <section class="us-how" aria-labelledby="us-h-how">
     <h2 class="us-h2" id="us-h-how">Become a Santé Member in 3 Easy Steps</h2>
-    <ol class="us-steps">${STEPS.map(([t, d], n) => html`<li class="us-step"><span class="us-step-n" aria-hidden="true">${String(n + 1)}</span><div class="us-step-txt"><h3>${t}</h3><p>${d}</p></div></li>`)}</ol>
+    <ol class="us-steps">${steps.map(([t, d], n) => html`<li class="us-step"><span class="us-step-n" aria-hidden="true">${String(n + 1)}</span><div class="us-step-txt"><h3>${t}</h3><p>${d}</p></div></li>`)}</ol>
     ${buy ? html`<a class="us-btn us-how-cta" href="#${PACKAGES_ID}" data-us-watch data-us-how-cta>${HOW_CTA}</a>` : ""}
   </section>`;
 }
@@ -273,15 +274,144 @@ export const FAQ: [string, string][] = [
   ["When does the promotion end?", "December 31, 2026, at 11:59 PM Philippine Time, or earlier if promotional stocks run out."],
 ];
 
-function faq(): Markup {
+function faq(entries: [string, string][] = FAQ): Markup {
   return html`
   <section class="us-section" aria-labelledby="us-h-faq">
     <h2 class="us-h2" id="us-h-faq">Frequently Asked Questions</h2>
-    <div class="us-faq">${FAQ.map(([q, a], i) => html`<details class="us-q"${i === 0 ? " open" : ""}><summary>${q}</summary><p>${a}</p></details>`)}</div>
+    <div class="us-faq">${entries.map(([q, a], i) => html`<details class="us-q"${i === 0 ? " open" : ""}><summary>${q}</summary><p>${a}</p></details>`)}</div>
   </section>`;
 }
 
+/* ---- from January 1, 2027: one offer card for whatever the pack is now (ClickUp z8uq9mywgt) ------------------------------- */
+
+/** Whether the page shows the one offer card: the server says what the pack is (`contents`) and the December sale is over, or the pack is
+    already the canister. An older API sends no `contents`: the page then stays as the sale's (open, or ended). */
+export function upgradeOffer(pack: Pick<Pack, "packages" | "sale" | "contents">): boolean {
+  return pack.contents === "canister_shaker" || (pack.contents !== undefined && salePackages(pack).length === 0);
+}
+
+export const OFFER_TITLE = "Santé Business Upgrade";
+export const OFFER_CTA = "GET MY MEMBERSHIP PACKAGE";
+
+const OFFER_STEPS: [string, string][] = [
+  ["Check Your Membership Package", "See what is included, then continue to checkout. It comes with the lifetime membership benefits."],
+  STEPS[1]!,
+  STEPS[2]!,
+];
+
+export function offerFaq(canister: boolean): [string, string][] {
+  const contents = canister
+    ? `${CANISTER} and a free shaker, while supplies last. ${BEST_BEFORE}.`
+    : "2 boxes of Santé Barley 10's with Stevia, 20 sachets in total.";
+  return [
+    ["Do I need to pay a separate membership fee?", "No. Simply purchase the membership package. Your Santé membership registration is included."],
+    FAQ[1]!,
+    FAQ[2]!,
+    ["What is in the membership package?", contents],
+    FAQ[4]!,
+    FAQ[5]!,
+    ["Is shipping really free?", "Yes. Free nationwide shipping is included with the membership package."],
+    ...(canister ? [["How long is this offer available?", `${WHILE_SUPPLIES}.`] as [string, string]] : []),
+  ];
+}
+
+const BOXES_ALT = "Two boxes and three sachets of Santé Barley Powder with a glass of barley drink, in front of New Zealand mountains.";
+
+function boxesImage(sizes: string, attrs: Markup): Markup {
+  return html`<img class="us-hero-img" src="${asset("img/order-summary-pack-640.webp")}" srcset="${asset("img/order-summary-pack-640.webp")} 640w, ${asset("img/order-summary-pack-960.webp")} 960w" sizes="${sizes}" alt="${BOXES_ALT}" width="640" height="424"${attrs}>`;
+}
+
+function offerContent(c: PackCtx, pack: Pack, search: string): Markup {
+  const canister = pack.contents === "canister_shaker";
+  const buy = c.cta;
+  const price = pesosWhole(pack.price_centavos);
+  const retail = pack.packages?.find((p) => p.code === "regular")?.retail_centavos ?? null;
+  const save = retail !== null && retail > pack.price_centavos ? retail - pack.price_centavos : 0;
+  const href = `${CHECKOUT_PATH}?funnel=upgrade_sale${attributionQuery(search)}`;
+  const goPackage = html`href="#${PACKAGES_ID}"`;
+  return html`
+<div id="us-page" data-us-state="offer"><div class="us-wrap">
+  <header class="us-hero">
+    <div class="us-hero-copy">
+      <p class="us-pre">FOR TWC AFFILIATES</p>
+      <p class="us-campaign">${OFFER_TITLE}</p>
+      <h1 class="us-h1"><span class="us-h1-top">Same Products. Same Customers.</span> <span class="us-h1-big">DOUBLE YOUR RETAIL PROFIT!<svg class="us-brush" viewBox="0 0 320 24" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M4 15C42 6 96 4 150 8c58 4 112 1 166-3-40 5-88 9-142 11-56 2-110 2-166 6 30-3 72-5 108-6" fill="#ffc400"/></svg></span></h1>
+      <p class="us-sub">Why settle for 20% when you can unlock a 40% gross retail margin by becoming a Santé Member?</p>
+      <div class="us-vs">
+        <div class="us-vs-card"><span>TWC Affiliate</span><strong>20%</strong><small>Retail Margin</small></div>
+        ${icon("arrow", "us-vs-arrow")}
+        <div class="us-vs-card us-vs-mem"><span>Santé Member</span><strong>40%</strong><small>Retail Margin</small></div>
+      </div>
+      <ul class="us-pills">
+        <li>${icon("check", "us-ico us-ico-sm")}One-Time Purchase</li>
+        <li>${icon("infinity", "us-ico us-ico-sm")}Lifetime Membership</li>
+        <li>${icon("calendar", "us-ico us-ico-sm")}No Monthly Quotas</li>
+        <li>${icon("ban", "us-ico us-ico-sm")}No Renewal Fees</li>
+      </ul>
+      <div class="us-cta-wrap">
+        ${buy ? html`<a class="us-btn us-btn-hero" ${goPackage} data-us-watch data-us-hero-cta>${SALE_CTA}${icon("arrow", "us-ico us-btn-arrow")}</a>` : ""}
+        <p class="us-from">${canister ? "1 Canister + FREE Shaker for" : "Only"} <strong>${price}</strong> &middot; Free Shipping Nationwide${canister ? html` &middot; ${WHILE_SUPPLIES}` : ""}</p>
+      </div>
+    </div>
+    <div class="us-hero-side">
+      <div class="us-hero-pic">${canister ? canisterImage("us-hero-img us-hero-can", "(min-width: 64rem) 26rem, 80vw", CANISTER_ALT, html` loading="eager" fetchpriority="high" decoding="async"`) : boxesImage("(min-width: 64rem) 38rem, 92vw", html` loading="eager" fetchpriority="high" decoding="async"`)}</div>
+    </div>
+  </header>
+
+  ${profitBars()}
+
+  <section class="us-section" id="${PACKAGES_ID}" aria-labelledby="us-h-packages">
+    <h2 class="us-h2" id="us-h-packages">Your Santé Membership Package</h2>
+    <p class="us-lead">One-time purchase. Actual products. Lifetime membership benefits.</p>
+    ${buy ? "" : html`<p class="us-unavailable" role="status">Membership Pack checkout is not available yet. Please check back soon.</p>`}
+    <div class="us-cards us-cards-one">
+      <article class="us-pkg" data-package="regular">
+        <h3 class="us-pkg-tag">Membership Package</h3>
+        <div class="us-pkg-body">
+          <div class="us-pkg-pic ${canister ? "us-pkg-pic-pair" : "us-pkg-pic-boxes"}">${canister ? canisterImage("", "(min-width: 48rem) 15rem, 45vw", CANISTER_ALT, html` loading="lazy" decoding="async"`) : boxesImage("(min-width: 48rem) 15rem, 45vw", html` loading="lazy" decoding="async"`)}</div>
+          <div class="us-pkg-info">
+            <p class="us-pkg-what">${canister ? "1 Canister of Santé Barley with Stevia (200g) + FREE Shaker" : "2 Boxes of Santé Barley 10's with Stevia (20 sachets)"}</p>
+            ${retail !== null ? html`<p class="us-retail">Retail Value: <s>${pesosWhole(retail)}</s></p>` : html``}
+            <p class="us-promo"><span>Price:</span> <strong>${price}</strong></p>
+            ${save > 0 ? html`<p class="us-save">YOU SAVE ${pesosWhole(save)}</p>` : html``}
+            ${canister ? html`<p class="us-retail">${WHILE_SUPPLIES} &middot; ${BEST_BEFORE}</p>` : html``}
+          </div>
+        </div>
+        <ul class="us-checks">${BENEFITS.map((b) => html`<li>${icon("check", "us-ico us-ico-sm")}<span>${b}</span></li>`)}</ul>
+        ${buy ? html`<a class="us-btn" href="${href}" data-us-buy="regular" data-us-watch>${OFFER_CTA}</a>` : html`<span class="us-btn-gap"></span>`}
+      </article>
+    </div>
+    <p class="us-reassure">One-Time Purchase &middot; Secure Checkout &middot; Free Shipping Nationwide</p>
+  </section>
+
+  ${benefits()}
+
+  <div class="us-duo">
+    ${calculator(buy)}
+    ${howItWorks(buy, OFFER_STEPS)}
+  </div>
+
+  ${faq(offerFaq(canister))}
+
+  <section class="us-final us-final-offer" aria-labelledby="us-h-final">
+    <div class="us-final-copy">
+      <h2 id="us-h-final">Why Continue Earning 20% When You Can Earn More?</h2>
+      <p>You're already promoting Santé products. Take the next step and unlock a lifetime 40% product discount.</p>
+    </div>
+    <div class="us-final-mid">
+      <p class="us-final-start">Become a Santé Member for ${price}!</p>
+      <p class="us-final-sub">One-Time Purchase &middot; Lifetime Membership${canister ? html` &middot; ${WHILE_SUPPLIES}` : ""}</p>
+      ${buy ? html`<a class="us-btn" ${goPackage} data-us-watch>${SALE_CTA}${icon("arrow", "us-ico us-btn-arrow")}</a>` : ""}
+    </div>
+    <p class="us-final-re">Free Shipping Nationwide &middot; No Renewal Fees &middot; No Monthly Quotas</p>
+  </section>
+</div>
+${buy ? html`<div class="us-sticky" data-us-sticky><div class="us-sticky-in"><span class="us-sticky-from">${canister ? "Canister + Shaker" : "Only"} <span class="us-nowrap">${price}</span></span><a class="us-sticky-btn" ${goPackage}>UPGRADE NOW</a></div></div>` : ""}
+</div>`;
+}
+
 export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(), search = ""): Markup {
+  if (upgradeOffer(pack)) return offerContent(c, pack, search);
   const packages = salePackages(pack);
   const open = packages.length > 0 && pack.sale !== undefined;
   if (!open) {
@@ -368,11 +498,14 @@ ${buy ? html`<div class="us-sticky" data-us-sticky><div class="us-sticky-in"><sp
 }
 
 export function upgradeSaleDocument(c: PackCtx, pack: Pack, now: Date = new Date(), search = "", host = ""): Markup {
-  const title = "Santé Business Upgrade Sale";
+  const offer = upgradeOffer(pack);
+  const title = offer ? OFFER_TITLE : "Santé Business Upgrade Sale";
+  /* The sale's share image has December's price drawn in it: the offer page never carries it. */
+  const share = !offer ? undefined : pack.contents === "canister_shaker" ? CANISTER_SHARE_IMAGE : "img/sante-share-1200x630.jpg";
   return packDocument(c, {
     title,
     content: upgradeSaleContent(c, pack, now, search),
-    head: html`<link rel="stylesheet" href="${asset("css/upgrade-sale.css")}">${upgradeSaleShareHead(host, title)}`,
+    head: html`<link rel="stylesheet" href="${asset("css/upgrade-sale.css")}">${upgradeSaleShareHead(host, title, share)}`,
     scripts: ["js/upgrade-sale.js"],
     bodyClass: "us-light",
   });

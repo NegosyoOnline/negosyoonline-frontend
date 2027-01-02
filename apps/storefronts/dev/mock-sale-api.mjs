@@ -4,6 +4,9 @@
      GET  /storefront/v1/site/   GET /storefront/v1/pack/   POST visit, checkout/check|contact|state|place
    The sale is open or ended by the SALE env var ("open", the default, or "ended"), or at run time by
      GET /__mock/sale?state=open|ended      and      GET /__mock/last   (the last place form's fields, no files).
+   The January 2027 pack change (ClickUp z8uq9mywgt): CONTENTS env ("canister_shaker", "boxes" or "none" for an older API, the default), or
+     GET /__mock/contents?is=canister_shaker|boxes|none. A place that says it showed another pack answers 409 offer_changed. The onboarding
+     state answers an order of the pack now on offer (open /funnel/membership-pack/onboarding/ after placing).
    Usage:  MOCK_SECRET=<32+ characters> [SALE=ended] [PORT=8032] node dev/mock-sale-api.mjs
    Then run the storefronts with STOREFRONT_API_BASE=http://127.0.0.1:8032 and the same value as STOREFRONT_SERVER_SECRET. */
 import http from "node:http";
@@ -16,6 +19,8 @@ if (SECRET.length < 32) {
 const PORT = Number(process.env.PORT || 8032);
 let state = process.env.SALE === "ended" ? "ended" : "open";
 let last = {};
+let contents = process.env.CONTENTS || "none";
+const CANISTER_ITEM = "Santé Membership Package · 1 Canister with Stevia (200g) + FREE Shaker";
 
 const site = {
   id: "site_mock", template: "sante", display_name: "Demo Store", accent_color: "#0a7d3c", facebook_url: "", instagram_url: "", tiktok_url: "",
@@ -26,6 +31,14 @@ const site = {
 };
 
 function pack() {
+  const answer = salePack();
+  if (contents === "none") return answer;
+  if (contents !== "canister_shaker") return { ...answer, contents };
+  const regular = { code: "regular", item: CANISTER_ITEM, price_centavos: 148800, retail_centavos: 280000 };
+  return { ...answer, contents, packages: [regular], sale: { open: false, ends_at: "2027-01-01T00:00:00+08:00" } };
+}
+
+function salePack() {
   const base = {
     price_centavos: 148800, currency: "PHP", available: true,
     agreement: { id: 7, label: "v1.0", effective_date: "2026-11-03" },
@@ -50,6 +63,7 @@ const json = (res, status, body) => { res.writeHead(status, { "Content-Type": "a
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/__mock/sale") { state = url.searchParams.get("state") === "ended" ? "ended" : "open"; return json(res, 200, { state }); }
+  if (url.pathname === "/__mock/contents") { contents = url.searchParams.get("is") || "none"; return json(res, 200, { contents }); }
   if (url.pathname === "/__mock/last") return json(res, 200, last);
   if (req.headers.authorization !== `Bearer ${SECRET}`) return json(res, 401, {});
   const route = url.pathname.replace("/storefront/v1/", "").replace(/\/$/, "");
@@ -64,9 +78,18 @@ http.createServer(async (req, res) => {
   if (route === "checkout/place") {
     const form = await new Response(raw, { headers: { "content-type": req.headers["content-type"] || "" } }).formData();
     last = {}; for (const [k, v] of form.entries()) last[k] = typeof v === "string" ? v : "(file)";
+    if (last.contents && contents !== "none" && last.contents !== contents) return json(res, 409, { error: { code: "offer_changed", message: "The package changed." } });
     const sale = last.package === "sale_a" || last.package === "sale_b";
     if (sale && state === "ended") return json(res, 409, { error: { code: "sale_ended", message: "The Upgrade Sale ended on December 31. The Membership Pack is ₱1,488." } });
     return json(res, 200, { order_number: "MOCK-0001", replay: false, pay_url: "" });
+  }
+  /* The pay-return page (open /funnel/membership-pack/checkout/return/ after placing): an expired payment of the last order, with its funnel, so "Try again" can be tried. */
+  if (route === "checkout/payment-status") {
+    return json(res, 200, { payment_status: "expired", order_number: "MOCK-0001", pay_url: null, via: "token", package: last.package || "regular", funnel: last.funnel || "", retry_ok: true, paid: null });
+  }
+  if (route === "onboarding/state") {
+    return json(res, 200, { step: "address", order_number: "MOCK-0001", buyer_first_name: "Juan", package: "regular", price_centavos: 148800,
+      item: contents === "canister_shaker" ? CANISTER_ITEM : "Santé Membership Package · 2 Boxes With Stevia, 20 Sachets", contents: contents === "canister_shaker" ? contents : "boxes", payment_method_label: "Bank transfer" });
   }
   return json(res, 404, {});
 }).listen(PORT, "127.0.0.1", () => console.log(`mock sale API on http://127.0.0.1:${PORT} (sale ${state})`));

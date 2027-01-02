@@ -704,7 +704,16 @@ export type Pack = {
   packages?: PackPackage[];
   /** The Upgrade Sale window. `ends_at` is the server's end instant (ISO 8601). Absent in an older API answer: no sale. */
   sale?: { open: boolean; ends_at: string };
+  /** What the regular Membership Pack is now (January 2027 pack change, ClickUp z8uq9mywgt): the 2-box pack, or 1 canister and a free
+      shaker while supplies last. Absent in an older API answer: then the 2-box pack, and every page reads as before. */
+  contents?: PackContents;
 };
+
+export type PackContents = "boxes" | "canister_shaker";
+
+export function packContents(value: unknown): PackContents | undefined {
+  return value === "boxes" || value === "canister_shaker" ? value : undefined;
+}
 
 export type PackPackage = { code: string; item: string; price_centavos: number; retail_centavos: number | null };
 
@@ -740,7 +749,9 @@ function isPackage(value: unknown): value is PackPackage {
 
 /** The sale fields are additive: a malformed `packages` or `sale` reads as no sale (regular only), never as a bad pack. */
 function withSale(body: Pack): Pack {
-  const { packages, sale, ...rest } = body as Pack & { packages?: unknown; sale?: unknown };
+  const { packages, sale, contents: sent, ...others } = body as Pack & { packages?: unknown; sale?: unknown; contents?: unknown };
+  const contents = packContents(sent);
+  const rest: Pack = contents ? { ...others, contents } : others;
   const good = Array.isArray(packages) && packages.every(isPackage) ? (packages as PackPackage[]) : null;
   const when = record(sale) && typeof sale.open === "boolean" && typeof sale.ends_at === "string" && !Number.isNaN(Date.parse(sale.ends_at))
     ? { open: sale.open, ends_at: sale.ends_at } : null;

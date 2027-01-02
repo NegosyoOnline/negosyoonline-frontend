@@ -357,9 +357,12 @@
     if (short) c.setAttribute("title", saleLabel(o));
     return c;
   }
+  /* A January 2027 order carries its own contents (ClickUp z8uq9mywgt): 1 canister and a free shaker, never to be packed as 2 boxes. */
+  function isCanister(o) { return !!o && o.package === "regular" && o.contents === "canister_shaker"; }
   function packageCard(d, o) {
     var rows = [], src = isSale(d) ? d : o, member = typeof d.sante_member_id === "string" && d.sante_member_id ? d.sante_member_id : typeof o.sante_member_id === "string" ? o.sante_member_id : "";
     if (isSale(src)) { rows.push(["Package", saleLabel(src)]); if (typeof src.item === "string" && src.item) rows.push(["Item", src.item]); }
+    if (isCanister(src)) rows.push(["Item", src.item]);
     if (member) rows.push(["Santé member ID", member]);
     return rows.length ? add(card("Package"), facts(rows)) : null;
   }

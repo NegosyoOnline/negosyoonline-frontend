@@ -6,7 +6,7 @@
    - the footer shows the owner's BIR badge through /business-seal/ when one is uploaded (Coach Ed, 2026-11-12). */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
-import type { Pack, PackPackage, Site } from "../../lib/django.ts";
+import { saleOpen, type Pack, type PackPackage, type Site } from "../../lib/django.ts";
 import { cookieSettingsItem } from "../../lib/meta.ts";
 import { chrome, type Chrome } from "./member.ts";
 import { twcTabIcons } from "./pwa.ts";
@@ -20,6 +20,10 @@ export type PackCtx = Chrome & {
   total: string;
   message: string;
   video_url: string;
+  /** The pack on offer is the canister and free shaker (the server's `contents`); the pages' 2-box words stand otherwise. */
+  canister?: boolean;
+  /** From January 1: the 2 boxes are on offer and the December sale is over, so the checkout names them on phones too. */
+  boxes_line?: boolean;
   /* The Meta notice, or the Pixel's data block and script, just before </body> (src/lib/meta.ts). Set only for the
      landing and checkout pages. */
   tracking?: Markup;
@@ -58,6 +62,8 @@ export function packContext(site: Site, pack: Pack, now: Date = new Date(), chos
     total: price,
     message: pack.available ? "" : pack.payment_accounts.length === 0 ? MSG_NOT_AVAILABLE : MSG_AGREEMENT_UNAVAILABLE,
     video_url: VIDEO_EMBED_URL,
+    canister: !chosen && pack.contents === "canister_shaker",
+    boxes_line: !chosen && pack.contents === "boxes" && !saleOpen(pack),
   };
 }
 
